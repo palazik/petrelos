@@ -8,6 +8,7 @@ mod paper;
 mod plan;
 mod scene;
 mod sheet;
+mod smaller;
 mod text;
 
 pub use gpu::{Gpu, Renderer, SLOTS, Target, features};
@@ -16,4 +17,5 @@ pub use paper::{Land, Paper};
 pub use plan::{Cost, Plan, Planner};
 pub use scene::{Behind, Color, Glass, Light, Look, Photo, Rect, Scene, Tone, Veil, mix, rgb};
 pub use sheet::Stamp;
+pub use smaller::Smaller;
 pub use text::{Face, Icon, Text};

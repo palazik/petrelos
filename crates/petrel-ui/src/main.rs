@@ -15,6 +15,7 @@ mod blue;
 mod buttons;
 mod feel;
 mod files;
+mod film;
 mod frame;
 mod hand;
 mod kept;
@@ -42,6 +43,7 @@ use blue::Blue;
 use buttons::{Buttons, Press};
 use feel::{Found, Hardware};
 use files::Files;
+use film::Films;
 use frame::Painter;
 use hand::Hand;
 use kept::Kept;
@@ -134,6 +136,7 @@ struct Ui<'a> {
     desk: Desk,
     mouse: Mouse,
     shots: Shots,
+    films: Films,
     files: Files,
     net: Net,
     torch: bool,
@@ -221,7 +224,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     let size = (u32::try_from(width)?, u32::try_from(height)?);
     let hertz = screen.refresh_rate();
     println!("screen: {width}x{height} at {hertz} Hz");
-    let usage = ash::vk::ImageUsageFlags::COLOR_ATTACHMENT;
+    // They are copied for screenshots and films.
+    let usage = ash::vk::ImageUsageFlags::COLOR_ATTACHMENT | ash::vk::ImageUsageFlags::TRANSFER_SRC;
     let pictures = (0..PICTURES)
         .map(|_| gpu.shared_image(Format::Xrgb8888, size, usage, &[LINEAR]))
         .collect::<Result<Vec<_>, _>>()?;
@@ -229,6 +233,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut shell = Shell::new();
     shell.wake();
     shell.set_measurement("");
+    shell.set_can_film();
     shell.set_zone(arguments.zone);
     shell.set_refresh_rate(hertz);
     let now = SystemTime::now().duration_since(UNIX_EPOCH);
@@ -255,6 +260,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         blue: Blue::default(),
         desk: Desk::default(),
         shots: Shots::new(),
+        films: Films::new(),
         mouse: Mouse::default(),
         files: Files::new("/".into())?,
         net: Net::new("/".into())?,
@@ -304,6 +310,9 @@ fn main() -> Result<(), Box<dyn Error>> {
                 continue;
             }
         };
+        if !matches!(end, End::Rate) {
+            ui.end_film();
+        }
         match end {
             End::Asleep => {
                 println!("screen off");
@@ -511,6 +520,15 @@ impl Ui<'_> {
         self.kept.look(shell);
     }
 
+    /// Films go on while smoothness is measured, but not while the screen is off.
+    fn end_film(&mut self) {
+        let shell = match &mut self.measuring {
+            Some(measuring) => &mut measuring.shell,
+            None => &mut self.shell,
+        };
+        self.films.end(shell);
+    }
+
     /// The user's own shell, which waits elsewhere while smoothness is measured.
     fn own_shell(&mut self) -> &mut Shell {
         match &mut self.measuring {
@@ -627,6 +645,10 @@ impl Ui<'_> {
             stale |= self.radio.exchange(own);
             stale |= self.net.exchange(own);
             stale |= self.blue.exchange(own);
+            let size = self.pictures[0].size();
+            let size = (size.width, size.height);
+            let timeline = self.painter.timeline();
+            stale |= self.films.exchange(own, self.gpu, timeline, size);
             // A shell that is only measured gets no files: its fingers are not real ones.
             stale |= self.files.exchange(&mut self.shell);
             if self.shell.lights_up() {
@@ -703,6 +725,7 @@ impl Ui<'_> {
             }
 
             if !queued && let Some(&next) = free.last() {
+                stale |= self.films.owes();
                 let time = self.began.elapsed().as_secs_f64();
                 stale |= self.tell_time();
                 let finger = self.touched();
@@ -755,9 +778,13 @@ impl Ui<'_> {
                         self.phone.set_speed(speed);
                     }
                     let start = Instant::now();
-                    let (fence, more) =
-                        self.painter
-                            .draw(&self.pictures[next], &mut self.shell, dt, fences)?;
+                    let (fence, more) = self.painter.draw(
+                        &self.pictures[next],
+                        &mut self.shell,
+                        dt,
+                        fences,
+                        &mut self.films,
+                    )?;
                     stale = more;
                     for feel in self.shell.feels() {
                         self.hardware.feel(feel);
@@ -800,7 +827,11 @@ impl Ui<'_> {
                 Duration::from_secs(2)
             } else if self.buttons.is_held() {
                 Duration::from_millis(20)
-            } else if self.arguments.play || self.measuring.is_some() || self.mouse.scrolls() {
+            } else if self.arguments.play
+                || self.measuring.is_some()
+                || self.mouse.scrolls()
+                || self.films.is_waiting()
+            {
                 Duration::from_millis(4)
             } else if self.touch.is_none() || speed != Speed::Rest {
                 Duration::from_millis(100)

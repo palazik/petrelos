@@ -1604,6 +1604,7 @@ dependencies = [
  "petrel-input",
  "petrel-net",
  "petrel-power",
+ "petrel-record",
  "petrel-render",
  "petrel-shell",
  "petrel-torch",

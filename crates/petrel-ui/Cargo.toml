@@ -19,11 +19,12 @@ petrel-haptics = { path = "../petrel-haptics" }
 petrel-input = { path = "../petrel-input" }
 petrel-net = { path = "../petrel-net" }
 petrel-power = { path = "../petrel-power" }
+petrel-record = { path = "../petrel-record" }
 petrel-torch = { path = "../petrel-torch" }
 petrel-render = { path = "../petrel-render" }
 petrel-shell = { path = "../petrel-shell" }
 petrel-wifi = { path = "../petrel-wifi" }
-rustix = { version = "1.1", features = ["event", "fs", "system", "time"] }
+rustix = { version = "1.1", features = ["event", "fs", "process", "system", "thread", "time"] }
 
 [lints]
 workspace = true
