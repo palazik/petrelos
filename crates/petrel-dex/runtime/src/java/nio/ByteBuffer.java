@@ -1,0 +1,196 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package java.nio;
+
+public class ByteBuffer extends Buffer implements Comparable<ByteBuffer> {
+    private final byte[] bytes;
+    private final int start;
+    private final boolean fixed;
+    private boolean little;
+
+    ByteBuffer(byte[] bytes, int start, int capacity, boolean fixed) {
+        super(capacity);
+        this.bytes = bytes;
+        this.start = start;
+        this.fixed = fixed;
+    }
+
+    public static ByteBuffer allocate(int capacity) {
+        if (capacity < 0) throw new IllegalArgumentException("capacity < 0: " + capacity);
+        return new ByteBuffer(new byte[capacity], 0, capacity, false);
+    }
+
+    public static ByteBuffer allocateDirect(int capacity) { return allocate(capacity); }
+    public static ByteBuffer wrap(byte[] bytes) { return new ByteBuffer(bytes, 0, bytes.length, false); }
+
+    public static ByteBuffer wrap(byte[] bytes, int start, int count) {
+        petrel.Files.check(bytes.length, start, count);
+        ByteBuffer out = wrap(bytes);
+        out.limit(start + count);
+        out.position(start);
+        return out;
+    }
+
+    public final ByteOrder order() { return little ? ByteOrder.LITTLE_ENDIAN : ByteOrder.BIG_ENDIAN; }
+
+    public final ByteBuffer order(ByteOrder order) {
+        little = order == ByteOrder.LITTLE_ENDIAN;
+        return this;
+    }
+
+    private long number(int at, int size) {
+        long value = 0;
+        for (int i = 0; i < size; i++) value = value << 8 | bytes[start + at + (little ? size - 1 - i : i)] & 255;
+        return value;
+    }
+
+    private ByteBuffer number(int at, int size, long value) {
+        check();
+        for (int i = 0; i < size; i++, value >>= 8) bytes[start + at + (little ? i : size - 1 - i)] = (byte) value;
+        return this;
+    }
+
+    private void check() {
+        if (fixed) throw new ReadOnlyBufferException();
+    }
+
+    public byte get() { return bytes[start + take(1)]; }
+    public byte get(int index) { return bytes[start + at(index, 1)]; }
+    public ByteBuffer get(byte[] out) { return get(out, 0, out.length); }
+
+    public ByteBuffer get(byte[] out, int from, int count) {
+        petrel.Files.check(out.length, from, count);
+        System.arraycopy(bytes, start + take(count), out, from, count);
+        return this;
+    }
+
+    public ByteBuffer put(byte value) {
+        check();
+        bytes[start + give(1)] = value;
+        return this;
+    }
+
+    public ByteBuffer put(int index, byte value) {
+        check();
+        bytes[start + at(index, 1)] = value;
+        return this;
+    }
+
+    public final ByteBuffer put(byte[] in) { return put(in, 0, in.length); }
+
+    public ByteBuffer put(byte[] in, int from, int count) {
+        check();
+        petrel.Files.check(in.length, from, count);
+        System.arraycopy(in, from, bytes, start + give(count), count);
+        return this;
+    }
+
+    public ByteBuffer put(ByteBuffer in) {
+        int count = in.remaining();
+        put(in.bytes, in.start + in.position, count);
+        in.position += count;
+        return this;
+    }
+
+    public short getShort() { return (short) number(take(2), 2); }
+    public short getShort(int index) { return (short) number(at(index, 2), 2); }
+    public ByteBuffer putShort(short value) { return number(give(2), 2, value); }
+    public ByteBuffer putShort(int index, short value) { return number(at(index, 2), 2, value); }
+
+    public char getChar() { return (char) number(take(2), 2); }
+    public char getChar(int index) { return (char) number(at(index, 2), 2); }
+    public ByteBuffer putChar(char value) { return number(give(2), 2, value); }
+    public ByteBuffer putChar(int index, char value) { return number(at(index, 2), 2, value); }
+
+    public int getInt() { return (int) number(take(4), 4); }
+    public int getInt(int index) { return (int) number(at(index, 4), 4); }
+    public ByteBuffer putInt(int value) { return number(give(4), 4, value); }
+    public ByteBuffer putInt(int index, int value) { return number(at(index, 4), 4, value); }
+
+    public long getLong() { return number(take(8), 8); }
+    public long getLong(int index) { return number(at(index, 8), 8); }
+    public ByteBuffer putLong(long value) { return number(give(8), 8, value); }
+    public ByteBuffer putLong(int index, long value) { return number(at(index, 8), 8, value); }
+
+    public float getFloat() { return Float.intBitsToFloat(getInt()); }
+    public float getFloat(int index) { return Float.intBitsToFloat(getInt(index)); }
+    public ByteBuffer putFloat(float value) { return putInt(Float.floatToRawIntBits(value)); }
+    public ByteBuffer putFloat(int index, float value) { return putInt(index, Float.floatToRawIntBits(value)); }
+
+    public double getDouble() { return Double.longBitsToDouble(getLong()); }
+    public double getDouble(int index) { return Double.longBitsToDouble(getLong(index)); }
+    public ByteBuffer putDouble(double value) { return putLong(Double.doubleToRawLongBits(value)); }
+    public ByteBuffer putDouble(int index, double value) { return putLong(index, Double.doubleToRawLongBits(value)); }
+
+    public IntBuffer asIntBuffer() { return new IntBuffer(null, whole(), position, remaining() / 4); }
+    public FloatBuffer asFloatBuffer() { return new FloatBuffer(null, whole(), position, remaining() / 4); }
+    public ShortBuffer asShortBuffer() { return new ShortBuffer(null, whole(), position, remaining() / 2); }
+    public LongBuffer asLongBuffer() { return new LongBuffer(null, whole(), position, remaining() / 8); }
+    public DoubleBuffer asDoubleBuffer() { return new DoubleBuffer(null, whole(), position, remaining() / 8); }
+
+    public CharBuffer asCharBuffer() {
+        char[] out = new char[remaining() / 2];
+        for (int i = 0; i < out.length; i++) out[i] = getChar(position + i * 2);
+        return CharBuffer.wrap(out).asReadOnlyBuffer();
+    }
+
+    /** All of it, in the same order of bytes, for a view. */
+    private ByteBuffer whole() {
+        ByteBuffer out = new ByteBuffer(bytes, start, capacity, fixed);
+        out.little = little;
+        return out;
+    }
+
+    public ByteBuffer duplicate() { return copy(fixed); }
+    public ByteBuffer asReadOnlyBuffer() { return copy(true); }
+
+    private ByteBuffer copy(boolean fixed) {
+        ByteBuffer out = new ByteBuffer(bytes, start, capacity, fixed);
+        out.limit = limit;
+        out.position = position;
+        out.mark = mark;
+        return out;
+    }
+
+    public ByteBuffer slice() { return new ByteBuffer(bytes, start + position, remaining(), fixed); }
+
+    public ByteBuffer compact() {
+        check();
+        int rest = remaining();
+        System.arraycopy(bytes, start + position, bytes, start, rest);
+        clear();
+        position = rest;
+        return this;
+    }
+
+    public boolean isReadOnly() { return fixed; }
+    public final boolean hasArray() { return !fixed; }
+    public final int arrayOffset() { return start; }
+
+    public final byte[] array() {
+        check();
+        return bytes;
+    }
+
+    public int compareTo(ByteBuffer other) {
+        int count = Math.min(remaining(), other.remaining());
+        for (int i = 0; i < count; i++) {
+            int side = get(position + i) - other.get(other.position + i);
+            if (side != 0) return side;
+        }
+        return remaining() - other.remaining();
+    }
+
+    public boolean equals(Object other) {
+        return other instanceof ByteBuffer && compareTo((ByteBuffer) other) == 0;
+    }
+
+    public int hashCode() {
+        int hash = 1;
+        for (int i = limit - 1; i >= position; i--) hash = 31 * hash + get(i);
+        return hash;
+    }
+
+    public String toString() {
+        return "java.nio.ByteBuffer[pos=" + position + " lim=" + limit + " cap=" + capacity + "]";
+    }
+}
