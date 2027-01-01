@@ -99,6 +99,8 @@ pub struct AndroidFrame {
     pub draws: Vec<AndroidDraw>,
     /// A text field waits for letters.
     pub types: bool,
+    /// The app is as wide as its part of the screen is high. Its top is at the right.
+    pub turned: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]

@@ -12,8 +12,8 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use petrel_shell::{
-    ANDROID_SIZE, AndroidCommand, AndroidDraw, AndroidFrame, AndroidInfo, AndroidLooks, AndroidNews, Phase,
-    Shell, Stamp,
+    ANDROID_SIZE, AndroidCommand, AndroidDraw, AndroidFrame, AndroidInfo, AndroidLooks,
+    AndroidNews, Phase, Shell, Stamp,
 };
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use rustix::fs::{CWD, Mode, OFlags, ResolveFlags, openat, openat2};
@@ -519,7 +519,7 @@ impl Teller {
     }
 
     fn frame(&self, parts: &mut Parts) -> Option<AndroidFrame> {
-        let types = parts.byte()? != 0;
+        let flags = parts.byte()?;
         let count = parts.number()?;
         if count > MOST_DRAWN {
             return None;
@@ -538,7 +538,11 @@ impl Teller {
             }
             draws.push(thing);
         }
-        Some(AndroidFrame { draws, types })
+        Some(AndroidFrame {
+            draws,
+            types: flags & 1 != 0,
+            turned: flags & 2 != 0,
+        })
     }
 
     fn thing(&self, parts: &mut Parts) -> Option<AndroidDraw> {

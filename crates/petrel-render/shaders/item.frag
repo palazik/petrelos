@@ -33,6 +33,12 @@ float fuse(float a, float b, float reach) {
 // Breaks up the bands that slow gradients get on a screen with 8 bits per colour.
 float grain() { return (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0; }
 
+// Where a point is in a rectangle, from 0 to 1. In a turned one, right is down and up is right.
+vec2 within(vec2 p, vec4 rect, bool turned) {
+    vec2 to = (p - rect.xy) / rect.zw;
+    return turned ? vec2(to.y, 1.0 - to.x) : to;
+}
+
 float letter(vec2 uv) { return textureLod(atlas, uv / vec2(textureSize(atlas, 0)), 0.0).r; }
 
 void draw() {
@@ -54,11 +60,11 @@ void draw() {
     vec2 half_size = item.rect.zw * 0.5, p = at - item.rect.xy - half_size;
 
     if (kind == GLYPH) {
-        vec2 uv = mix(item.more.xy, item.more.zw, (at - item.rect.xy) / item.rect.zw);
+        vec2 uv = mix(item.more.xy, item.more.zw, within(at, item.rect, item.look.x > 0.5));
         float a = 0.0;
         if (screen.pixel > 1.0) {
             // Many pixels of the letter are in one of these. Four reads, each in the middle of four, are enough.
-            vec2 step = (item.more.zw - item.more.xy) / item.rect.zw * screen.pixel * 0.25;
+            vec2 step = (item.more.zw - item.more.xy) / (item.look.x > 0.5 ? item.rect.wz : item.rect.zw) * screen.pixel * 0.25;
             for (int i = 0; i < 4; i++) {
                 vec2 to = uv + vec2((i & 1) * 2 - 1, (i & 2) - 1) * step;
                 a += letter(clamp(to, item.more.xy + 0.5, item.more.zw - 0.5)) * 0.25; // not its neighbours
@@ -88,7 +94,7 @@ void draw() {
         cut *= opacity;
         if (item.more.w > OF_SHEET - 0.5) {
             // Its colours are premultiplied.
-            color = textureLod(behind, mix(item.lit.xy, item.lit.zw, (at - item.rect.xy) / item.rect.zw), 0.0) * cut;
+            color = textureLod(behind, mix(item.lit.xy, item.lit.zw, within(at, item.rect, item.more.y > 0.5)), 0.0) * cut;
             return;
         }
         vec2 uv = item.more.w > 0.5 ? (at - item.rect.xy) / item.rect.zw : (at / screen.size - 0.5) / item.more.x + 0.5;

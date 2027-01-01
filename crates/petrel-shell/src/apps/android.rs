@@ -6,7 +6,9 @@ use std::sync::Arc;
 use petrel_render::{Align, Look, Rect};
 
 use super::{APPS, App};
-use crate::android::{ANDROID_SIZE, AndroidCommand, AndroidDraw, AndroidFrame, AndroidNews, HEAD};
+use crate::android::{
+    ANDROID_SIZE, AndroidCommand, AndroidDraw, AndroidFrame, AndroidLooks, AndroidNews, HEAD,
+};
 use crate::marking::tidy;
 use crate::system::System;
 use crate::ui::{Feel, Id, Key, Kind, Style, Ui, id};
@@ -131,14 +133,19 @@ impl Android {
             if self.finger != Some(s.finger) {
                 continue;
             }
-            let y = s.y - HEAD + up;
+            let turned = self.frame.as_ref().is_some_and(|frame| frame.turned);
+            let (x, y) = if turned {
+                (s.y - area.y, area.x + area.w - s.x)
+            } else {
+                (s.x, s.y - HEAD + up)
+            };
             commands.push(AndroidCommand::Touch {
                 slot,
                 phase: s.phase,
-                x: s.x,
+                x,
                 y,
             });
-            self.touched = y;
+            self.touched = if turned { 0.0 } else { y };
             if matches!(s.phase, Phase::Up | Phase::Cancel) {
                 self.finger = None;
                 // Another tap on a text field brings the keyboard back.
@@ -374,6 +381,12 @@ impl App for Android {
         }
         if let Some(frame) = &self.frame {
             ui.clipped(area, |ui| {
+                if frame.turned {
+                    let before = ui.p.enter_turned((area.x + area.w, area.y));
+                    draw(ui, frame);
+                    ui.p.leave(before);
+                    return;
+                }
                 ui.group((0.0, HEAD - up), 1.0, (0.0, 0.0), 1.0, |ui| draw(ui, frame));
             });
         }

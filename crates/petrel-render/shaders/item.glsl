@@ -4,12 +4,12 @@ struct Item {
     vec4 clip;  // left, top, right, bottom
     vec4 fill;  // colour, not premultiplied
     vec4 lit;   // colour of the lit part
-    vec4 look;  // corner radius, kind + 8 * (mask + 1), blur level behind it (see NONE, OF_VEIL), opacity
+    vec4 look;  // corner radius (of a letter: 1 if it is turned), kind + 8 * (mask + 1), blur level behind it (see NONE, OF_VEIL), opacity
     vec4 more;  // depends on the kind
 };
 const int SHAPE = 0;   // more: light centre x, y, reach, and 1 for round light or 2 for light from the left
 const int GLYPH = 1;   // more: place in the atlas
-const int PICTURE = 2; // more: zoom, -, -, what is shown (see below). In a ring, 0
+const int PICTURE = 2; // more: zoom, 1 if it is turned, -, what is shown (see below). In a ring, 0
 const int FUSED = 3;   // more: first member, how many, how far they reach for each other
 const int SHADOW = 4;  // more: softness
 const int MEMBER = 5;  // read by FUSED or as a mask, draws nothing itself

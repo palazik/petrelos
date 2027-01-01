@@ -23,8 +23,19 @@ pub struct Place {
     y: f32,
     opacity: f32,
     clip: [f32; 4],
+    /// Whether it is turned by a quarter, so that its top is at the right.
+    turned: bool,
     /// The item with the round corners that everything is cut to, plus one. 0: none.
     mask: usize,
+}
+
+impl Place {
+    /// Where a point of the group is, in pixels of the screen.
+    fn at(&self, (x, y): (f32, f32)) -> (f32, f32) {
+        let (x, y) = (x * self.scale, y * self.scale);
+        let (x, y) = if self.turned { (-y, x) } else { (x, y) };
+        (self.x + x, self.y + y)
+    }
 }
 
 /// One of several shapes that flow together.
@@ -67,6 +78,7 @@ impl<'a> Painter<'a> {
                 y: 0.0,
                 opacity: 1.0,
                 clip: [0.0, 0.0, size.0, size.1],
+                turned: false,
                 mask: 0,
             },
         }
@@ -98,10 +110,20 @@ impl<'a> Painter<'a> {
         opacity: f32,
     ) -> Place {
         let before = self.place;
-        self.place.x += (cx + dx - cx * scale) * before.scale;
-        self.place.y += (cy + dy - cy * scale) * before.scale;
+        let to = (cx + dx - cx * scale, cy + dy - cy * scale);
+        (self.place.x, self.place.y) = before.at(to);
         self.place.scale *= scale;
         self.place.opacity *= opacity;
+        before
+    }
+
+    /// Begins a group that is turned by a quarter: its right is what is down around it. It has its
+    /// top left corner at a point.
+    pub fn enter_turned(&mut self, corner: (f32, f32)) -> Place {
+        let before = self.place;
+        debug_assert!(!before.turned, "only once");
+        (self.place.x, self.place.y) = before.at(corner);
+        self.place.turned = true;
         before
     }
 
@@ -156,10 +178,11 @@ impl<'a> Painter<'a> {
     /// A place on the whole screen, as this group sees it.
     pub fn local(&self, (x, y): (f32, f32)) -> (f32, f32) {
         let p = &self.place;
-        (
+        let (x, y) = (
             (x * self.density - p.x) / p.scale,
             (y * self.density - p.y) / p.scale,
-        )
+        );
+        if p.turned { (y, -x) } else { (x, y) }
     }
 
     /// Draws only within a rectangle.
@@ -171,12 +194,13 @@ impl<'a> Painter<'a> {
 
     fn pixels(&self, r: Rect) -> [f32; 4] {
         let p = &self.place;
-        [
-            p.x + r.x * p.scale,
-            p.y + r.y * p.scale,
-            r.w * p.scale,
-            r.h * p.scale,
-        ]
+        if p.turned {
+            // Its lower left corner is now the upper left one.
+            let (x, y) = p.at((r.x, r.y + r.h));
+            return [x, y, r.h * p.scale, r.w * p.scale];
+        }
+        let (x, y) = p.at((r.x, r.y));
+        [x, y, r.w * p.scale, r.h * p.scale]
     }
 
     /// Whether nothing of a shape would be seen.
@@ -316,13 +340,15 @@ impl<'a> Painter<'a> {
         self.scene.sheet = self.text.sheet.begun;
         if let Some(place) = self.text.sheet.place(stamp) {
             let look = [radius * self.place.scale, PICTURE, -1.0];
-            self.push(r, [0.0; 4], look, [1.0, 0.0, 0.0, OF_SHEET]).lit = place;
+            let turned = f32::from(u8::from(self.place.turned));
+            self.push(r, [0.0; 4], look, [1.0, turned, 0.0, OF_SHEET])
+                .lit = place;
         }
     }
 
     pub fn shape(&mut self, rect: Rect, look: Look) {
         let s = self.place.scale;
-        let (x, y) = (self.place.x, self.place.y);
+        let place = self.place;
         let (more, lit) = match look.light {
             Light::None => ([0.0; 4], [0.0; 4]),
             Light::Around {
@@ -330,8 +356,11 @@ impl<'a> Painter<'a> {
                 y: cy,
                 reach,
                 color,
-            } => ([x + cx * s, y + cy * s, reach * s, 1.0], color),
-            Light::UpTo { x: edge, color } => ([x + edge * s, 0.0, 0.0, 2.0], color),
+            } => {
+                let (x, y) = place.at((cx, cy));
+                ([x, y, reach * s, 1.0], color)
+            }
+            Light::UpTo { x: edge, color } => ([place.at((edge, 0.0)).0, 0.0, 0.0, 2.0], color),
         };
         let r = self.pixels(rect);
         if self.hidden(r, 2.0) {
@@ -345,8 +374,7 @@ impl<'a> Painter<'a> {
     /// Draws a line with round ends.
     pub fn line(&mut self, from: (f32, f32), to: (f32, f32), width: f32, color: Color) {
         let p = self.place;
-        let at = |(x, y): (f32, f32)| (p.x + x * p.scale, p.y + y * p.scale);
-        let (a, b) = (at(from), at(to));
+        let (a, b) = (p.at(from), p.at(to));
         let half = (width * p.scale / 2.0).max(0.4);
         let (left, top) = (a.0.min(b.0) - half, a.1.min(b.1) - half);
         let rect = [
@@ -498,17 +526,18 @@ impl<'a> Painter<'a> {
     }
 
     fn stamp(&mut self, slot: Slot, x: f32, y: f32, scale: f32, color: Color) {
-        let s = self.place.scale * scale;
-        let rect = [
-            self.place.x + x * self.place.scale + slot.left * s,
-            self.place.y + y * self.place.scale + slot.top * s,
+        let s = scale;
+        let rect = self.pixels(Rect::new(
+            x + slot.left * s,
+            y + slot.top * s,
             slot.w * s,
             slot.h * s,
-        ];
+        ));
         if self.hidden(rect, 0.0) {
             return;
         }
         let place = [slot.x, slot.y, slot.x + slot.w, slot.y + slot.h];
-        self.push(rect, color, [0.0, GLYPH, -1.0], place);
+        let turned = f32::from(u8::from(self.place.turned));
+        self.push(rect, color, [turned, GLYPH, -1.0], place);
     }
 }

@@ -296,7 +296,7 @@ impl Running {
         if self.waits {
             return Ok(());
         }
-        let types = u8::from(self.app.wants_keyboard());
+        let types = u8::from(self.app.wants_keyboard()) | u8::from(self.app.frame_turned()) << 1;
         let things = &self.app.frame()[..self.app.frame().len().min(MOST_DRAWN)];
         let mut message = Message::new(from::FRAME)
             .byte(types)

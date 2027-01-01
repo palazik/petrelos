@@ -9,6 +9,8 @@ use petrel_android::Android;
 use petrel_shell::{AndroidCommand, AndroidDraw, AndroidLooks, AndroidNews, Phase, Shell};
 
 const PROGRAM: &str = env!("CARGO_BIN_EXE_petrel-android-check");
+/// Where the button of `Counter.apk` is, a little lower and left.
+const BUTTON: (f32, f32) = (160.0, 107.0);
 
 struct Place(PathBuf);
 
@@ -129,7 +131,7 @@ fn an_app_runs_saves_and_goes_on() {
 
     android.pass(start("Counter.apk"));
     text(&mut android, "Count 0");
-    let button = text_of_button(&mut android, &place);
+    let button = BUTTON;
     android.pass(tap(button));
     text(&mut android, "Count 1");
     android.pass(tap(button));
@@ -153,7 +155,7 @@ fn an_app_that_is_left_before_it_has_started_starts() {
     android.pass(vec![show(false)]);
     text(&mut android, "Count 0");
     android.pass(vec![show(true)]);
-    let button = text_of_button(&mut android, &place);
+    let button = BUTTON;
     android.pass(tap(button));
     text(&mut android, "Count 1");
     // And one that is closed before it has started does no harm.
@@ -190,12 +192,12 @@ fn an_installed_app_does_not_need_its_file_and_leaves_nothing() {
         vec![AndroidCommand::Start {
             slot: 2,
             path: copy.clone(),
-            dark: false,
+            looks: AndroidLooks::default(),
         }]
     };
     android.pass(start());
     text(&mut android, "Count 0");
-    let button = text_of_button(&mut android, &place);
+    let button = BUTTON;
     android.pass(tap(button));
     text(&mut android, "Count 1");
     // A file that is gone does not harm the copy.
@@ -228,10 +230,6 @@ fn an_installed_app_does_not_need_its_file_and_leaves_nothing() {
 }
 
 /// The button of the counter: where the README of `petrel-apk` says it is.
-fn text_of_button(_: &mut Android, _: &Place) -> (f32, f32) {
-    (118.0, 48.0)
-}
-
 #[test]
 fn what_is_no_app_says_so_and_no_way_leads_out() {
     let place = Place::new("broken");
@@ -260,7 +258,10 @@ fn what_is_no_app_says_so_and_no_way_leads_out() {
     let start = AndroidCommand::Start {
         slot: 0,
         path: "/home/Broken.apk".into(),
-        dark: true,
+        looks: AndroidLooks {
+            dark: true,
+            ..AndroidLooks::default()
+        },
     };
     android.pass(vec![start]);
     let why = wait(&mut android, |news| match news {

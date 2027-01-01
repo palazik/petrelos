@@ -76,7 +76,11 @@ impl Runner {
             h: 1.0,
         });
         let types = *taps > 1;
-        let frame = Arc::new(AndroidFrame { draws, types });
+        let frame = Arc::new(AndroidFrame {
+            draws,
+            types,
+            turned: false,
+        });
         Some(AndroidNews::Frame { slot, frame })
     }
 
