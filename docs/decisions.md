@@ -2,6 +2,14 @@
 
 Newest first. Each entry says what was decided, why, and what it rests on.
 
+## 2027-01-01: The next machine for Android apps has its classes in Java
+
+`petrel-apk` does each part of Android by name, in Rust. Apps with Google's AppCompat library inside extend, inspect and override hundreds of framework classes, and a list of names cannot give them that: 21 small apps together refer to 1067 classes and 9507 of their members. So the next machine, `crates/petrel-dex`, runs framework classes of our own, written in Java from the documented behaviour, with short native methods in Rust below them.
+
+It is not finished. Java itself and the graphics classes work, views and activities do not exist. So it is a crate beside `petrel-apk`, which still runs all apps, and nothing uses it. It replaces `petrel-apk` only when BobBall, Crossword and Shorty look and work on it as they do now. Whether it will be faster is not known: nothing was measured.
+
+Tested on the PC only: a program that uses a bit of everything from `java.*` gives the same text as a real JDK 21. The last digits of `Random.nextGaussian` can differ.
+
 ## 2027-01-01: Screenshots are files in Pictures
 
 The power key together with volume down saves what was drawn last, read back from the GPU, and not what the display shows: the kernel's display driver would have to be stopped for that. Packing it as PNG happens on a thread of its own. The screen flashes, and a small print of the picture waits in the corner for a few seconds. A tap opens the file, but not past the lock. Like all files it is in memory, and gone after a restart. Seen working in a virtual machine, with virtual keys. Not tested on the phone.
