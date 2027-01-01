@@ -10,6 +10,7 @@ mod carry;
 mod disk;
 mod look;
 mod picture;
+mod saving;
 mod trouble;
 
 use std::path::{Path, PathBuf};
@@ -22,6 +23,8 @@ use petrel_shell::{Asker, FileAnswer, FileCommand, PICTURES, Shell, Verb, Work};
 
 use carry::Carrier;
 use disk::Disk;
+pub use picture::read_small;
+pub use saving::Saving;
 
 type Question = (Asker, FileCommand);
 

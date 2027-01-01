@@ -182,7 +182,7 @@ pub fn run(shared: &Shared, commands: &Receiver<Command>) -> io::Result<()> {
         found: Vec::new(),
         found_at: None,
         target: None,
-        clock: Clock::default(),
+        clock: Clock::new(shared.wake.try_clone()?),
         phase: Phase::Idle,
         link: Link::None,
     };
@@ -225,6 +225,7 @@ impl Worker {
             scanning: self.scan.is_some(),
             networks: networks(&self.found),
             link: self.link.clone(),
+            timed: self.clock.known,
         }
     }
 

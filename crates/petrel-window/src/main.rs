@@ -7,10 +7,13 @@
 //!                                       with dark apps and without blur
 //!                                       "apk:FILE:open:200,300" opens an Android app and taps there,
 //!                                       "50,200>300,200" is a swipe
+//!                                       "net:weather:Riga" does it with the real internet, and
+//!                                       "|200,300" after that taps there
 //!
 //! `PETREL_APPS` may name a folder with .apk files. They are then in Downloads.
 
 mod folder;
+mod live;
 mod shot;
 mod vulkan;
 
@@ -20,6 +23,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use petrel_android::Android;
 use petrel_files::Files;
+use petrel_net::Net;
 use petrel_shell::{HEIGHT, Key, Meter, Phase, Request, Shell, WIDTH};
 use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
@@ -44,17 +48,22 @@ fn main() -> Result<(), Box<dyn Error>> {
     folder.bring_apps()?;
     let bell = events.create_proxy();
     let other = events.create_proxy();
+    let third = events.create_proxy();
     let files = Files::start(folder.path().to_owned(), move || {
         let _ = bell.send_event(());
     });
     let android = folder.android(move || {
         let _ = other.send_event(());
     })?;
+    let net = Net::start(folder.path().to_owned(), move || {
+        let _ = third.send_event(());
+    });
     events.set_control_flow(ControlFlow::Wait);
     let mut app = App {
         shell: Shell::new(),
         files,
         android,
+        net,
         meter: Meter::default(),
         view: None,
         began: Instant::now(),
@@ -91,6 +100,7 @@ struct App {
     shell: Shell,
     files: Files,
     android: Android,
+    net: Net,
     meter: Meter,
     view: Option<(Surface, Arc<Window>)>,
     began: Instant,
@@ -191,10 +201,13 @@ impl App {
         let size = window.inner_size();
         self.files.exchange(&mut self.shell);
         self.android.exchange(&mut self.shell);
+        self.net.exchange(&mut self.shell);
         let moving = surface.draw((size.width, size.height), &mut self.shell, dt.min(0.05))?;
         self.last = moving.then_some(now);
         // What was asked for in this frame goes out at once, also if it was the last one for now.
-        let news = self.files.exchange(&mut self.shell) | self.android.exchange(&mut self.shell);
+        let news = self.files.exchange(&mut self.shell)
+            | self.android.exchange(&mut self.shell)
+            | self.net.exchange(&mut self.shell);
         if moving || news || self.power.is_some() {
             window.request_redraw();
         }
@@ -219,7 +232,7 @@ impl ApplicationHandler for App {
         }
     }
 
-    /// There is news about files, or from Android apps.
+    /// There is news about files, from Android apps or from the internet.
     fn user_event(&mut self, _: &ActiveEventLoop, (): ()) {
         if let Some((_, window)) = &self.view {
             window.request_redraw();

@@ -431,6 +431,16 @@ impl<'a> Painter<'a> {
         );
     }
 
+    /// Whether there is a shape for a letter.
+    pub fn has(&self, letter: char) -> bool {
+        self.text.has(letter)
+    }
+
+    /// How wide `text` draws a line.
+    pub fn spread(&mut self, text: &str, size: f32, face: Face) -> f32 {
+        self.text.drawn_width(face, size, text)
+    }
+
     pub fn width(&mut self, text: &str, size: f32, face: Face) -> f32 {
         self.text.width(face, size, text)
     }

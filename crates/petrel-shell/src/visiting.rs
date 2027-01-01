@@ -332,3 +332,34 @@ fn an_icon_that_is_held_shows_what_the_app_is() {
     assert_eq!(phone.showing(), "Files");
     assert!(log(&mut phone).contains(&AndroidCommand::Look("/apps/Taps.apk".into())));
 }
+
+#[test]
+fn an_app_stays_in_its_folder_until_it_is_uninstalled() {
+    let mut phone = Phone::new("home");
+    invite(&mut phone, "Taps");
+    phone.rest();
+    let folder = vec![(7, "Both".to_owned(), vec![0, 5, FIRST])];
+    phone.shell.stage.restore_folders(folder);
+    phone.rest();
+    let apps = |phone: &Phone| -> Vec<Vec<usize>> {
+        let all = phone.shell.stage.folders();
+        all.map(|folder| folder.2.to_vec()).collect()
+    };
+    // In the next interface, its file is looked at first. Nobody answers here for a while.
+    let mut next = Phone::new("home");
+    next.shell.restore(&phone.shell.keep());
+    let waits = next.shell.android_commands();
+    assert!(matches!(waits[..], [AndroidCommand::Look(_)]), "{waits:?}");
+    next.frames(200);
+    assert_eq!(apps(&next), [[0, 5, FIRST]]);
+    assert_eq!(next.shell.keep(), phone.shell.keep());
+    // Uninstalled, it leaves, and another one in its slot has a place of its own.
+    phone.shell.system.android.uninstall(0);
+    phone.rest();
+    assert_eq!(apps(&phone), [[0, 5]]);
+    invite(&mut phone, "Other");
+    phone.rest();
+    assert_eq!(apps(&phone), [[0, 5]]);
+    let (own, folder) = (phone.shell.stage.icon(FIRST), phone.shell.stage.icon(0));
+    assert!((own.0 - folder.0).hypot(own.1 - folder.1) > 60.0);
+}

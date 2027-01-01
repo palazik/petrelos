@@ -17,6 +17,7 @@ petrel-files = { path = "../petrel-files" }
 petrel-gpu = { path = "../petrel-gpu" }
 petrel-haptics = { path = "../petrel-haptics" }
 petrel-input = { path = "../petrel-input" }
+petrel-net = { path = "../petrel-net" }
 petrel-power = { path = "../petrel-power" }
 petrel-torch = { path = "../petrel-torch" }
 petrel-render = { path = "../petrel-render" }

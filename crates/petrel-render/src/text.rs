@@ -148,6 +148,11 @@ impl Text {
         self.run(face, text).width * size
     }
 
+    /// Whether there is a shape for a letter.
+    pub fn has(&self, letter: char) -> bool {
+        self.outlines.charmap().map(letter).is_some()
+    }
+
     /// How much looser letters are set, in units of the size. Large text is set a little tighter, small
     /// text a little looser.
     pub(crate) fn tracking(size: f32) -> f32 {

@@ -61,6 +61,7 @@ fn translate(state: wifi::State) -> shell::Wifi {
         present: state.present,
         on: state.on,
         scanning: state.scanning,
+        timed: state.timed,
         networks: state.networks.into_iter().map(network).collect(),
         link: match state.link {
             wifi::Link::None => shell::Link::None,

@@ -5,7 +5,7 @@ use std::ffi::{CString, OsStr, OsString};
 use std::fs::File;
 use std::io::{Read, Write};
 use std::os::fd::{AsFd, BorrowedFd};
-use std::os::unix::ffi::{OsStrExt, OsStringExt};
+use std::os::unix::ffi::OsStringExt;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -174,7 +174,7 @@ fn look_into(disk: &Disk, found: &Found) -> Result<View> {
     (&mut file)
         .take(MOST_TEXT as u64 + 1)
         .read_to_end(&mut start)?;
-    if start.starts_with(picture::SIGNATURE) {
+    if picture::is_one(&start) {
         return match picture::read(start, file, stat.st_size as u64) {
             Ok((photo, size)) => Ok(View::Picture {
                 photo: photo.into(),
@@ -344,21 +344,26 @@ pub fn save(disk: &Disk, folder: &Path, new: &OsStr, contents: Contents) -> Resu
 
 pub fn save_bytes(disk: &Disk, folder: &Path, new: &OsStr, bytes: Vec<u8>) -> Result<PathBuf> {
     let open = disk.home(folder)?;
-    enough(disk, bytes.len())?;
+    enough(disk, bytes.len() as u64)?;
     let draft = draft(open.as_fd(), &bytes)?;
+    let named = settle(open.as_fd(), &draft, new);
+    if named.is_err() {
+        let _ = unlinkat(&open, &draft, AtFlags::empty());
+    }
+    Ok(folder.join(named?))
+}
+
+/// Gives a draft its name, or one like it that is free. Returns that name.
+pub fn settle(folder: BorrowedFd, draft: &CString, new: &OsStr) -> Result<OsString> {
     // Another name if somebody was faster.
     for _ in 0..8 {
-        let name = free_name(open.as_fd(), new)?;
-        match renameat_with(&open, &draft, &open, &name, RenameFlags::NOREPLACE) {
-            Ok(()) => return Ok(folder.join(OsStr::from_bytes(name.to_bytes()))),
+        let name = free_name(folder, new)?;
+        match renameat_with(folder, draft, folder, &name, RenameFlags::NOREPLACE) {
+            Ok(()) => return Ok(OsString::from_vec(name.into_bytes())),
             Err(Errno::EXIST) => {}
-            Err(error) => {
-                let _ = unlinkat(&open, &draft, AtFlags::empty());
-                return Err(error.into());
-            }
+            Err(error) => return Err(error.into()),
         }
     }
-    let _ = unlinkat(&open, &draft, AtFlags::empty());
     Err(Errno::EXIST.into())
 }
 
@@ -370,7 +375,7 @@ pub fn write(disk: &Disk, path: &Path, contents: Contents) -> Result<PathBuf> {
         return Err(Trouble::NotAFile);
     }
     let bytes = bytes(contents)?;
-    enough(disk, bytes.len())?;
+    enough(disk, bytes.len() as u64)?;
     let draft = draft(folder.as_fd(), &bytes)?;
     // All of it is there, or the old file still is.
     if let Err(error) = renameat(&folder, &draft, &folder, &name) {
@@ -380,8 +385,8 @@ pub fn write(disk: &Disk, path: &Path, contents: Contents) -> Result<PathBuf> {
     Ok(path.to_owned())
 }
 
-fn enough(disk: &Disk, needs: usize) -> Result<()> {
-    let (needs, free) = (needs as u64, disk.space()?.free);
+pub fn enough(disk: &Disk, needs: u64) -> Result<()> {
+    let free = disk.space()?.free;
     if needs > free {
         return Err(Trouble::NoSpace { needs, free });
     }
@@ -390,19 +395,23 @@ fn enough(disk: &Disk, needs: usize) -> Result<()> {
 
 /// Writes a new file under a name that nobody uses, to give it its real name once it is whole.
 fn draft(folder: BorrowedFd, bytes: &[u8]) -> Result<CString> {
-    let flags = OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW | OFlags::CLOEXEC;
-    let mut n = 0;
-    let (file, name) = loop {
-        let name = CString::new(format!(".unfinished-{n}")).expect("it has no zeros");
-        match openat(folder, &name, flags, Mode::from_raw_mode(0o644)) {
-            Ok(file) => break (file, name),
-            Err(Errno::EXIST) if n < 1000 => n += 1,
-            Err(error) => return Err(error.into()),
-        }
-    };
-    if let Err(error) = File::from(file).write_all(bytes) {
+    let (mut file, name) = empty_draft(folder)?;
+    if let Err(error) = file.write_all(bytes) {
         let _ = unlinkat(folder, &name, AtFlags::empty());
         return Err(error.into());
     }
     Ok(name)
+}
+
+pub fn empty_draft(folder: BorrowedFd) -> Result<(File, CString)> {
+    let flags = OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW | OFlags::CLOEXEC;
+    let mut n = 0;
+    loop {
+        let name = CString::new(format!(".unfinished-{n}")).expect("it has no zeros");
+        match openat(folder, &name, flags, Mode::from_raw_mode(0o644)) {
+            Ok(file) => return Ok((File::from(file), name)),
+            Err(Errno::EXIST) if n < 1000 => n += 1,
+            Err(error) => return Err(error.into()),
+        }
+    }
 }

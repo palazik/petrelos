@@ -132,7 +132,8 @@ impl Calculator {
         rows.set(ui, all);
         ui.scroll(id("past"), area, |ui, _| {
             let tall = rows.arrange(ui, 0.0, |_, _| LINE);
-            self.follows &= ui.scroll_along(id("past"), tall) && rows.moves;
+            // Only as long as it follows: a finger can look at older ones.
+            self.follows = self.follows && ui.scroll_along(id("past"), tall) && rows.moves;
             // A few stand right above the line, and not at the top.
             let above = (area.h - tall).max(0.0);
             ui.group((0.0, above), 1.0, (0.0, 0.0), 1.0, |ui| {
@@ -336,8 +337,8 @@ impl App for Calculator {
     fn restore(&mut self, kept: &str) {
         for (sum, result) in kept.lines().filter_map(|line| line.split_once('\t')) {
             // Only what it can have written itself.
-            let fine = evaluate(sum).is_some_and(|value| written(value) == result);
-            if fine && sum.len() <= LONGEST * 3 {
+            let fits = |value: f64| value.is_finite() && written(value) == result;
+            if sum.len() <= LONGEST * 3 && evaluate(sum).is_some_and(fits) {
                 self.remember(sum.to_owned(), result.to_owned());
             }
         }
@@ -475,6 +476,9 @@ mod tests {
         assert_eq!(one.typed(), "5");
         let mut next = Calculator::default();
         next.restore(&(one.keep() + "1+1\t3\nnonsense\n\t\n"));
+        assert_eq!(next.past, one.past);
+        // Only the length keeps this from filling the stack.
+        next.restore(&format!("{}1\t1\n1÷0\tinf\n", "(".repeat(200_000)));
         assert_eq!(next.past, one.past);
     }
 

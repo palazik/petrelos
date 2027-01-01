@@ -281,15 +281,19 @@ fn recent_apps_as_cards() {
 fn icons_can_be_moved() {
     let mut phone = Phone::new("home");
     let (from, to) = (phone.shell.stage.icon(4), phone.shell.stage.icon(0));
+    // Right above the other one, it would go into a folder with it.
+    let beside = (to.0 - 34.0, to.1);
     phone.shell.touch(0, Phase::Down, from.0, from.1, phone.now);
     phone.frames(60);
     for i in 1..=30 {
         let t = i as f32 / 30.0;
-        let (x, y) = (lerp(from.0, to.0, t), lerp(from.1, to.1, t));
+        let (x, y) = (lerp(from.0, beside.0, t), lerp(from.1, beside.1, t));
         phone.shell.touch(0, Phase::Move, x, y, phone.now);
         phone.frame();
     }
-    phone.shell.touch(0, Phase::Up, to.0, to.1, phone.now);
+    phone
+        .shell
+        .touch(0, Phase::Up, beside.0, beside.1, phone.now);
     phone.rest();
     assert_eq!(phone.showing(), "home");
     assert_eq!(
@@ -878,6 +882,7 @@ fn radio() -> Wifi {
             network("Example Office", 2, Security::Unsupported),
         ],
         link: Link::None,
+        timed: false,
     }
 }
 
@@ -1626,6 +1631,160 @@ fn an_icon_moves_between_the_dock_and_a_page() {
     phone.swipe((60.0, 300.0), (330.0, 300.0), 0.12);
     phone.rest();
     assert_eq!(phone.shell.stage.icon(0).0, there.0 + WIDTH);
+}
+
+/// The apps in each folder.
+fn folders(phone: &Phone) -> Vec<Vec<usize>> {
+    let all = phone.shell.stage.folders();
+    all.map(|folder| folder.2.to_vec()).collect()
+}
+
+#[test]
+fn icons_make_a_folder_and_leave_it() {
+    let mut phone = Phone::new("home");
+    phone.rest();
+    let [from, other, third] = [5, 6, 7].map(|i| phone.shell.stage.icon(i));
+    carry(&mut phone, from, &[other]);
+    assert_eq!(folders(&phone), [[6, 5]]);
+    let near = |a: (f32, f32), b: (f32, f32)| (a.0 - b.0).hypot(a.1 - b.1) < 30.0;
+    assert!(near(phone.shell.stage.icon(5), other) && near(phone.shell.stage.icon(6), other));
+    // Another one goes into the same.
+    carry(&mut phone, third, &[other]);
+    assert_eq!(folders(&phone), [[6, 5, 7]]);
+    // It opens, and the apps are large and apart. A tap beside it closes it.
+    phone.tap(other);
+    phone.rest();
+    assert!(!near(phone.shell.stage.icon(5), phone.shell.stage.icon(6)));
+    assert_eq!(phone.showing(), "home");
+    phone.tap((200.0, 120.0));
+    phone.rest();
+    assert!(near(phone.shell.stage.icon(7), other));
+    // An app opens from it, and goes home into it.
+    phone.tap(other);
+    phone.rest();
+    phone.open(7);
+    phone.rest();
+    assert_eq!(phone.showing(), "Glide");
+    phone.close();
+    phone.rest();
+    assert!(near(phone.shell.stage.icon(7), other));
+    // Within the panel they change places, and outside of it they leave.
+    phone.tap(other);
+    phone.rest();
+    let [a, b] = [6, 7].map(|i| phone.shell.stage.icon(i));
+    carry(&mut phone, a, &[b]);
+    assert_eq!(folders(&phone), [[5, 7, 6]]);
+    let first = phone.shell.stage.icon(5);
+    carry(&mut phone, first, &[(150.0, 640.0)]);
+    assert_eq!(folders(&phone), [[7, 6]]);
+    assert!(near(phone.shell.stage.icon(5), (150.0, 640.0)));
+    // The last but one takes the folder along: the other app has its place.
+    phone.tap(other);
+    phone.rest();
+    let at = phone.shell.stage.icon(7);
+    carry(&mut phone, at, &[(330.0, 640.0)]);
+    assert!(folders(&phone).is_empty());
+    assert_eq!(phone.shell.stage.icon(6), other);
+    phone.open(6);
+    phone.rest();
+    assert_eq!(phone.showing(), "Monitor");
+}
+
+#[test]
+fn an_icon_in_the_hand_leads_to_no_empty_page() {
+    let mut phone = Phone::new("home");
+    phone.rest();
+    let from = phone.shell.stage.icon(0);
+    // Between two rows, so that it takes no place on the new page.
+    carry(&mut phone, from, &[(WIDTH - 4.0, 700.0)]);
+    assert!((0.0..WIDTH).contains(&phone.shell.stage.icon(5).0));
+}
+
+#[test]
+fn only_one_icon_is_in_the_hand() {
+    let mut phone = Phone::new("home");
+    phone.rest();
+    let [a, b] = [5, 6].map(|i| phone.shell.stage.icon(i));
+    phone.shell.touch(0, Phase::Down, a.0, a.1, phone.now);
+    phone.frames(60);
+    phone
+        .shell
+        .touch(0, Phase::Move, a.0 - 10.0, a.1 - 250.0, phone.now);
+    phone.frames(5);
+    phone.shell.touch(1, Phase::Down, b.0, b.1, phone.now);
+    phone.frames(80);
+    phone
+        .shell
+        .touch(0, Phase::Up, a.0 - 10.0, a.1 - 250.0, phone.now);
+    phone.shell.touch(1, Phase::Up, b.0, b.1, phone.now);
+    phone.rest();
+    let now = phone.shell.stage.icon(5);
+    let row = (644.0 - now.1) / 104.0;
+    assert!(row.fract() == 0.0, "{now:?} is no place");
+    assert_eq!(phone.shell.stage.icon(6), b);
+}
+
+#[test]
+fn a_lock_ends_what_a_finger_did_to_a_folder() {
+    let mut phone = Phone::new("folder");
+    phone.rest();
+    let (place, _, _) = phone.shell.stage.folders().next().unwrap();
+    phone.tap(phone.shell.stage.icon(2));
+    phone.rest();
+    let at = phone.shell.stage.icon(2);
+    phone.shell.touch(0, Phase::Down, at.0, at.1, phone.now);
+    phone.frames(60);
+    phone.shell.touch(0, Phase::Move, 200.0, 250.0, phone.now);
+    phone.frames(3);
+    assert_eq!(folders(&phone).len(), 1, "the other app is alone");
+    let kept = phone.shell.keep();
+    assert!(kept.contains(&format!("place {place} Glide")), "{kept}");
+    phone.shell.lock();
+    assert_eq!(phone.shell.stage.places().nth(7), Some(place));
+    assert!(
+        kept.lines()
+            .filter(|line| line.starts_with("folder"))
+            .count()
+            == 1
+    );
+}
+
+#[test]
+fn a_folder_moves_and_gets_a_name() {
+    let mut phone = Phone::new("folder");
+    phone.rest();
+    let name = |phone: &Phone| {
+        let first = phone.shell.stage.folders().next();
+        first.map(|folder| (folder.0, folder.1.to_owned()))
+    };
+    let (place, _) = name(&phone).unwrap();
+    let small = phone.shell.stage.icon(2);
+    // Held and carried away, all of it goes.
+    carry(&mut phone, (small.0 + 12.0, small.1), &[(150.0, 640.0)]);
+    let (moved, _) = name(&phone).unwrap();
+    assert!(moved != place && folders(&phone).len() == 2);
+    let small = phone.shell.stage.icon(2);
+    phone.tap(small);
+    phone.rest();
+    let icon = phone.shell.stage.icon(2);
+    phone.tap((WIDTH / 2.0, icon.1 - 72.0));
+    phone.rest();
+    for c in "ing".chars() {
+        phone.shell.write(crate::Key::Char(c));
+    }
+    phone.rest();
+    assert_eq!(name(&phone).unwrap().1, "Playing");
+    for _ in 0..9 {
+        phone.shell.write(crate::Key::Delete);
+    }
+    phone.shell.write(crate::Key::Enter);
+    phone.rest();
+    assert_eq!(name(&phone).unwrap().1, "Folder", "never without a name");
+    // From the bottom edge it closes, and so it does with the lock.
+    phone.swipe((200.0, BOTTOM), (200.0, 500.0), 0.1);
+    phone.rest();
+    assert!((phone.shell.stage.icon(2).0 - small.0).abs() < 2.0);
+    assert_eq!(phone.showing(), "home");
 }
 
 #[test]

@@ -55,6 +55,13 @@ fn main() {
     );
     for pose in [
         "home",
+        "folder",
+        "folder-open",
+        "weather",
+        "weather-places",
+        "web",
+        "web-page",
+        "calculator-used",
         "opening@0.1",
         "opening@0.4",
         "opening@0.8",

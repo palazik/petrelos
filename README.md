@@ -16,7 +16,8 @@ Named after the petrel, a seabird that glides just above the waves.
 | Drawing with the GPU, through Mesa's Turnip | Works on the phone |
 | Lock screen, home, recent apps, controls, power menu | An earlier version ran on the phone, this one on a PC |
 | Clock with alarms, Calendar with reminders, Notes, Draw, Files, Calculator, Monitor, Settings, and a game | Work on a PC |
-| Search, notices, several home pages, your own look, keyboards for ten languages | Work on a PC |
+| Search, notices, several home pages, folders, your own look, keyboards for ten languages | Work on a PC |
+| Weather, and a web reader with downloads | Work on a PC. Pages are read, not run: no scripts, no logins |
 | Starting the interface without a PC | Works in QEMU |
 | Vibration, torch, battery level | Work on the phone |
 | Volume keys, and screenshots with power and volume down | Work in a virtual machine |

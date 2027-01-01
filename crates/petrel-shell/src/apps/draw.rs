@@ -45,14 +45,15 @@ struct Stroke {
 
 impl Stroke {
     /// Its colour and the points in tenths: where, and how wide.
-    fn write(&mut self) {
+    fn in_words(&self) -> String {
         let tenths = |value: f32| (value * 10.0).round() as i32;
-        self.words = self.color.to_string();
+        let mut words = self.color.to_string();
         for p in &self.points {
             let (x, y, wide) = (tenths(p.x), tenths(p.y), tenths(p.wide));
-            let _ = write!(self.words, " {x} {y} {wide}");
+            let _ = write!(words, " {x} {y} {wide}");
         }
-        self.words.push('\n');
+        words.push('\n');
+        words
     }
 
     /// None if it is not one.
@@ -61,8 +62,9 @@ impl Stroke {
         let color = usize::try_from(numbers.next()??).ok()?;
         let numbers: Vec<i32> = numbers.collect::<Option<_>>()?;
         let (points, rest) = numbers.as_chunks::<3>();
-        let fine =
-            |p: &[i32; 3]| p[0].abs() < 9000 && p[1].abs() < 9000 && (1..400).contains(&p[2]);
+        let fine = |p: &[i32; 3]| {
+            p[0].unsigned_abs() < 9000 && p[1].unsigned_abs() < 9000 && (1..400).contains(&p[2])
+        };
         if color >= COLORS.len()
             || points.is_empty()
             || !rest.is_empty()
@@ -82,7 +84,7 @@ impl Stroke {
             finger: None,
             words: String::new(),
         };
-        stroke.write();
+        stroke.words = stroke.in_words();
         Some(stroke)
     }
 }
@@ -195,7 +197,8 @@ impl Draw {
         }
     }
 
-    fn add(stroke: &mut Stroke, x: f32, y: f32) {
+    /// Draws on to a point, with `room` for so many more on the way.
+    fn add(stroke: &mut Stroke, x: f32, y: f32, room: usize) {
         let wide = stroke.wide;
         let Some(last) = stroke.points.last() else {
             stroke.points.push(Point { x, y, wide });
@@ -222,7 +225,7 @@ impl Draw {
         let long = along.0.hypot(along.1).max(0.01);
         let reach = away * 0.33;
         let bend = (ax + along.0 / long * reach, ay + along.1 / long * reach);
-        for i in 1..=steps {
+        for i in 1..=steps.min(room) {
             let t = i as f32 / steps as f32;
             let (a, b, c) = ((1.0 - t) * (1.0 - t), 2.0 * t * (1.0 - t), t * t);
             stroke.points.push(Point {
@@ -246,11 +249,19 @@ impl App for Draw {
     fn keep(&self) -> String {
         let all = self.strokes.iter();
         let there = all.filter(|stroke| stroke.shown.target() > 0.0);
-        there.map(|stroke| stroke.words.as_str()).collect()
+        let words = there.map(|stroke| {
+            if stroke.words.is_empty() {
+                stroke.in_words() // a finger still draws it
+            } else {
+                stroke.words.clone()
+            }
+        });
+        words.collect()
     }
 
     fn restore(&mut self, kept: &str) {
-        let mut room = MOST;
+        // Ten fingers may have begun when it was full.
+        let mut room = MOST + 10;
         for stroke in kept.lines().filter_map(Stroke::read) {
             let Some(left) = room.checked_sub(stroke.points.len()) else {
                 break;
@@ -265,7 +276,7 @@ impl App for Draw {
         let t = ui.theme;
         let all = Rect::new(0.0, 0.0, WIDTH, HEIGHT);
         ui.p.shape(all, Look::paint(t.card, 0.0));
-        let used: usize = self.strokes.iter().map(|stroke| stroke.points.len()).sum();
+        let mut used: usize = self.strokes.iter().map(|stroke| stroke.points.len()).sum();
         let full = used >= MOST;
         for s in ui.drag(CANVAS, PAPER) {
             let own = |stroke: &&mut Stroke| stroke.finger == Some(s.finger);
@@ -280,19 +291,22 @@ impl App for Draw {
                         finger: Some(s.finger),
                         words: String::new(),
                     };
-                    Self::add(&mut stroke, s.x, s.y);
+                    Self::add(&mut stroke, s.x, s.y, 1);
+                    used += 1;
                     self.strokes.push(stroke);
                 }
                 Phase::Move if !full => {
                     self.saved = false;
                     if let Some(stroke) = self.strokes.iter_mut().find(own) {
-                        Self::add(stroke, s.x, s.y);
+                        let before = stroke.points.len();
+                        Self::add(stroke, s.x, s.y, MOST.saturating_sub(used));
+                        used += stroke.points.len() - before;
                     }
                 }
                 Phase::Up | Phase::Cancel => {
                     if let Some(stroke) = self.strokes.iter_mut().find(own) {
                         stroke.finger = None;
-                        stroke.write();
+                        stroke.words = stroke.in_words();
                     }
                 }
                 _ => {}
@@ -429,7 +443,7 @@ impl App for Draw {
             for step in 0..60 {
                 let t = step as f32 / 59.0;
                 let y = 220.0 + i as f32 * 110.0 + (t * 9.0 + i as f32).sin() * 46.0;
-                Self::add(&mut stroke, 40.0 + t * 316.0, y);
+                Self::add(&mut stroke, 40.0 + t * 316.0, y, MOST);
             }
             self.strokes.push(stroke);
         }
@@ -451,7 +465,7 @@ mod tests {
             words: String::new(),
         };
         for (x, y) in [(10.0, 10.0), (50.0, 12.0), (80.0, 60.0), (81.0, 60.2)] {
-            Draw::add(&mut stroke, x, y);
+            Draw::add(&mut stroke, x, y, MOST);
         }
         for pair in stroke.points.windows(2) {
             assert!((pair[0].x - pair[1].x).hypot(pair[0].y - pair[1].y) < 12.0);
@@ -461,11 +475,29 @@ mod tests {
     }
 
     #[test]
+    fn a_full_page_is_kept_whole() {
+        let mut draw = Draw::new();
+        let mut stroke = Stroke::read("1 10 10 30").unwrap();
+        stroke.wide = 3.0;
+        stroke.finger = Some(0);
+        for i in 0..3000 {
+            let room = MOST - stroke.points.len();
+            Draw::add(&mut stroke, (i % 2) as f32 * 300.0, 100.0, room);
+        }
+        assert_eq!(stroke.points.len(), MOST);
+        stroke.words.clear(); // the finger is still there
+        draw.strokes.push(stroke);
+        let mut next = Draw::new();
+        next.restore(&draw.keep());
+        assert_eq!(next.strokes[0].points.len(), MOST);
+    }
+
+    #[test]
     fn a_drawing_comes_back() {
         let mut stroke = Stroke::read("2 10 20 30 -15 8000 5").unwrap();
         assert_eq!((stroke.color, stroke.points.len()), (2, 2));
         assert_eq!((stroke.points[1].x, stroke.points[1].wide), (-1.5, 0.5));
-        stroke.write();
+        stroke.words = stroke.in_words();
         assert_eq!(stroke.words, "2 10 20 30 -15 8000 5\n");
         for bad in [
             "",
@@ -476,6 +508,7 @@ mod tests {
             "-1 1 1 10",
             "1 1 1 0",
             "1 99999 1 9",
+            "1 -2147483648 1 9",
         ] {
             assert!(Stroke::read(bad).is_none(), "{bad}");
         }

@@ -287,6 +287,12 @@ impl Guests {
         self.installs = Some((slot, Guest { path, info }));
     }
 
+    /// Whether there is an app in a slot, or one that was there before the interface began anew and
+    /// whose file is still looked at.
+    pub fn is_kept(&self, slot: usize) -> bool {
+        self.all[slot].is_some() || self.returns.iter().any(|own| own.0 == slot)
+    }
+
     pub fn uninstall(&mut self, slot: usize) {
         let Some(guest) = self.all[slot].take() else {
             return;

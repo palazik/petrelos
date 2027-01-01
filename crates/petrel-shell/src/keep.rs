@@ -10,14 +10,14 @@ use std::str::{FromStr, SplitWhitespace};
 
 use crate::alarm::{self, Alarm, Ring};
 use crate::android::{AndroidCommand, GUESTS};
-use crate::apps::{ALL, APPS};
+use crate::apps::APPS;
 use crate::controls::{KINDS, SLOTS};
 use crate::events::{self, Event, REMINDS, REPEATS};
 use crate::files::FileCommand;
 use crate::keyboard::LAYOUTS;
 use crate::system::{ACCENTS, LANDS, LIGHTS, PACES, System, Timer};
 use crate::taste::{CLOCKS, PAINTS, SHAPES, SIZES, TONES, WHENS};
-use crate::{Shell, WALLPAPER};
+use crate::{Shell, WALLPAPER, folder};
 
 /// Puts a value on one line.
 pub(crate) fn fold(text: &str) -> String {
@@ -171,6 +171,10 @@ fn system(s: &System, page: &mut Page) {
         if let Some(guest) = guest {
             page.put("guest", format!("{slot} {}", guest.path.to_string_lossy()));
         }
+    }
+    // Their files are still looked at.
+    for (slot, path) in &s.android.returns {
+        page.put("guest", format!("{slot} {}", path.to_string_lossy()));
     }
 }
 
@@ -355,6 +359,14 @@ fn take(s: &mut System, name: &str, value: &str) {
     }
 }
 
+/// An app as `keep` calls it.
+fn app_by_name(name: &str) -> Option<usize> {
+    match name.strip_prefix("guest-") {
+        Some(slot) => Some(APPS.len() + choice(slot, GUESTS)?),
+        None => APPS.iter().position(|app| app.name == name),
+    }
+}
+
 impl Shell {
     /// All that was chosen and written, for `restore`.
     pub fn keep(&self) -> String {
@@ -363,10 +375,20 @@ impl Shell {
         for (app, place) in self.stage.places().enumerate() {
             let name = match app.checked_sub(APPS.len()) {
                 None => APPS[app].name.to_owned(),
-                Some(slot) if self.system.android.all[slot].is_some() => format!("guest-{slot}"),
+                Some(slot) if self.system.android.is_kept(slot) => format!("guest-{slot}"),
                 Some(_) => continue,
             };
             page.put("place", format!("{place} {name}"));
+        }
+        for (at, (place, name, apps)) in self.stage.folders().enumerate() {
+            page.put("folder", format!("{at} {place} {name}"));
+            for &app in apps {
+                let name = match app.checked_sub(APPS.len()) {
+                    None => APPS[app].name.to_owned(),
+                    Some(slot) => format!("guest-{slot}"),
+                };
+                page.put("inside", format!("{at} {name}"));
+            }
         }
         for (app, text) in self.stage.kept() {
             for line in text.lines() {
@@ -379,6 +401,7 @@ impl Shell {
     /// Takes over what an earlier shell kept. The time has to be told before.
     pub fn restore(&mut self, kept: &str) {
         let mut places = Vec::new();
+        let mut folders: Vec<(usize, String, Vec<usize>)> = Vec::new();
         let mut apps = vec![String::new(); APPS.len()];
         for line in kept.lines() {
             let (name, value) = line.split_once(' ').unwrap_or((line, ""));
@@ -388,15 +411,26 @@ impl Shell {
                     let Some((place, name)) = value.split_once(' ') else {
                         continue;
                     };
-                    let slot = name
-                        .strip_prefix("guest-")
-                        .and_then(|slot| slot.parse().ok());
-                    let app = match slot {
-                        Some(slot) => Some(APPS.len() + usize::min(slot, GUESTS)),
-                        None => APPS.iter().position(|app| app.name == name),
-                    };
-                    if let (Some(app), Ok(place)) = (app.filter(|&app| app < ALL), place.parse()) {
+                    if let (Some(app), Ok(place)) = (app_by_name(name), place.parse()) {
                         places.push((app, place));
+                    }
+                }
+                "folder" => {
+                    let mut words = value.splitn(3, ' ');
+                    let mut number = || words.next()?.parse::<usize>().ok();
+                    if let (Some(at), Some(place)) = (number(), number())
+                        && at == folders.len()
+                    {
+                        let name = words.next().filter(|name| !name.is_empty());
+                        let name: String = name.unwrap_or(folder::NAME).chars().take(40).collect();
+                        folders.push((place, name, Vec::new()));
+                    }
+                }
+                "inside" => {
+                    let (at, name) = value.split_once(' ').unwrap_or((&value, ""));
+                    let folder = at.parse().ok().and_then(|at: usize| folders.get_mut(at));
+                    if let (Some(folder), Some(app)) = (folder, app_by_name(name)) {
+                        folder.2.push(app);
                     }
                 }
                 "app" => {
@@ -410,6 +444,7 @@ impl Shell {
             }
         }
         self.stage.restore(&places, &apps);
+        self.stage.restore_folders(folders);
         self.accent = self.system.accent();
         self.dark.jump(f64::from(u8::from(self.system.dark)));
     }
@@ -553,11 +588,35 @@ mod tests {
             "event\nevent 5\nevent 20818 99999 0 0 Late\nevent 20818 5 9 0 x\nevent -300000 5 0 0 x\nevent 20818 5 0 0 ",
             "keyboards 0 0 0 0 0 0 0 0 0 0\nkeyboards 1\nkeyboard 3\nkeyboard 99",
             "tiles 1 1 1 1 1 1 1 1\ntiles 8 9 1 2 3 4 5 6\ntiles 1 2",
+            "folder\nfolder 1 9 Late\nfolder 0 x y\nfolder 0 9 Alone\ninside 0 Clock\ninside 0 Clock\ninside 5 Notes\ninside x",
             "passcode 12\npasscode abcd\nunknown 7\n\\",
         ] {
             let phone = after(kept);
             assert_eq!(phone.shell.keep(), plain, "{kept}");
         }
+    }
+
+    #[test]
+    fn folders_come_back() {
+        let mut phone = Phone::new("home");
+        let folders = vec![
+            (7, "Two words".to_owned(), vec![5, 0, 6]),
+            (2, folder::NAME.to_owned(), vec![6, 7, 8]),
+        ];
+        phone.shell.stage.restore_folders(folders);
+        phone.rest();
+        let all = |phone: &Phone| {
+            let all = phone.shell.stage.folders();
+            let all = all.map(|(place, name, apps)| (place, name.to_owned(), apps.to_vec()));
+            all.collect::<Vec<_>>()
+        };
+        let there = all(&phone);
+        // An app is in one folder only.
+        assert_eq!(there[0], (7, "Two words".to_owned(), vec![5, 0, 6]));
+        assert_eq!(there[1].2, [7, 8]);
+        let other = after(&phone.shell.keep());
+        assert_eq!(all(&other), there);
+        assert_eq!(other.shell.keep(), phone.shell.keep());
     }
 
     #[test]
@@ -575,7 +634,7 @@ mod tests {
         let mut all = places.clone();
         all.sort_unstable();
         all.dedup();
-        assert_eq!(all.len(), ALL);
+        assert_eq!(all.len(), crate::apps::ALL);
         let other = after(&phone.shell.keep());
         assert_eq!(other.shell.stage.places().collect::<Vec<_>>(), places);
         assert_eq!(other.shell.stage.text(1), "Milk\nBread");

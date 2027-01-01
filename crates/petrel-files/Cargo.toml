@@ -9,9 +9,11 @@ publish.workspace = true
 repository.workspace = true
 
 [dependencies]
+image-webp = "0.2"
 petrel-shell = { path = "../petrel-shell" }
 png = "0.18"
 rustix = { version = "1.1", features = ["fs"] }
+zune-jpeg = { version = "0.5", default-features = false, features = ["std"] }
 
 [dev-dependencies]
 petrel-render = { path = "../petrel-render" }

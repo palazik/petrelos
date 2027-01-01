@@ -8,16 +8,22 @@ mod calendar;
 mod check;
 mod clock;
 mod draw;
+mod field;
 mod files;
 mod glide;
 pub(crate) mod line;
 mod monitor;
 pub(crate) mod notes;
 mod package;
+mod reader;
+mod rows;
 mod settings;
 mod sheet;
+pub(crate) mod sky;
 mod style;
 mod viewer;
+pub(crate) mod weather;
+pub(crate) mod web;
 mod wheel;
 mod wifi;
 
@@ -86,7 +92,7 @@ const fn info(name: &'static str, icon: Icon, color: u32) -> Info {
 }
 
 /// In the order in which they are on the home screen at first: four in the dock, then the rest.
-pub(crate) const APPS: [Info; 10] = [
+pub(crate) const APPS: [Info; 12] = [
     info("Clock", icons::CLOCK, 0x1B5263),
     info("Notes", icons::NOTES, 0xB08429),
     info("Draw", icons::DRAW, 0xB9654B),
@@ -97,6 +103,8 @@ pub(crate) const APPS: [Info; 10] = [
     info("Glide", icons::BIRD, 0x2C7F86),
     info("Test", icons::PULSE, 0x6A5A8C),
     info("Files", icons::FOLDER, 0x3F6E9A),
+    info("Weather", weather::ICON, 0x3A86B8),
+    info("Web", web::ICON, 0x5468C4),
 ];
 /// All places for apps: these, and then the Android apps that somebody put on the home screen.
 pub(crate) const ALL: usize = APPS.len() + GUESTS;
@@ -179,6 +187,8 @@ pub(crate) const SETTINGS: usize = 3;
 pub(crate) const CALENDAR: usize = 4;
 pub(crate) const CALCULATOR: usize = 5;
 pub(crate) const FILES: usize = 9;
+pub(crate) const WEATHER: usize = 10;
+pub(crate) const WEB: usize = 11;
 
 pub(crate) use calculator::calculate;
 
@@ -194,6 +204,8 @@ pub(crate) fn all() -> Vec<Box<dyn App>> {
         Box::new(glide::Glide::new()),
         Box::new(check::Check::new()),
         Box::new(files::Files::new()),
+        Box::new(weather::Weather::new()),
+        Box::new(web::Web::new()),
     ];
     all.extend((0..GUESTS).map(|slot| Box::new(android::Android::new(slot)) as Box<dyn App>));
     all

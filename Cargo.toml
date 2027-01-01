@@ -15,6 +15,7 @@ members = [
     "crates/petrel-init",
     "crates/petrel-input",
     "crates/petrel-motion",
+    "crates/petrel-net",
     "crates/petrel-power",
     "crates/petrel-render",
     "crates/petrel-shell",

@@ -55,7 +55,7 @@ impl FileKind {
             "txt" | "md" | "log" | "conf" | "toml" | "json" | "csv" | "xml" | "ini" | "sh" => {
                 Self::Text
             }
-            "png" => Self::Picture,
+            "png" | "jpg" | "jpeg" | "webp" => Self::Picture,
             "apk" => Self::Package,
             _ => Self::Other,
         }

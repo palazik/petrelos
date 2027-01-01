@@ -89,6 +89,8 @@ jobs:
           echo 'SUBSYSTEM=="input", TAG-="power-switch"' | sudo tee /etc/udev/rules.d/99-petrel.rules
           sudo udevadm control --reload
           sudo systemctl kill -s HUP systemd-logind
+          # Two more were gone in spite of that. So whoever hears it, nothing can switch the runner off.
+          sudo systemctl mask --runtime poweroff.target halt.target reboot.target suspend.target
           busctl get-property org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager HandlePowerKey | grep ignore
       - run: sudo tools/gpu-test.sh target/release
 

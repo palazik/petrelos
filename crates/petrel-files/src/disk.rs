@@ -137,8 +137,9 @@ impl Disk {
 
     /// Makes sure that one of the folders at home is there, for somebody who wants to save something.
     pub fn need(&self, folder: &Path) -> Result<()> {
-        for known in [DOCUMENTS, PICTURES, DOWNLOADS] {
-            if folder == Path::new(known) {
+        for known in [HOME, DOCUMENTS, PICTURES, DOWNLOADS] {
+            // Nobody may have looked at any files yet, and then not even the home folder is there.
+            if folder == Path::new(known) || known == HOME {
                 match self.make_folder(known) {
                     Ok(()) | Err(Trouble::Kernel(Errno::EXIST)) => {}
                     Err(trouble) => return Err(trouble),

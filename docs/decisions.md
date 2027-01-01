@@ -10,9 +10,31 @@ It is not finished. Java itself and the graphics classes work, views and activit
 
 Tested on the PC only: a program that uses a bit of everything from `java.*` gives the same text as a real JDK 21. The last digits of `Random.nextGaussian` can differ.
 
+## 2027-01-01: Web pages are read, not run
+
+A browser engine is millions of lines, and none fits here. So `Web` shows what a page says and not how it looks: headings, text, lists, links, pictures, and files to save. It runs no scripts, keeps no cookies and sends no forms, and says so on pages that need them.
+
+- **Reading.** `petrel-net/src/tags.rs` cuts the page into tags once from start to end, and `html.rs` turns them into blocks with a stack of limited height. There is no tree and no recursion. The worst 4 MB that we could think of take 3 seconds on a thread of their own, and a long article a tenth of one without optimizations. Menus go behind the text if the page marks them, or if many links stand before the first paragraph.
+- **Addresses.** `https` comes first. Without encryption only if somebody asks for it, and then the bar says so. Pages from the internet cannot load pictures from the network at home. What is no address is searched for with the script-free page of DuckDuckGo.
+- **Pictures.** PNG, JPEG and WebP, with decoders in Rust (`zune-jpeg`, `image-webp`). They are asked for when they come near the screen.
+- **Downloads.** Files are in memory, so the free memory is checked before and every 4 MB, and 512 MB of it are never taken. Up to two go at once, and a stopped one leaves nothing behind.
+- **Letters.** The font has only Latin ones. A page with others says that they are missing.
+
+Tested on the PC with real pages and with made-up hostile ones. Not tested on the phone.
+
+## 2027-01-01: The internet has one door, and no C behind it
+
+`crates/petrel-net` is the only part that asks servers for anything. The shell queues questions, threads answer them, and a wake-up tells the main loop, as with files. Every question has limits for time and size and can be given up. It sends no cookies, no referrer, and `PetrelOS/0.1` as its name.
+
+- **TLS.** `rustls` with `rustls-graviola`: there is no C cross compiler for the phone, and the usual providers need one. Graviola is by the author of rustls and uses the formally verified assembler of s2n-bignum. `rustls-rustcrypto` still says of itself that it is an alpha. Root certificates are Mozilla's, compiled in (`webpki-roots`).
+- **Time.** Certificates need a clock that is right. `petrel-wifi` asks a time server after it joined; an encrypted question waits for that for up to 8 seconds and then tries anyway. The chip that keeps the time without power is not written.
+- **Weather.** From Open-Meteo.com: free, without a key or an account. Nothing is asked before somebody chose a place. After that, the app asks for all places while it is open, and the home screen for the first one every 20 minutes while the screen is on, unless that is switched off in the app.
+
+Tested on the PC with real servers, and with a server of the tests' own. Not tested on the phone.
+
 ## 2027-01-01: What the user set up outlives a restart of the interface
 
-The interface can be replaced and can fail while the phone goes on. So it writes settings, the passcode, alarms, events, timers, notes, drawings, icon places and installed apps to `/run/petrel/kept`, and the next one reads them (`keep.rs`). That file is in memory and only root can read it. Restarting the phone still forgets all of it, because nothing may be written to its storage.
+The interface can be replaced and can fail while the phone goes on. So it writes settings, the passcode, alarms, events, timers, notes, drawings, places for the weather, bookmarks and the history of Web, icon places and installed apps to `/run/petrel/kept`, and the next one reads them (`keep.rs`). That file is in memory and only root can read it. Restarting the phone still forgets all of it, because nothing may be written to its storage.
 
 What rings goes on ringing. Times are kept by the wall clock, because the clock that never jumps begins anew. Everything read is checked: a damaged file costs what is damaged, and nothing else.
 
@@ -21,6 +43,10 @@ What rings goes on ringing. Times are kept by the wall clock, because the clock 
 An alarm or a reminder lights up the screen and vibrates. There is no sound yet, and the app says so. The phone has to stay on: nothing wakes it from being switched off. Notices come only from things that happened: the battery, a lost network, a device that connected, a missed alarm, a saved screenshot, files that were copied, an app that was installed, an event.
 
 Notices and the next event on the lock screen have one switch. Five wrong passcodes lock the keypad for 30 seconds, and every further one for twice as long. The passcode keeps other people out of the interface. It encrypts nothing.
+
+## 2027-01-01: Folders on the home screen
+
+An icon that is dropped onto another makes a folder with it, and one that is held beside another for a moment takes its place, as before. An app in a folder keeps a hidden place of its own on the pages, so nothing has to be made when it leaves, and the last app gets the folder's place. Up to 8 folders with 12 apps each. An open folder is the same icon grown into a panel, so an app that closes flies back into it.
 
 ## 2027-01-01: Lists move
 

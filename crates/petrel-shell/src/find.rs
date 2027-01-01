@@ -5,7 +5,9 @@
 use petrel_render::{Align, Glass, Icon, Look, Rect, rgb};
 
 use crate::apps::notes::Writing;
-use crate::apps::{self, ALL, APPS, App, CALCULATOR, CALENDAR, NOTES, SETTINGS, line};
+use crate::apps::{
+    self, ALL, APPS, App, CALCULATOR, CALENDAR, NOTES, SETTINGS, WEATHER, WEB, line,
+};
 use crate::flow::{Flow, key};
 use crate::notices::Goal;
 use crate::system::System;
@@ -236,14 +238,16 @@ fn search(system: &System, all: &[Box<dyn App>], typed: &str) -> Vec<Hit> {
             });
         }
     }
-    for (title, detail, page) in all[NOTES].find(&text) {
-        hits.push(Hit {
-            sign: Sign::App(NOTES),
-            title,
-            detail,
-            goal: Some((NOTES, Some(page))),
-            rank: 3,
-        });
+    for app in [NOTES, WEATHER, WEB] {
+        for (title, detail, page) in all[app].find(&text) {
+            hits.push(Hit {
+                sign: Sign::App(app),
+                title,
+                detail,
+                goal: Some((app, Some(page))),
+                rank: 3,
+            });
+        }
     }
     for event in &system.events.list {
         if let Some(rank) = rank(&event.title, &text) {

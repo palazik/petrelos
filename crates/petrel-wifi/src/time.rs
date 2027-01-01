@@ -6,7 +6,10 @@
 
 use std::io;
 use std::net::{SocketAddr, ToSocketAddrs, UdpSocket};
-use std::thread::{self, JoinHandle};
+use std::os::fd::OwnedFd;
+use std::sync::Arc;
+use std::sync::mpsc::{self, Receiver, TryRecvError};
+use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use rustix::rand::{GetRandomFlags, getrandom};
@@ -23,19 +26,39 @@ const CLOSE: Duration = Duration::from_millis(500);
 const DAY: Duration = Duration::from_secs(24 * 3600);
 
 /// Asks when Wi-Fi is up, and once a day after that.
-#[derive(Default)]
 pub struct Clock {
     due: Duration,
     failures: u32,
-    running: Option<JoinHandle<bool>>,
+    /// Tells whether it worked.
+    running: Option<Receiver<bool>>,
+    /// Whether the clock was right at least once since the start, as far as the internet says.
+    pub known: bool,
+    /// Wakes the thread that calls `tick` when there is an answer.
+    bell: Arc<OwnedFd>,
 }
 
 impl Clock {
+    pub fn new(bell: OwnedFd) -> Self {
+        Self {
+            due: Duration::ZERO,
+            failures: 0,
+            running: None,
+            known: false,
+            bell: Arc::new(bell),
+        }
+    }
+
     /// To be called now and then while there is a connection.
     pub fn tick(&mut self, now: Duration) {
-        if let Some(running) = self.running.take_if(|thread| thread.is_finished()) {
-            if running.join().unwrap_or(false) {
+        let result = match self.running.as_ref().map(Receiver::try_recv) {
+            None | Some(Err(TryRecvError::Empty)) => None,
+            Some(result) => Some(result == Ok(true)),
+        };
+        if let Some(worked) = result {
+            self.running = None;
+            if worked {
                 (self.due, self.failures) = (now + DAY, 0);
+                self.known = true;
             } else {
                 // 15 s, 30 s, and so on up to about an hour.
                 self.due = now + Duration::from_secs(15 << self.failures.min(8));
@@ -45,7 +68,14 @@ impl Clock {
         if self.running.is_none() && now >= self.due {
             // Looking up a name can take long.
             let thread = thread::Builder::new().name("time".into());
-            self.running = thread.spawn(|| set().is_ok()).ok();
+            let bell = Arc::clone(&self.bell);
+            let (tell, running) = mpsc::channel();
+            let started = thread.spawn(move || {
+                // Nobody waits for it any more if Wi-Fi was stopped.
+                let _ = tell.send(set().is_ok());
+                crate::signal(&bell);
+            });
+            self.running = started.is_ok().then_some(running);
             self.due = now + LIMIT;
         }
     }

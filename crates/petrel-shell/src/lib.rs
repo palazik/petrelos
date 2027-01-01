@@ -14,12 +14,15 @@ mod events;
 mod files;
 mod find;
 mod flow;
+mod folder;
 mod home;
 mod icons;
 mod keep;
 mod keyboard;
 mod meter;
+mod net;
 mod notices;
+mod reading;
 mod shot;
 mod stage;
 mod system;
@@ -52,7 +55,9 @@ pub use files::{
     bytes, label,
 };
 pub use meter::Meter;
+pub use net::{Day, Hour, NetAnswer, NetCommand, Now, Spot, Weather};
 pub use petrel_render::{Photo, Stamp};
+pub use reading::{Block, BlockKind, Found, Offer, Picture, Run, WebPage, WebPicture};
 pub use system::{Charge, Health, Link, Network, Problem, Request, Security, Wifi, WifiCommand};
 pub use ui::{Feel, Key};
 
@@ -460,6 +465,27 @@ impl Shell {
         changed
     }
 
+    /// What shall be asked of the internet since the last call.
+    pub fn net_commands(&mut self) -> Vec<(Asker, NetCommand)> {
+        self.system.net.take()
+    }
+
+    /// What came back. Before the first call there is no internet for the shell. True if the picture
+    /// changes with it.
+    pub fn set_net(&mut self, answers: Vec<(Asker, NetAnswer)>) -> bool {
+        if self.stage.showing() != apps::APPS[apps::WEB].name {
+            for notice in answers.iter().filter_map(|(_, answer)| net::notice(answer)) {
+                self.notices.post(notice, &self.system, false);
+            }
+        }
+        self.system.net.tell(answers)
+    }
+
+    /// Whether the time can be relied on, or nobody is going to set it.
+    pub fn is_time_good(&self) -> bool {
+        self.system.is_time_good()
+    }
+
     /// Tells that the phone has a motor that works.
     pub fn set_can_vibrate(&mut self) {
         self.system.can_vibrate = true;
@@ -539,7 +565,7 @@ impl Shell {
         self.shot.forget();
         self.notices.rest();
         self.memory.let_go(self.memory.now);
-        self.stage.lock();
+        self.stage.lock(&self.system);
         // No frame comes after this one, so apps hear now that nobody sees them.
         self.stage.rest(&mut self.system);
     }
@@ -693,6 +719,7 @@ impl Shell {
             let known = self.pose(rest);
             self.pose_notices();
             self.pose_events();
+            self.stage.pose_sky();
             return known;
         }
         if name == "calendar" {
@@ -914,6 +941,8 @@ impl Shell {
 mod filing;
 #[cfg(test)]
 mod monkey;
+#[cfg(test)]
+mod online;
 #[cfg(test)]
 mod pairing;
 #[cfg(test)]

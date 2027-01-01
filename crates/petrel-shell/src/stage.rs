@@ -7,7 +7,7 @@ use std::path::Path;
 use petrel_motion::{Spring, VelocityTracker, project, rubber_band};
 use petrel_render::{Align, Behind, Glass, Look, Painter, Rect, Veil, mix, rgb};
 
-use crate::apps::{self, ALL, APPS, App, CLOCK, FILES, SETTINGS, time_left};
+use crate::apps::{self, ALL, APPS, App, CLOCK, FILES, SETTINGS, WEATHER, WEB, time_left};
 use crate::controls::{self, Controls, Part};
 use crate::find::{Find, TRAVEL};
 use crate::home::Home;
@@ -163,6 +163,8 @@ pub(crate) struct Stage {
     pull: Spring,
     pub controls: Controls,
     keyboard: Keyboard,
+    /// The keyboard is on the home screen, for the name of a folder.
+    names_folder: bool,
     /// The message at the top that something is over.
     alert: Spring,
     /// Where a notice leads that was tapped before the passcode was typed.
@@ -276,6 +278,7 @@ impl Stage {
             pull: Spring::new(0.0, 0.36, 0.88),
             controls: Controls::new(),
             keyboard: Keyboard::new(),
+            names_folder: false,
             alert: Spring::new(0.0, 0.42, 0.78),
             then: None,
             wrong: 0,
@@ -358,6 +361,19 @@ impl Stage {
 
     pub fn places(&self) -> impl Iterator<Item = usize> {
         self.home.places()
+    }
+
+    pub fn folders(&self) -> impl Iterator<Item = (usize, &str, &[usize])> {
+        self.home.folders()
+    }
+
+    pub fn restore_folders(&mut self, folders: Vec<(usize, String, Vec<usize>)>) {
+        self.home.restore_folders(folders);
+    }
+
+    /// Some weather, for pictures.
+    pub fn pose_sky(&mut self) {
+        self.apps[WEATHER].pose("weather-places");
     }
 
     /// What apps want to have back after the interface began anew.
@@ -444,10 +460,11 @@ impl Stage {
         }
     }
 
-    pub fn lock(&mut self) {
+    pub fn lock(&mut self, system: &System) {
         self.touch = None;
         self.controls.let_go();
         self.home.settle();
+        self.home.finish(system);
         self.lock.jump(0.0);
         self.pad.jump(0.0);
         self.rise.jump(0.0);
@@ -622,9 +639,11 @@ impl Stage {
     /// What apps asked for while they were drawn.
     pub fn after(&mut self, memory: &mut Memory, system: &mut System) {
         let lit = self.wake.value() > 0.002;
+        let sky = system.sky.clone();
         for app in &mut self.apps {
             app.after(system, lit);
         }
+        memory.moving |= sky != system.sky; // the home screen shows it
         for i in std::mem::take(&mut system.android.over) {
             if self.opened() && self.front == i {
                 self.go_home(memory, 0.0);
@@ -811,6 +830,15 @@ impl Stage {
                 memory.down(finger, x, y, time);
                 return;
             }
+        } else if self.home.is_open() {
+            // Only the folder can be touched. From the edge, a finger closes it.
+            if y > HEIGHT - EDGE {
+                memory.focus = None;
+                self.home.shut(false);
+            } else {
+                memory.down(finger, x, y, time);
+            }
+            return;
         } else if y > HEIGHT - EDGE {
             Grip::Rise
         } else if memory.down(finger, x, y, time) {
@@ -1299,7 +1327,11 @@ impl Stage {
         let y = lerp(cy, HEIGHT / 2.0 + window.y.value() as f32, open);
         // Square corners only when it fills the screen.
         let apart = part(place.abs(), 0.0, 0.06).max(part(lift, 0.0, 0.10));
-        let round = lerp(self.tile.1 * back, 44.0 * size, part(a, 0.0, 0.6));
+        let round = lerp(
+            self.tile.1 * icon.w / self.tile.0,
+            44.0 * size,
+            part(a, 0.0, 0.6),
+        );
         let radius = round * (1.0 - part(a, 0.97, 1.0) * (1.0 - apart));
         (Rect::new(x - w / 2.0, y - h / 2.0, w, h), radius)
     }
@@ -1384,6 +1416,9 @@ impl Stage {
                 .show(ui, part(lock, 0.30, 1.0), written, front, away);
         });
         ui.deaf = false;
+        if covered {
+            self.home.shut(true);
+        }
 
         if !covered && blur {
             // The look moves from the lock screen to what is behind it, and focuses there.
@@ -1414,6 +1449,16 @@ impl Stage {
             self.close_all(ui, cards);
         });
         ui.scope = id("stage");
+        self.names_folder |= self.home.is_naming();
+        if self.names_folder {
+            ui.front = true;
+            if Keyboard::hides(ui) {
+                ui.unfocus();
+            }
+            self.keyboard.show(ui);
+            ui.front = false;
+            self.names_folder = self.home.is_naming() || ui.memory.board.value() > 0.002;
+        }
         if let Some(i) = tapped {
             self.open(i);
         }
@@ -1952,6 +1997,8 @@ impl Stage {
             "glide" | "flying" => Some(7),
             "test" | "touch" => Some(8),
             "files" => Some(9),
+            _ if name.starts_with("weather") => Some(WEATHER),
+            _ if name.starts_with("web") => Some(WEB),
             _ => None,
         };
         let (mut lock, mut pull) = (1.0, 0.0);
@@ -1974,6 +2021,16 @@ impl Stage {
                 self.typed = "12".to_owned();
             }
             "unlocking" => lock = far.unwrap_or(0.55),
+            "folder" | "folder-open" | "folder-name" => {
+                let folders = vec![
+                    (8, "Play".to_owned(), vec![2, 7]),
+                    (9, "Tools".to_owned(), vec![5, 6, 8, 9, 4]),
+                ];
+                self.home.restore_folders(folders);
+                if name != "folder" {
+                    self.home.pose(memory, 1, name == "folder-name");
+                }
+            }
             "home" | "alert" | "alarm-rings" | "beside" | "recents" | "rising" => {}
             "menu" => {
                 self.show_menu(memory);
@@ -2097,6 +2154,10 @@ impl Stage {
 
     pub fn text(&self, i: usize) -> String {
         self.apps[i].text()
+    }
+
+    pub fn has_open_folder(&self) -> bool {
+        self.home.is_open()
     }
 
     pub fn icon(&self, i: usize) -> (f32, f32) {

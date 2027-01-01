@@ -81,6 +81,8 @@ pub struct State {
     /// The strongest first.
     pub networks: Vec<Network>,
     pub link: Link,
+    /// The clock was set by the internet, or was right already, since this program started.
+    pub timed: bool,
 }
 
 #[derive(Clone, PartialEq, Eq)]
@@ -162,6 +164,7 @@ impl Wifi {
             scanning: false,
             networks: Vec::new(),
             link: Link::None,
+            timed: false,
         };
         let shared = Arc::new(Shared {
             state: Mutex::new((state, true)),

@@ -10,7 +10,7 @@ use crate::apps::style;
 use crate::apps::wifi::{COLOR, FIELD, WifiPages};
 use crate::bluetooth::BluetoothCommand;
 use crate::keyboard::LAYOUTS;
-use crate::system::{LANDS, PACES, RATES, Request, TIMES};
+use crate::system::{LANDS, Link, PACES, RATES, Request, System, TIMES};
 use crate::taste::SHAPES;
 use crate::ui::{Feel, ROW, Stack, Style, Ui, id, nth};
 use crate::{BOLD, MARGIN, MEDIUM, REGULAR, WIDTH, controls, faded, icons, lerp, time, wifi};
@@ -550,7 +550,8 @@ impl Settings {
             }
         }
         ui.space(6.0);
-        ui.note("The time comes from the computer that started PetrelOS, until there is Wi-Fi.");
+        let source = source(ui.system);
+        ui.note(source);
     }
 
     fn vibration(&mut self, ui: &mut Ui) {
@@ -747,6 +748,26 @@ impl App for Settings {
     }
 }
 
+/// Where the time comes from, as it is now.
+fn source(system: &System) -> &'static str {
+    let wifi = &system.wifi;
+    let joined = matches!(wifi.link, Link::Joined { .. });
+    match system.wall {
+        _ if wifi.timed => {
+            "The time comes from the internet. PetrelOS asks for it when Wi-Fi connects, and then once a day."
+        }
+        None if joined => "The time is not known yet. PetrelOS is asking the internet for it.",
+        None => "The time is not known yet. It comes from the internet, once there is Wi-Fi.",
+        Some(_) if joined => {
+            "The time comes from the computer that started PetrelOS. The internet was asked for it, but has not answered yet."
+        }
+        Some(_) if wifi.present => {
+            "The time comes from the computer that started PetrelOS. Once there is Wi-Fi, it comes from the internet."
+        }
+        Some(_) => "The time comes from the computer that started PetrelOS.",
+    }
+}
+
 fn zone(minutes: i64) -> String {
     let sign = if minutes < 0 { '−' } else { '+' };
     let (hours, rest) = (minutes.abs() / 60, minutes.abs() % 60);
@@ -760,6 +781,23 @@ fn zone(minutes: i64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn says_where_the_time_comes_from() {
+        let mut system = System::new();
+        let has = |system: &System, words: &str| {
+            assert!(source(system).contains(words), "{}", source(system));
+        };
+        has(&system, "not known yet");
+        system.wall = Some(1_798_744_500);
+        has(&system, "from the computer that started PetrelOS.");
+        system.pose_wifi();
+        has(&system, "from the internet. PetrelOS asks");
+        system.wifi.timed = false;
+        has(&system, "has not answered yet");
+        system.wifi.link = Link::None;
+        has(&system, "Once there is Wi-Fi");
+    }
 
     #[test]
     fn zones() {

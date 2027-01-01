@@ -1039,6 +1039,32 @@ impl<'a, 'p> Ui<'a, 'p> {
         }
     }
 
+    /// Goes to a place on a page at once.
+    pub fn scroll_to(&mut self, id: Id, offset: f32) {
+        let own = self.own(id);
+        if let Some(scroll) = self.memory.scrolls.get_mut(&own) {
+            scroll.offset = f64::from(offset.max(0.0));
+            scroll.most = scroll.most.max(scroll.offset);
+            (scroll.velocity, scroll.bouncing) = (0.0, false);
+            self.memory.moving = true;
+        }
+    }
+
+    /// Something above what is seen became taller. What is seen stays where it is, also while a finger
+    /// moves it.
+    pub fn keep_place(&mut self, id: Id, by: f32) {
+        let own = self.own(id);
+        if let Some(scroll) = self.memory.scrolls.get_mut(&own) {
+            scroll.offset += f64::from(by);
+            scroll.most += f64::from(by);
+        }
+        for finger in &mut self.memory.fingers {
+            if finger.scroll == Some(own) {
+                finger.from += f64::from(by);
+            }
+        }
+    }
+
     /// Goes down with what grows at the end of a part that scrolls. False if a finger wants to go
     /// somewhere else.
     pub fn scroll_along(&mut self, id: Id, bottom: f32) -> bool {
