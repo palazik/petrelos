@@ -654,6 +654,16 @@ impl Reader {
             return;
         };
         self.flush();
+        // Pages that load their pictures with scripts often have each one again for those without.
+        if self.open.iter().any(|open| open.name == "noscript")
+            && let Some(Block {
+                kind: BlockKind::Picture(last),
+                ..
+            }) = self.page.blocks.last()
+            && last.url == url.as_str()
+        {
+            return;
+        }
         let picture = Picture {
             url: url.into(),
             words,

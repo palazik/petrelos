@@ -175,6 +175,22 @@ fn lists_of_pictures_are_written_in_many_ways() {
 }
 
 #[test]
+fn a_picture_for_those_without_scripts_is_not_shown_twice() {
+    let one = "!https://example.com/a/a.jpg \"A\"";
+    let other = "!https://example.com/a/b.jpg \"B\"";
+    let lazy = "<img src=wait.gif data-src=a.jpg alt=A>";
+    let twice = format!("{lazy}<noscript><img src=a.jpg alt=A></noscript>");
+    assert_eq!(show(&twice), [one]);
+    // Another one is shown, and so is the only one.
+    let both = format!("{lazy}<noscript><img src=b.jpg alt=B></noscript>");
+    assert_eq!(show(&both), [one, other]);
+    let only = "<img src=wait.gif alt=A><noscript><img src=a.jpg alt=A></noscript>";
+    assert_eq!(show(only), [one]);
+    // Whoever writes it twice outside of that means it.
+    assert_eq!(show(&format!("{lazy}{lazy}")), [one, one]);
+}
+
+#[test]
 fn what_it_is_about_comes_first() {
     let long = "word ".repeat(60);
     let html = format!(
