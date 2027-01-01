@@ -36,7 +36,8 @@ pub(crate) struct Film {
     pub full: bool,
     /// Fingers are seen in it.
     pub fingers: bool,
-    /// Keys of a passcode are on the screen, and nobody shall see in the film which ones are pressed.
+    /// Keys for a passcode or a hidden password are on the screen, and the film must not show which ones
+    /// are pressed.
     pub hides: bool,
 }
 
@@ -336,6 +337,26 @@ mod tests {
         phone.shell.system.film.since = None;
         phone.frames(20);
         assert!(rests != phone.scene.bytes());
+    }
+
+    #[test]
+    fn a_hidden_password_is_not_in_it() {
+        let mut phone = Phone::new("wifi-password");
+        phone.rest();
+        let mut held = |since| {
+            phone.shell.system.film.since = since;
+            phone.frames(60);
+            let rests = phone.scene.len();
+            let now = phone.now;
+            phone.shell.touch(0, Phase::Down, 198.0, 700.0, now);
+            phone.frames(6);
+            let (hides, more) = (phone.shell.system.film.hides, phone.scene.len() > rests);
+            phone.shell.touch(0, Phase::Cancel, 198.0, 700.0, phone.now);
+            phone.frames(60);
+            (hides, more)
+        };
+        assert_eq!(held(None), (false, true));
+        assert_eq!(held(Some(0.0)), (true, false));
     }
 
     #[test]
