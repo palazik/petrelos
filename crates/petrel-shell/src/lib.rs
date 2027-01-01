@@ -984,6 +984,7 @@ impl Shell {
         let dt = dt * self.system.pace();
         self.memory.begin(dt);
         self.system.wants_readings = false;
+        self.system.film.hides = false;
         self.system.wants_health = false;
         self.system.watches_battery = false;
         self.system.photo = None;
@@ -1056,7 +1057,7 @@ impl Shell {
         if system.blue.looks && !looked {
             system.blue.hurry();
         }
-        if system.touches || system.film.shows_fingers() {
+        if system.film.shows_fingers(system.touches) {
             for &(x, y) in self.fingers.values() {
                 let r = Rect::new(x - 26.0, y - 26.0, 52.0, 52.0);
                 p.shape(r, Look::paint(rgb(0xFF7A4D, 0.35), 26.0));

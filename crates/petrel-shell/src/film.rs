@@ -36,6 +36,8 @@ pub(crate) struct Film {
     pub full: bool,
     /// Fingers are seen in it.
     pub fingers: bool,
+    /// Keys of a passcode are on the screen, and nobody shall see in the film which ones are pressed.
+    pub hides: bool,
 }
 
 impl Film {
@@ -48,8 +50,9 @@ impl Film {
         Filming { full: self.full }
     }
 
-    pub fn shows_fingers(&self) -> bool {
-        self.fingers && self.since.is_some()
+    /// Whether fingers are drawn. `always` is for somebody who wants to see them without a film, too.
+    pub fn shows_fingers(&self, always: bool) -> bool {
+        !self.hides && (always || (self.fingers && self.since.is_some()))
     }
 }
 
@@ -310,6 +313,29 @@ mod tests {
         phone.tap((330.0, 648.0));
         phone.rest();
         assert!(!phone.shell.system.film.wanted);
+    }
+
+    #[test]
+    fn a_passcode_is_not_in_it() {
+        let mut phone = Phone::new("asking");
+        let system = &mut phone.shell.system;
+        (system.touches, system.film.fingers) = (true, true);
+        system.film.since = Some(0.0);
+        phone.rest();
+        phone.shell.system.film.since = Some(phone.now);
+        phone.frame();
+        let rests = phone.scene.bytes().to_vec();
+        // The key in the middle is held.
+        let now = phone.now;
+        phone.shell.touch(0, Phase::Down, 198.0, 521.0, now);
+        phone.frames(20);
+        assert_eq!(phone.showing(), "passcode");
+        assert!(phone.shell.system.film.hides);
+        assert!(rests == phone.scene.bytes(), "it can be seen");
+        // Without a film it lights up.
+        phone.shell.system.film.since = None;
+        phone.frames(20);
+        assert!(rests != phone.scene.bytes());
     }
 
     #[test]
