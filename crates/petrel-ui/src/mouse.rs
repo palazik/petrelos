@@ -45,13 +45,18 @@ impl Mouse {
     pub fn take(&mut self, event: DeskEvent, shell: &mut Shell, now: f64) {
         match event {
             DeskEvent::Key(stroke) => {
-                return shell.write(match stroke {
+                shell.write(match stroke {
                     Stroke::Char(c) => Key::Char(c),
                     Stroke::Enter => Key::Enter,
                     Stroke::Delete => Key::Delete,
                     Stroke::Left => Key::Left,
                     Stroke::Right => Key::Right,
+                    Stroke::Command(c) => match Key::command(c) {
+                        Some(key) => key,
+                        None => return,
+                    },
                 });
+                return;
             }
             DeskEvent::Moved(x, y) => {
                 self.at.0 = (self.at.0 + x * SPEED).clamp(0.0, WIDTH - 1.0);

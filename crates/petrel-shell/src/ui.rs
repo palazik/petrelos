@@ -11,6 +11,7 @@ use std::collections::HashMap;
 use petrel_motion::{Spring, VelocityTracker, rubber_band};
 use petrel_render::{Align, Color, Face, Icon, Light, Look, Painter, Place, Rect, mix, rgb};
 
+use crate::marking::Marking;
 use crate::system::System;
 use crate::{BOLD, HEAVY, HEIGHT, MARGIN, MEDIUM, Phase, REGULAR, WIDTH, faded, icons, lerp, part};
 
@@ -220,6 +221,28 @@ pub enum Key {
     Enter,
     Left,
     Right,
+    /// What a real keyboard says with Ctrl, and the bar at a selected text.
+    Copy,
+    Cut,
+    Paste,
+    All,
+    Undo,
+    Redo,
+}
+
+impl Key {
+    /// What a letter means together with Ctrl.
+    pub fn command(letter: char) -> Option<Self> {
+        match letter.to_ascii_lowercase() {
+            'c' => Some(Self::Copy),
+            'x' => Some(Self::Cut),
+            'v' => Some(Self::Paste),
+            'a' => Some(Self::All),
+            'z' => Some(Self::Undo),
+            'y' => Some(Self::Redo),
+            _ => None,
+        }
+    }
 }
 
 /// What the phone's motor shall do.
@@ -257,6 +280,7 @@ pub(crate) struct Memory {
     pub typed: Vec<Key>,
     /// Every letter counts as it is, so the keyboard makes none large by itself.
     pub exact: bool,
+    pub marking: Marking,
     focus_frame: u64,
     /// How far the keyboard is up, from 0 to 1.
     pub board: Spring,
@@ -285,6 +309,7 @@ impl Memory {
             focus: None,
             typed: Vec::new(),
             exact: false,
+            marking: Marking::default(),
             focus_frame: 0,
             board: Spring::new(0.0, 0.32, 1.0),
             frame: 1,
@@ -568,6 +593,12 @@ impl Memory {
             _ => {}
         }
         true
+    }
+
+    /// Whether a page scrolls now, by itself or with a finger.
+    pub fn scrolls(&self) -> bool {
+        let seen = |scroll: &&Scroll| scroll.frame + 1 >= self.frame;
+        self.scrolls.values().filter(seen).any(Scroll::moving)
     }
 
     /// Another frame is needed.
@@ -922,6 +953,13 @@ impl<'a, 'p> Ui<'a, 'p> {
         })
     }
 
+    /// Whether a finger drags it, after it was held or from the first touch on.
+    pub fn drags(&self, id: Id) -> bool {
+        let id = self.own(id);
+        let drags = |finger: &Finger| finger.state == State::Dragging && finger.drags == id;
+        self.memory.fingers.iter().any(drags)
+    }
+
     /// From 0 to 1 while a finger presses it, and softly back.
     pub fn pressed(&mut self, id: Id) -> f32 {
         let held = self.held(id);
@@ -933,6 +971,9 @@ impl<'a, 'p> Ui<'a, 'p> {
 
     /// Brings up the keyboard and sends what is typed here.
     pub fn focus(&mut self, id: Id) {
+        if self.memory.focus != Some(self.own(id)) {
+            self.memory.marking.rest();
+        }
         self.memory.focus = Some(self.own(id));
         self.memory.focus_frame = self.memory.frame + 1;
         self.memory.moving = true;
@@ -1017,9 +1058,12 @@ impl<'a, 'p> Ui<'a, 'p> {
         scroll.map_or(0.0, |scroll| scroll.offset as f32)
     }
 
-    /// Moves just far enough that a part of the page can be seen, above the keyboard.
+    /// Moves just far enough that a part of the page can be seen, above the keyboard if it is there.
     pub fn scroll_into_view(&mut self, id: Id, top: f32, bottom: f32) {
-        let end = HEIGHT - crate::keyboard::TALL;
+        let end = match self.memory.focus {
+            Some(_) => HEIGHT - crate::keyboard::TALL,
+            None => HEIGHT - 60.0,
+        };
         let (least, most) = (bottom - end + 12.0, top - 100.0);
         let own = self.own(id);
         if let Some(scroll) = self.memory.scrolls.get_mut(&own)
@@ -1652,7 +1696,10 @@ impl<T: Copy + PartialEq> Stack<T> {
                 continue;
             }
             // The page below moves only a little, and darkens.
-            let x = if away > 0.0 {
+            let calm = ui.system.calm;
+            let x = if calm {
+                away.max(0.0) * 26.0
+            } else if away > 0.0 {
                 away * WIDTH
             } else {
                 away * WIDTH * 0.28
@@ -1660,16 +1707,17 @@ impl<T: Copy + PartialEq> Stack<T> {
             let deaf = ui.deaf;
             ui.deaf |= i != self.front || away.abs() > 0.25;
             let all = Rect::new(0.0, 0.0, WIDTH, HEIGHT);
-            if away > 0.0 {
+            if away > 0.0 && !calm {
                 let dark = rgb(0x02090D, 0.30 * (1.0 - away));
                 let edge = Rect::new(x, 0.0, WIDTH, HEIGHT);
                 ui.p.shadow(edge, 0.0, 18.0, dark);
             }
             let window = Rect::new(x, 0.0, WIDTH, HEIGHT);
             ui.clipped(window, |ui| {
-                ui.group((x, 0.0), 1.0, (0.0, 0.0), 1.0, |ui| draw(ui, page));
+                let come = if calm { 1.0 - away.max(0.0) } else { 1.0 };
+                ui.group((x, 0.0), 1.0, (0.0, 0.0), come, |ui| draw(ui, page));
             });
-            if away < 0.0 {
+            if away < 0.0 && !calm {
                 let dark = rgb(0x02090D, -away * 0.28);
                 ui.p.shape(all, Look::paint(dark, 0.0));
             }

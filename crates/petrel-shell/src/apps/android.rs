@@ -7,6 +7,7 @@ use petrel_render::{Align, Look, Rect};
 
 use super::{APPS, App};
 use crate::android::{ANDROID_SIZE, AndroidCommand, AndroidDraw, AndroidFrame, AndroidNews, HEAD};
+use crate::marking::tidy;
 use crate::system::System;
 use crate::ui::{Feel, Id, Key, Kind, Style, Ui, id};
 use crate::wifi::{fit, readable};
@@ -158,7 +159,11 @@ impl Android {
                     text: "\n".to_owned(),
                 },
                 Key::Delete => AndroidCommand::Delete(slot),
-                Key::Left | Key::Right => continue,
+                Key::Paste if !ui.memory.marking.clip.is_empty() => AndroidCommand::Type {
+                    slot,
+                    text: tidy(&ui.memory.marking.clip, true),
+                },
+                _ => continue,
             });
         }
         ui.system.android.commands.append(&mut commands);

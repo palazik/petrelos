@@ -13,7 +13,9 @@ use crate::film;
 use crate::find::{Find, TRAVEL};
 use crate::home::Home;
 use crate::keyboard::Keyboard;
+use crate::marking;
 use crate::notices::{Goal, IN_CONTROLS, ON_LOCK, Scene};
+use crate::shortcuts::{CORNERS, PLACES, Shortcut};
 use crate::system::{Bell, Charge, LIGHTS, Link, Request, System, Timer};
 use crate::taste::CLOCKS;
 use crate::ui::{Feel, Kind, Memory, Style, Theme, Ui, id, nth};
@@ -151,6 +153,8 @@ pub(crate) struct Stage {
     home: Home,
     /// How wide the tiles there are, and the radius of their corners.
     tile: (f32, f32),
+    /// Apps fade instead of flying.
+    calm: bool,
     /// A finger that came down on an icon. It may turn the page or bring the controls all the same.
     on_icon: Option<(usize, f32, f32, f64)>,
     /// 0 locked, 1 unlocked.
@@ -168,6 +172,12 @@ pub(crate) struct Stage {
     names_folder: bool,
     /// The message at the top that something is over.
     alert: Spring,
+    /// The app whose passcode was typed. It is asked for again once that app is left.
+    cleared: Option<usize>,
+    /// The app that the passcode of the lock screen was typed for.
+    passed: Option<usize>,
+    /// When and where the last tap was that hit nothing.
+    tapped: Option<(f64, f32, f32)>,
     /// Where a notice leads that was tapped before the passcode was typed.
     then: Goal,
     /// How many wrong passcodes were typed in a row, and until when there is no other try.
@@ -219,6 +229,14 @@ fn scope(i: usize) -> crate::ui::Id {
     nth(id("app"), i)
 }
 
+/// How large the shortcuts on the lock screen are.
+const CORNER: f32 = 54.0;
+
+fn corner(place: usize) -> (f32, f32) {
+    let x = if place == CORNERS { 52.0 } else { WIDTH - 52.0 };
+    (x, HEIGHT - 62.0)
+}
+
 /// How many wrong passcodes in a row are for free.
 const TRIES: u32 = 5;
 
@@ -229,11 +247,13 @@ fn battery(
     charge: Charge,
     color: petrel_render::Color,
     percent: bool,
+    saves: bool,
 ) -> f32 {
     let body = Rect::new(right - 27.0, 22.5, 24.0, 13.0);
     let level = f32::from(charge.percent.min(100)) / 100.0;
     let fill = match charge {
         Charge { charging: true, .. } => rgb(0x3FBF7F, 1.0),
+        _ if saves => rgb(0xE5B23C, 1.0),
         Charge { percent, .. } if percent <= 15 => rgb(0xFF7A4D, 1.0),
         _ => color,
     };
@@ -271,6 +291,7 @@ impl Stage {
             row: Vec::new(),
             home: Home::new(),
             tile: (64.0, 21.0),
+            calm: false,
             on_icon: None,
             lock: Spring::new(0.0, 0.42, 1.0),
             pad: Spring::new(0.0, 0.36, 0.95),
@@ -282,6 +303,9 @@ impl Stage {
             names_folder: false,
             alert: Spring::new(0.0, 0.42, 0.78),
             then: None,
+            cleared: None,
+            passed: None,
+            tapped: None,
             wrong: 0,
             barred: 0.0,
             bell: Bell::Timer,
@@ -325,6 +349,45 @@ impl Stage {
             self.lock.release(0.0);
             self.lock.set_target(1.0);
             system.visit = goal;
+        }
+    }
+
+    /// Does what was chosen for a place. An app on the lock screen asks for the passcode first.
+    pub fn run(&mut self, place: usize, system: &mut System) {
+        match system.shortcuts.of[place] {
+            Shortcut::Torch if system.can_light => system.torch = !system.torch,
+            Shortcut::App(app) => {
+                // Whatever is in front makes way.
+                self.pull.set_target(0.0);
+                self.search.set_target(0.0);
+                self.follow(Some((app, None)), system);
+            }
+            _ => {}
+        }
+    }
+
+    /// The shortcut in a corner of the lock screen under a finger.
+    fn corner(&self, system: &System, x: f32, y: f32) -> Option<usize> {
+        let free = self.pad.target() == 0.0 && self.pad.value() < 0.3;
+        let hit = |&place: &usize| {
+            let (cx, cy) = corner(place);
+            (x - cx).hypot(y - cy) < CORNER / 2.0 + 8.0
+        };
+        let places = (CORNERS..PLACES.len()).filter(|_| free);
+        let mut there = places.filter(|&i| system.shortcuts.of[i].icon(system).is_some());
+        there.find(hit)
+    }
+
+    /// A tap where nothing is. The second one shortly after the first switches the screen off.
+    fn tap_nothing(&mut self, system: &mut System, (x, y): (f32, f32), time: f64) {
+        let last = self.tapped.take();
+        let twice = last
+            .is_some_and(|(since, x0, y0)| time - since < 0.35 && (x - x0).hypot(y - y0) < 48.0);
+        if !system.shortcuts.taps {
+        } else if twice {
+            system.requests.push(Request::ScreenOff);
+        } else {
+            self.tapped = Some((time, x, y));
         }
     }
 
@@ -546,6 +609,8 @@ impl Stage {
             }
         }
         self.front = i;
+        self.typed.clear();
+        self.cleared = self.passed.take().filter(|&app| app == i);
         self.apps[i].opened();
         self.row.retain(|&app| app != i);
         self.row.push(i);
@@ -688,6 +753,9 @@ impl Stage {
             self.open(i);
             memory.wake();
         }
+        // Whoever leaves an app has to type its passcode again.
+        let stays = self.opened() && !self.overview() && self.lock.target() == 1.0;
+        self.cleared.take_if(|app| !stays || *app != self.front);
         if let Some((i, page)) = system.visit.take() {
             if let Some(page) = page {
                 self.apps[i].visit(&page);
@@ -724,6 +792,7 @@ impl Stage {
     pub fn advance(&mut self, dt: f64, system: &System) -> bool {
         let wide = system.taste.tile();
         self.tile = (wide, system.taste.radius(wide));
+        self.calm = system.calm;
         let bell = system.bell();
         let rings = bell.is_some();
         if let Some((bell, _)) = bell {
@@ -1123,6 +1192,16 @@ impl Stage {
         let tapped = !touch.moved && !cancelled;
         match touch.grip {
             Grip::Lock { .. } => {
+                if tapped {
+                    match self.corner(system, touch.x0, touch.y0) {
+                        Some(place) => {
+                            memory.feels.push(Feel::Click);
+                            self.run(place, system);
+                            return;
+                        }
+                        None => self.tap_nothing(system, (touch.x0, touch.y0), time),
+                    }
+                }
                 if system.passcode.is_some() {
                     settle(&mut self.pad, -vy / LOCK_TRAVEL);
                     self.typed.clear();
@@ -1155,7 +1234,9 @@ impl Stage {
                         }
                     }
                 }
-                if tapped {
+                if tapped && part == Some(Part::Battery) && self.lock.target() == 1.0 {
+                    self.settings("battery");
+                } else if tapped {
                     self.pull.release(0.0);
                     let stay = part.is_some() && from > 0.5;
                     self.pull.set_target(f64::from(u8::from(stay)));
@@ -1225,6 +1306,7 @@ impl Stage {
                 }
             }
             Grip::Pages { from } => self.home.let_go(system, from, vx),
+            Grip::Home if tapped => self.tap_nothing(system, (touch.x0, touch.y0), time),
             Grip::Home => {}
         }
     }
@@ -1304,14 +1386,15 @@ impl Stage {
         };
         let Grip::Pull {
             from: 0.5..,
-            part: Some(Part::Toggle(tile)),
+            part: Some(part),
         } = touch.grip
         else {
             return;
         };
-        let page = match tile {
-            controls::WIFI => "wifi",
-            controls::BLUETOOTH => "bluetooth",
+        let page = match part {
+            Part::Toggle(controls::WIFI) => "wifi",
+            Part::Toggle(controls::BLUETOOTH) => "bluetooth",
+            Part::Toggle(controls::SAVER) | Part::Battery => "battery",
             _ => return,
         };
         if touch.moved || self.lock.target() == 0.0 {
@@ -1322,12 +1405,19 @@ impl Stage {
             return;
         }
         self.touch = None;
-        self.controls.press(tile, false);
+        if let Part::Toggle(tile) = part {
+            self.controls.press(tile, false);
+        }
+        self.settings(page);
+        ui.feel(Feel::Click);
+    }
+
+    /// Opens a page of the settings.
+    fn settings(&mut self, page: &str) {
         self.pull.release(0.0);
         self.pull.set_target(0.0);
         self.apps[SETTINGS].visit(page);
         self.open(SETTINGS);
-        ui.feel(Feel::Click);
     }
 
     // Drawing
@@ -1339,7 +1429,12 @@ impl Stage {
         let a = open.clamp(0.0, 1.0);
         let lift = window.lift.value() as f32;
         let place = window.place.value() as f32;
-        let icon = self.home.icon(i, self.tile.0).scaled(back, center);
+        let icon = if self.calm {
+            // It comes where it stays, and only fades.
+            Rect::new(0.0, 0.0, WIDTH, HEIGHT).scaled(0.94, (WIDTH / 2.0, HEIGHT / 2.0))
+        } else {
+            self.home.icon(i, self.tile.0).scaled(back, center)
+        };
         let (beside, size) = window.beside();
         let (cx, cy) = icon.center();
         let w = lerp(icon.w, WIDTH * size, open).max(20.0);
@@ -1349,7 +1444,11 @@ impl Stage {
         // Square corners only when it fills the screen.
         let apart = part(place.abs(), 0.0, 0.06).max(part(lift, 0.0, 0.10));
         let round = lerp(
-            self.tile.1 * icon.w / self.tile.0,
+            if self.calm {
+                44.0
+            } else {
+                self.tile.1 * icon.w / self.tile.0
+            },
             44.0 * size,
             part(a, 0.0, 0.6),
         );
@@ -1378,7 +1477,7 @@ impl Stage {
 
     pub fn world(&mut self, p: &mut Painter, memory: &mut Memory, system: &mut System, t: Theme) {
         let ui = &mut Ui::new(p, memory, system, t, id("stage"), false);
-        let blur = ui.system.blur;
+        let blur = ui.system.blurs();
         let lock = self.lock.value() as f32;
         let pad = self.pad.value() as f32;
         // Both come in front of everything.
@@ -1463,8 +1562,12 @@ impl Stage {
             // The front one last. Apps that close are in front of cards.
             let others = (0..ALL).filter(|&i| i != self.front);
             for i in others.chain([self.front]).collect::<Vec<_>>() {
-                if self.windows[i].open.value() > 0.002 {
-                    self.app(ui, i, (back, center), pull);
+                let open = self.windows[i].open.value() as f32;
+                if open > 0.002 {
+                    let come = if self.calm { part(open, 0.0, 0.8) } else { 1.0 };
+                    ui.group((0.0, 0.0), 1.0, (0.0, 0.0), come, |ui| {
+                        self.app(ui, i, (back, center), pull);
+                    });
                 }
             }
             self.close_all(ui, cards);
@@ -1476,6 +1579,7 @@ impl Stage {
             if Keyboard::hides(ui) {
                 ui.unfocus();
             }
+            marking::show(ui);
             self.keyboard.show(ui);
             ui.front = false;
             self.names_folder = self.home.is_naming() || ui.memory.board.value() > 0.002;
@@ -1492,7 +1596,9 @@ impl Stage {
     fn cover(&self, p: &mut Painter, rise: f32, back: (f32, (f32, f32))) {
         let mut largest = (0.0, Rect::default());
         for i in 0..ALL {
-            if self.windows[i].open.value() <= 0.002 {
+            let open = self.windows[i].open.value();
+            // What fades lets through what is behind.
+            if open <= 0.002 || self.calm && open < 0.995 {
                 continue;
             }
             let (frame, radius) = self.shape(i, back);
@@ -1545,8 +1651,9 @@ impl Stage {
                 ui.p.text(34.0, 280.0, &message, 17.0, MEDIUM, soft, Align::Left);
                 // What comes next is private in the same way as notices.
                 let long = ui.system.long_hours;
+                let tells = ui.system.taste.tells_locked && !ui.system.is_private(apps::CALENDAR);
                 let next = ui.system.events.next_text(wall, long);
-                if let Some((text, _)) = next.filter(|_| ui.system.taste.tells_locked) {
+                if let Some((text, _)) = next.filter(|_| tells) {
                     let y = if message.is_empty() { 280.0 } else { 306.0 };
                     ui.p.icon(43.0, y - 6.0, icons::CALENDAR, 18.0, soft);
                     let text = fit(ui.p, &text, 17.0, MEDIUM, WIDTH - 98.0);
@@ -1563,6 +1670,7 @@ impl Stage {
                     soft,
                     Align::Center,
                 );
+                self.corners(ui, clear);
                 if pad > 0.002 {
                     self.ask(ui, pad);
                 }
@@ -1570,57 +1678,123 @@ impl Stage {
         );
     }
 
+    /// Two round shortcuts at the bottom of the lock screen.
+    fn corners(&mut self, ui: &mut Ui, clear: f32) {
+        let held = self
+            .touch
+            .as_ref()
+            .filter(|touch| matches!(touch.grip, Grip::Lock { .. }) && !touch.moved);
+        let held = held.and_then(|touch| self.corner(ui.system, touch.x0, touch.y0));
+        for place in CORNERS..PLACES.len() {
+            let shortcut = ui.system.shortcuts.of[place];
+            let Some(icon) = shortcut.icon(ui.system) else {
+                continue;
+            };
+            let key = nth(id("corner"), place);
+            let down = ui.to(key, f32::from(u8::from(held == Some(place))), 0.12, 1.0);
+            let lit = shortcut == Shortcut::Torch && ui.system.torch;
+            let lit = ui.to(nth(key, 1), f32::from(u8::from(lit)), 0.2, 1.0);
+            let (x, y) = corner(place);
+            let size = CORNER * (1.0 - 0.08 * down);
+            let r = Rect::new(x - size / 2.0, y - size / 2.0, size, size);
+            let back = faded(FOAM, lerp(0.16, 0.95, lit.max(down * 0.2)) * clear);
+            ui.p.shape(r, Look::paint(back, size / 2.0));
+            let color = mix(FOAM, rgb(0x0A222C, 1.0), lit);
+            ui.p.icon(x, y, icon, 25.0, faded(color, clear));
+        }
+    }
+
     fn ask(&mut self, ui: &mut Ui, pad: f32) {
         let come = ease(pad.clamp(0.0, 1.0));
         let deaf = ui.deaf;
         ui.deaf |= self.pad.target() == 0.0;
         ui.group((0.0, (1.0 - pad) * 130.0), 1.0, (0.0, 0.0), come, |ui| {
-            let x = WIDTH / 2.0;
-            let key = nth(controls::PAD, 1);
-            ui.p.text(x, 296.0, "Passcode", 19.0, MEDIUM, FOAM, Align::Center);
-            controls::dots(ui, key, (x, 334.0), self.typed.len(), FOAM);
-            let wait = self.barred - ui.now();
-            if wait > 0.0 {
-                ui.each_second();
-                let text = format!("Too many tries. Wait {}", time_left(wait));
-                let soft = faded(FOAM, 0.8);
-                ui.p.text(x, 366.0, &text, 15.0, MEDIUM, soft, Align::Center);
-            }
-            let free = ui.to(nth(key, 98), f32::from(u8::from(wait <= 0.0)), 0.3, 1.0);
-            let mut pressed = Vec::new();
-            ui.group((0.0, 0.0), 1.0, (0.0, 0.0), lerp(0.55, 1.0, free), |ui| {
-                pressed = controls::pad(ui, controls::PAD, 382.0, faded(FOAM, 0.16), FOAM);
-            });
-            // Its keys still catch fingers, which would put it away otherwise.
-            for key in pressed.into_iter().filter(|_| wait <= 0.0) {
-                match key {
-                    '<' => {
-                        self.typed.pop();
-                    }
-                    digit if self.typed.len() < 4 => self.typed.push(digit),
-                    _ => {}
-                }
-            }
-            if self.typed.len() == 4 {
-                if ui.system.passcode.as_ref() == Some(&self.typed) {
-                    self.pad.set_target(0.0);
-                    self.lock.set_target(1.0);
-                    (self.wrong, self.barred) = (0, 0.0);
-                    ui.system.visit = self.then.take();
-                } else {
-                    self.wrong += 1;
-                    if self.wrong >= TRIES {
-                        // Half a minute, and twice as long after every other wrong one.
-                        let more = (self.wrong - TRIES).min(5);
-                        self.barred = ui.now() + 30.0 * f64::from(1 << more);
-                    }
-                    ui.feel(Feel::Heavy);
-                    ui.kick(nth(key, 99), 1100.0);
-                }
-                self.typed.clear();
+            if self.passcode(ui, FOAM, 0.16) {
+                self.pad.set_target(0.0);
+                self.lock.set_target(1.0);
+                // It counts for what comes next, too.
+                self.cleared = self.opened().then_some(self.front);
+                self.passed = self.then.as_ref().map(|then| then.0);
+                ui.system.visit = self.then.take();
             }
         });
         ui.deaf = deaf;
+    }
+
+    /// Dots and keys for the passcode. True once it was typed.
+    fn passcode(&mut self, ui: &mut Ui, ink: petrel_render::Color, fill: f32) -> bool {
+        let x = WIDTH / 2.0;
+        let key = nth(controls::PAD, 1);
+        let long = ui.system.passcode.as_ref().map_or(4, String::len);
+        ui.p.text(x, 296.0, "Passcode", 19.0, MEDIUM, ink, Align::Center);
+        controls::dots(ui, key, (x, 334.0), (self.typed.len(), long), ink);
+        let wait = self.barred - ui.now();
+        if wait > 0.0 {
+            ui.each_second();
+            let text = format!("Too many tries. Wait {}", time_left(wait));
+            let soft = faded(ink, 0.8);
+            ui.p.text(x, 366.0, &text, 15.0, MEDIUM, soft, Align::Center);
+        }
+        let free = ui.to(nth(key, 98), f32::from(u8::from(wait <= 0.0)), 0.3, 1.0);
+        let mut pressed = Vec::new();
+        ui.group((0.0, 0.0), 1.0, (0.0, 0.0), lerp(0.55, 1.0, free), |ui| {
+            pressed = controls::pad(ui, controls::PAD, 382.0, faded(ink, fill), ink);
+        });
+        // Its keys still catch fingers, which would put it away otherwise.
+        for key in pressed.into_iter().filter(|_| wait <= 0.0) {
+            match key {
+                '<' => {
+                    self.typed.pop();
+                }
+                digit if self.typed.len() < long => self.typed.push(digit),
+                _ => {}
+            }
+        }
+        if self.typed.len() < long {
+            return false;
+        }
+        let typed = std::mem::take(&mut self.typed);
+        if ui.system.passcode.as_ref() == Some(&typed) {
+            (self.wrong, self.barred) = (0, 0.0);
+            return true;
+        }
+        self.wrong += 1;
+        if self.wrong >= TRIES {
+            // Half a minute, and twice as long after every other wrong one.
+            let more = (self.wrong - TRIES).min(5);
+            self.barred = ui.now() + 30.0 * f64::from(1 << more);
+        }
+        ui.feel(Feel::Heavy);
+        ui.kick(nth(key, 99), 1100.0);
+        false
+    }
+
+    /// What an app that asks for the passcode shows until it was typed, also as a card.
+    fn locked_app(&mut self, ui: &mut Ui, i: usize, info: &apps::Face) {
+        let t = ui.theme;
+        let all = Rect::new(0.0, 0.0, WIDTH, HEIGHT);
+        ui.p.shape(all, Look::paint(t.paper, 0.0));
+        ui.hot(id("cover"), all, Kind::Wall);
+        let (x, y) = (WIDTH / 2.0, 176.0);
+        let tile = Rect::new(x - 32.0, y - 32.0, 64.0, 64.0);
+        let skin = apps::skin(ui.system, info, tile.w, false);
+        apps::tile(ui.p, info, tile, skin, 1.0);
+        let text = format!("{} is locked", info.name);
+        let text = fit(ui.p, &text, 19.0, MEDIUM, WIDTH - 60.0);
+        ui.p.text(x, 248.0, &text, 19.0, MEDIUM, t.soft, Align::Center);
+        let asks = i == self.front && !self.overview();
+        let come = ui.to(id("cover pad"), f32::from(u8::from(asks)), 0.24, 1.0);
+        ui.group((0.0, 0.0), 1.0, (0.0, 0.0), come, |ui| {
+            if self.passcode(ui, t.ink, 0.08) {
+                self.cleared = Some(i);
+                ui.feel(Feel::Click);
+            }
+        });
+    }
+
+    #[cfg(test)]
+    pub fn is_cleared(&self, app: usize) -> bool {
+        self.cleared == Some(app)
     }
 
     /// An open app is its icon, only larger.
@@ -1656,7 +1830,11 @@ impl Stage {
             (0.0, 0.0),
             frame.w / wide,
             (x, y),
-            1.0 - part(a, 0.02, 0.26),
+            if self.calm {
+                0.0
+            } else {
+                1.0 - part(a, 0.02, 0.26)
+            },
             |ui| match &info.stamp {
                 Some(stamp) => {
                     let r = Rect::new(x - wide / 2.0, y - wide / 2.0, wide, wide);
@@ -1671,11 +1849,24 @@ impl Stage {
         ui.rounded(frame, radius, |ui| {
             let size = frame.w / WIDTH;
             ui.group((frame.x, frame.y), size, (0.0, 0.0), page, |ui| {
-                self.apps[i].show(ui);
+                let hides = ui.system.is_private(i) && self.cleared != Some(i);
+                let covers = ui.to(id("covers"), f32::from(u8::from(hides)), 0.24, 1.0);
+                if hides && front {
+                    ui.memory.focus = None;
+                }
+                if covers < 0.998 && !hides {
+                    self.apps[i].show(ui);
+                }
+                if covers > 0.002 {
+                    ui.group((0.0, 0.0), 1.0, (0.0, 0.0), covers, |ui| {
+                        self.locked_app(ui, i, &info)
+                    });
+                }
                 if front {
                     if Keyboard::hides(ui) {
                         ui.unfocus();
                     }
+                    marking::show(ui);
                     self.keyboard.show(ui);
                 }
             });
@@ -1735,7 +1926,11 @@ impl Stage {
         let q = pull.clamp(0.0, 1.0).max(menu).max(search);
         // White pages need more shade than the wallpaper does.
         let shade = lerp(0.40, 0.66, self.covered());
-        let shade = if ui.system.blur { shade } else { shade + 0.2 };
+        let shade = if ui.system.blurs() {
+            shade
+        } else {
+            shade + 0.2
+        };
         let near = soon(q);
         let veil = Veil {
             strength: near * BEHIND_FRONT,
@@ -1774,6 +1969,7 @@ impl Stage {
         if Keyboard::hides(ui) {
             ui.unfocus();
         }
+        marking::show(ui);
         self.keyboard.show(ui);
         (ui.front, ui.deaf, ui.theme) = (false, false, theme);
         if goal.is_some() {
@@ -1942,7 +2138,8 @@ impl Stage {
         let mut right = WIDTH - 28.0;
         if let Some(charge) = ui.system.charge {
             let percent = ui.system.taste.percent;
-            right = battery(ui, right, charge, color, percent) - 14.0;
+            let saves = ui.system.saver.on;
+            right = battery(ui, right, charge, color, percent, saves) - 14.0;
         }
         let radio = &ui.system.wifi;
         if let Link::Joined { bars, .. } = radio.link
@@ -2014,12 +2211,13 @@ impl Stage {
         };
         let app = match name {
             "clock" | "stopwatch" | "timer" | "alarm" | "alarm-edit" => Some(0),
-            "notes" | "writing" => Some(1),
+            "notes" | "writing" | "locked-app" => Some(1),
             "draw" => Some(2),
             "settings" | "display" | "look" | "looks" | "tiles" | "wallpaper" | "movement"
-            | "locking" | "passcode" | "time" | "wifi" | "wifi-password" | "bluetooth"
-            | "gadget" | "pairing" | "pairing-code" | "pairing-type" | "developer" | "about"
-            | "power" => Some(3),
+            | "access" | "private" | "telling" | "gestures" | "shortcut" | "locking"
+            | "passcode" | "time" | "wifi" | "wifi-password" | "bluetooth" | "gadget"
+            | "pairing" | "pairing-code" | "pairing-type" | "developer" | "about" | "power"
+            | "battery" => Some(3),
             "calendar" | "event" => Some(4),
             "calculator" | "calculator-used" | "opening" | "lifting" | "covering" => Some(5),
             "monitor" => Some(6),
@@ -2126,6 +2324,10 @@ impl Stage {
                 let aside = if cards { 0.0 } else { 0.35 };
                 window.place.jump(at as f64 - 1.0 + aside);
             }
+        }
+        if name == "locked-app" {
+            system.passcode = Some("258025".to_owned());
+            system.private[apps::NOTES] = true;
         }
         if name == "writing" {
             memory.board.jump(1.0);

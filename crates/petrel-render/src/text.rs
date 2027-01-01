@@ -77,6 +77,8 @@ pub struct Text {
     /// Rows of the atlas: how far each is filled, where it begins, and how tall it is.
     rows: Vec<(u32, u32, u32)>,
     full: bool,
+    /// All letters are this much heavier than they are asked for.
+    heavier: u16,
     pub(crate) sheet: Sheet,
 }
 
@@ -98,7 +100,20 @@ impl Text {
             dirty: Some((0, TALL)),
             rows: Vec::new(),
             full: false,
+            heavier: 0,
             sheet: Sheet::default(),
+        }
+    }
+
+    /// Draws all text bolder. What is as wide as its text has to be measured again.
+    pub fn set_bold(&mut self, on: bool) {
+        self.heavier = if on { 130 } else { 0 };
+    }
+
+    fn worn(&self, face: Face) -> Face {
+        Face {
+            weight: face.weight + self.heavier,
+            ..face
         }
     }
 
@@ -134,6 +149,7 @@ impl Text {
     }
 
     pub(crate) fn run(&mut self, face: Face, text: &str) -> &Run {
+        let face = self.worn(face);
         let known = self.runs.get(&face);
         if !known.is_some_and(|runs| runs.contains_key(text)) {
             let run = shape_line(&self.style(face).font, text);
@@ -168,6 +184,7 @@ impl Text {
 
     /// A glyph drawn `size` pixels per em. `None` for a space, or if the atlas is full.
     pub(crate) fn glyph(&mut self, face: Face, id: u32, size: u32) -> Option<Slot> {
+        let face = self.worn(face);
         let key = Key::Glyph(face, id, size);
         if let Some(slot) = self.slots.get(&key) {
             return *slot;

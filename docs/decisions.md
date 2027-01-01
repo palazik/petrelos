@@ -2,6 +2,57 @@
 
 Newest first. Each entry says what was decided, why, and what it rests on.
 
+## 2027-01-01: Larger text where somebody reads, bold text everywhere
+
+The settings have a page "Accessibility".
+
+- **Size.** Four sizes, for Notes and for pages in Web. Those are made of lines that can break anew. The rest of the interface places each row and label by hand, so larger letters would run into each other there; that needs rows that grow, and is not done.
+- **Bold.** The font has every weight, so all text is asked for 130 units heavier, at the one place that shapes it.
+- **Less movement.** Apps fade in where they stay, and pages within an app fade over each other. What a finger moves still follows it, because it would feel stuck otherwise.
+
+Tested on the PC.
+
+## 2027-01-01: Apps can ask for the passcode, each on its own
+
+With a passcode, the page "Lock screen" in the settings has a list of apps that ask for it when they are opened. Such an app is not drawn at all before that, neither open nor as a card among the recent apps, so nothing of it can be seen for a moment. Its notices only say its name, search finds nothing in it, and a locked calendar tells no events on the home and lock screens. It is locked again as soon as somebody leaves it or the phone is locked. Typed on the lock screen, the passcode counts for the app that is in front then.
+
+- **The settings.** They are locked as soon as another app is, or anybody could take the lock away there.
+- **Length.** A passcode has 4 to 8 digits. The dots show how many, and the last one is enough: no key to confirm. The wait after wrong ones is the same as on the lock screen and counts for both.
+- **Notices.** They can be switched off for each app that has some. Alarms and timers still ring.
+- **What it is not.** Nothing is encrypted, and a locked Notes can still have been saved to Files.
+
+Tested on the PC.
+
+## 2027-01-01: Shortcuts are chosen, and the lock still counts
+
+A page "Gestures" in the settings says what quick presses do: two taps on an empty part of the home or lock screen switch the screen off (off at first), the power key pressed twice does nothing, lights the torch or opens an app, and so do two round buttons at the bottom of the lock screen. An app that is opened from there asks for the passcode first; the torch does not.
+
+- **No delay.** The first press of the power key lets the picture sink at once, as before. If a second one comes within half a second, the picture comes back and the action follows, also if the screen was dark by then.
+- **Left out.** A one-handed mode needs a second set of coordinates for fingers, hits and the blurred layers, so it is a work of its own. Holding both volume keys does nothing, because one of them already takes part in screenshots.
+
+Tested on the PC. The double press was only compiled for the phone, and not pressed on it.
+
+## 2027-01-01: One way to select text, and a clipboard that stays in memory
+
+Every text that can be written selects in the same way, because one part draws it (`marking.rs`): a tap places the cursor, a held word gets two handles, and a bar offers to cut, copy, paste and select all. The app only says where its letters are. Web pages can be selected too, from one paragraph to the next.
+
+- **Out of the way.** The bar is above the selection, or below it if there is no room, and never under the keyboard or the clock. It goes while a finger holds something and while the page scrolls. A lens above the finger shows the line.
+- **Clipboard.** It is one text in the memory of the interface. It is not written to the file that outlives a restart, and nothing empties it without being asked. What is typed as a password is never copied from its field, not even with Ctrl+C.
+- **Undo.** Notes remember changes and not copies of the text: up to 400 of them, and what was typed is taken back word by word. This is not kept when the interface restarts. Files have no undo yet.
+- **Real keyboards.** Ctrl with C, X, V, A, Z and Y.
+
+Tested on the PC.
+
+## 2027-01-01: The battery page says only what was measured
+
+`battery.rs` keeps what the phone said about its battery since it started, and when the screen was on. The page in the settings draws exactly that. Voltage, temperature and the like are left out if the phone does not name them, and there is no "health" and no share for each app, because nothing measures those.
+
+- **Time left.** It is worked out from the last stretch without a charger, and only once that has at least 15 minutes and three whole steps of the level. Before that the page says that it does not know yet. Charging is estimated only up to 80 %, since it slows down after that in a way that we have not measured.
+- **Saver.** It lowers the frame rate to 60 Hz, leaves out the blur, dims, shortens the time until the screen goes off, asks less often in the background, and lowers the floor for the GPU. None of it writes over a setting: each value is worked out from what the user set and whether the saver is on, so nothing has to be put back when it ends. Whoever turns one of them up again while it is on keeps that.
+- **By itself.** At 15, 20 or 30 %, and it ends with the charger. Switched off by hand, it stays off until the next charge.
+
+Tested on the PC. What it saves was not measured on the phone.
+
 ## 2027-01-01: Web pages are read, not run
 
 A browser engine is millions of lines, and none fits here. So `Web` shows what a page says and not how it looks: headings, text, lists, links, pictures, and files to save. It runs no scripts, keeps no cookies and sends no forms, and says so on pages that need them.

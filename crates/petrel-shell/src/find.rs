@@ -260,6 +260,11 @@ fn search(system: &System, all: &[Box<dyn App>], typed: &str) -> Vec<Hit> {
             });
         }
     }
+    // What is in an app that is locked stays there. Pages of the settings are no secret.
+    hits.retain(|hit| match hit.goal {
+        Some((app, Some(_))) => app == SETTINGS || !system.is_private(app),
+        _ => true,
+    });
     hits.sort_by_key(|hit| hit.rank);
     hits.truncate(MOST);
     hits

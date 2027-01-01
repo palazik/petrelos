@@ -10,19 +10,23 @@ use std::thread;
 use std::time::Duration;
 
 use petrel_power::{Battery, Gauge, State};
-use petrel_shell::{Charge, Health, Meter};
+use petrel_shell::{Cell, Charge, Health, Meter};
 
 const GPU: &str = "/sys/class/kgsl/kgsl-3d0";
 /// The slowest GPU speed while something moves. On a OnePlus 13 at 660 MHz, one frame in a hundred took
 /// 7.7 of the 8.3 ms there are, and 2.3% came late. The driver's own governor stays at 222 MHz and
 /// misses almost every second frame.
 const SMOOTH: u64 = 800_000_000;
+/// The same at 60 Hz with the battery saver: each picture has twice the time.
+const CALM: u64 = 450_000_000;
 
 /// How fast the GPU has to be at least.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Speed {
     /// As slow as its driver likes.
     Rest,
+    /// Something moves, and the battery shall last.
+    Calm,
     /// Something moves.
     Smooth,
     /// The pictures are so heavy that some would come late: as fast as PID 1 allows.
@@ -42,7 +46,7 @@ pub struct Phone {
     tasks: Sender<Task>,
     readings: Receiver<Readings>,
     health: Receiver<Health>,
-    charge: Receiver<Option<Charge>>,
+    charge: Receiver<(Option<Charge>, Cell)>,
     lit: Sender<bool>,
 }
 
@@ -97,8 +101,8 @@ impl Phone {
         self.health.try_iter().last()
     }
 
-    /// News from the battery's gauge. The inner `None`: it does not answer any more.
-    pub fn charge(&self) -> Option<Option<Charge>> {
+    /// News from the battery's gauge. Without a level it does not answer any more.
+    pub fn charge(&self) -> Option<(Option<Charge>, Cell)> {
         self.charge.try_iter().last()
     }
 
@@ -109,7 +113,7 @@ impl Phone {
 
 /// Asks the battery's gauge now and then. It has a thread of its own, because the firmware behind it
 /// can be slow. Without that firmware this only looks whether it has come.
-fn watch(levels: &Sender<Option<Charge>>, shared: &Mutex<Battery>, lit: &Receiver<bool>) {
+fn watch(levels: &Sender<(Option<Charge>, Cell)>, shared: &Mutex<Battery>, lit: &Receiver<bool>) {
     let mut gauge = None;
     let (mut last, mut pause) = (None, LIT);
     loop {
@@ -135,10 +139,14 @@ fn watch(levels: &Sender<Option<Charge>>, shared: &Mutex<Battery>, lit: &Receive
             percent,
             charging: found.state == Some(State::Charging),
         });
-        if charge != last && levels.send(charge).is_err() {
+        let cell = Cell {
+            millivolts: found.millivolts,
+            celsius: found.celsius,
+        };
+        if last != Some((charge, cell)) && levels.send((charge, cell)).is_err() {
             return;
         }
-        last = charge;
+        last = Some((charge, cell));
         pause = match next_pause(pause, lit) {
             Some(pause) => pause,
             None => return,
@@ -208,6 +216,7 @@ fn set_speed(gpu: &Path, speed: Speed) {
     };
     let step = match speed {
         Speed::Rest => count(1).checked_sub(1),
+        Speed::Calm => count(CALM).checked_sub(1),
         Speed::Smooth => count(SMOOTH).checked_sub(1),
         Speed::Full => text(gpu.join("max_pwrlevel")).and_then(|step| step.parse().ok()),
     };
@@ -388,6 +397,8 @@ mod tests {
         fs::write(dir.join("gpu_available_frequencies"), steps).unwrap();
         set_speed(&dir, Speed::Smooth);
         assert_eq!(text(dir.join("min_pwrlevel")).unwrap(), "2");
+        set_speed(&dir, Speed::Calm);
+        assert_eq!(text(dir.join("min_pwrlevel")).unwrap(), "3");
         set_speed(&dir, Speed::Rest);
         assert_eq!(text(dir.join("min_pwrlevel")).unwrap(), "4");
         fs::write(dir.join("max_pwrlevel"), "1\n").unwrap();

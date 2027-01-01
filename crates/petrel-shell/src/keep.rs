@@ -11,11 +11,13 @@ use std::str::{FromStr, SplitWhitespace};
 use crate::alarm::{self, Alarm, Ring};
 use crate::android::{AndroidCommand, GUESTS};
 use crate::apps::APPS;
+use crate::battery::Saver;
 use crate::controls::{KINDS, SLOTS};
 use crate::events::{self, Event, REMINDS, REPEATS};
 use crate::files::FileCommand;
 use crate::keyboard::LAYOUTS;
-use crate::system::{ACCENTS, LANDS, LIGHTS, PACES, System, Timer};
+use crate::shortcuts::{PLACES, Shortcut};
+use crate::system::{ACCENTS, LANDS, LIGHTS, PACES, System, TEXT_SIZES, Timer};
 use crate::taste::{CLOCKS, PAINTS, SHAPES, SIZES, TONES, WHENS};
 use crate::{Shell, WALLPAPER, folder};
 
@@ -91,6 +93,11 @@ fn system(s: &System, page: &mut Page) {
         page.put("light", light);
     }
     page.put("pace", s.pace);
+    page.put("saver", s.saver.keep());
+    if let Some((points, lit)) = s.battery.keep() {
+        page.put("battery", points);
+        page.put("screen-on", lit);
+    }
     page.put("vibrate", s.vibrate);
     if let Some(code) = &s.passcode {
         page.put("passcode", code);
@@ -119,6 +126,21 @@ fn system(s: &System, page: &mut Page) {
     page.put("keyboard", taste.layout);
     page.put("full-stop", taste.full_stop);
     page.put("quiet", taste.quiet);
+    page.put("text-size", s.text_size);
+    page.put("bold", s.bold);
+    page.put("calm", s.calm);
+    page.put("double-tap", s.shortcuts.taps);
+    for (i, app) in APPS.iter().enumerate() {
+        if s.private[i] {
+            page.put("private", app.name);
+        }
+        if s.silent[i] {
+            page.put("silent", app.name);
+        }
+    }
+    for (i, (_, place)) in PLACES.iter().enumerate() {
+        page.put(&format!("shortcut-{place}"), s.shortcuts.of[i].name());
+    }
     page.put("film-full", s.film.full);
     page.put("film-fingers", s.film.fingers);
     page.put("tells-locked", taste.tells_locked);
@@ -219,8 +241,12 @@ fn take(s: &mut System, name: &str, value: &str) {
         "light" => s.light = choice(value, LIGHTS.len()),
         "pace" => set(&mut s.pace, choice(value, PACES.len())),
         "vibrate" => set(&mut s.vibrate, flag(value)),
+        "saver" => set(&mut s.saver, Saver::restore(value)),
+        "battery" => s.battery.restore_points(value, now),
+        "screen-on" => s.battery.restore_lit(value, now),
         "passcode" => {
-            let whole = value.len() == 4 && value.bytes().all(|digit| digit.is_ascii_digit());
+            let whole =
+                (4..=8).contains(&value.len()) && value.bytes().all(|digit| digit.is_ascii_digit());
             s.passcode = whole.then(|| value.to_owned());
         }
         "shape" => set(&mut taste.shape, choice(value, SHAPES.len())),
@@ -266,6 +292,26 @@ fn take(s: &mut System, name: &str, value: &str) {
         }
         "full-stop" => set(&mut taste.full_stop, flag(value)),
         "quiet" => set(&mut taste.quiet, flag(value)),
+        "private" | "silent" => {
+            if let Some(app) = APPS.iter().position(|app| app.name == value) {
+                let all = if name == "private" {
+                    &mut s.private
+                } else {
+                    &mut s.silent
+                };
+                all[app] = true;
+            }
+        }
+        "text-size" => set(&mut s.text_size, choice(value, TEXT_SIZES.len())),
+        "bold" => set(&mut s.bold, flag(value)),
+        "calm" => set(&mut s.calm, flag(value)),
+        "double-tap" => set(&mut s.shortcuts.taps, flag(value)),
+        name if let Some(place) = name.strip_prefix("shortcut-") => {
+            let i = PLACES.iter().position(|own| own.1 == place);
+            if let (Some(i), Some(shortcut)) = (i, Shortcut::by_name(value)) {
+                s.shortcuts.of[i] = shortcut;
+            }
+        }
         "film-full" => set(&mut s.film.full, flag(value)),
         "film-fingers" => set(&mut s.film.fingers, flag(value)),
         "tells-locked" => set(&mut taste.tells_locked, flag(value)),
@@ -450,6 +496,7 @@ impl Shell {
         self.stage.restore(&places, &apps);
         self.stage.restore_folders(folders);
         self.accent = self.system.accent();
+        self.bright.jump(self.system.dimmed());
         self.dark.jump(f64::from(u8::from(self.system.dark)));
     }
 }
@@ -544,7 +591,13 @@ mod tests {
         s.taste.switch_layout(1);
         s.taste.switch_layout(0);
         s.taste.full_stop = false;
+        s.shortcuts.taps = true;
+        (s.text_size, s.bold, s.calm) = (3, true, true);
+        (s.private[1], s.silent[9]) = (true, true);
+        s.shortcuts.of = [Shortcut::App(2), Shortcut::Nothing, Shortcut::Torch];
         s.taste.tiles = [11, 12, 13, 0, 1, 2, 3, 4];
+        s.saver.at = 2;
+        s.saver.switch(true);
         s.taste.warm = crate::taste::When::AtNight;
         s.timer = Timer::Paused {
             left: 61.5,
@@ -558,10 +611,14 @@ mod tests {
         assert!(t.dark && t.accent == 3 && t.zone == 180 && t.timeout == 300);
         assert_eq!(t.taste.hue, Some(0.25));
         assert_eq!(t.events.list, phone.shell.system.events.list);
+        assert!(t.private[1] && t.silent[9] && !t.private[2] && !t.silent[1]);
+        assert!(t.text_size == 3 && t.bold && t.calm);
+        assert_eq!(t.shortcuts, phone.shell.system.shortcuts);
         let keys = |taste: &crate::taste::Taste| (taste.layouts, taste.layout, taste.full_stop);
         assert_eq!(keys(&t.taste), keys(&phone.shell.system.taste));
         assert_eq!(t.taste.layout, 1);
         assert_eq!(t.taste.tiles, [11, 12, 13, 0, 1, 2, 3, 4]);
+        assert_eq!(t.saver, phone.shell.system.saver);
         assert_eq!(t.alarms.list, phone.shell.system.alarms.list);
         assert_eq!(t.timer, phone.shell.system.timer);
         assert!(t.stopwatch.since.is_some() && t.stopwatch.laps == [1.5, 2.25]);

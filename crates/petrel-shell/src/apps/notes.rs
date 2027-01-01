@@ -8,8 +8,11 @@ use petrel_render::{Align, Look, Painter, Rect, rgb};
 use crate::apps::{App, NOTES};
 use crate::files::{Contents, DOCUMENTS, FileAnswer, FileCommand, last};
 use crate::keep::{fold, unfold};
+use crate::marking::{Lines, Paper};
 use crate::ui::{Feel, Id, Key, Kind, Stack, Style, Ui, id, nth};
 use crate::wifi::{fit, readable};
+use crate::writing::End;
+pub(crate) use crate::writing::Writing;
 use crate::{BOLD, HEIGHT, MARGIN, MEDIUM, Phase, REGULAR, WIDTH, faded, icons, lerp, time};
 
 const SIZE: f32 = 18.0;
@@ -18,75 +21,45 @@ const LEFT: f32 = 28.0;
 const WIDE: f32 = WIDTH - LEFT * 2.0;
 const ROW: f32 = 88.0;
 const TOP: f32 = 148.0;
+const PAPER: Paper = Paper {
+    most: 1 << 20,
+    lines: true,
+    secret: false,
+};
 
-/// Text with a place to write at, in bytes.
-#[derive(Clone, Default)]
-pub(crate) struct Writing {
-    pub text: String,
-    pub cursor: usize,
-}
-
-impl Writing {
-    fn before(&self) -> Option<usize> {
-        let last = self.text[..self.cursor].chars().next_back()?;
-        Some(self.cursor - last.len_utf8())
-    }
-
-    pub fn press(&mut self, key: Key) {
-        match key {
-            Key::Char(c) => {
-                self.text.insert(self.cursor, c);
-                self.cursor += c.len_utf8();
+/// Where each line begins and ends, in bytes. Lines break after spaces.
+fn lines(text: &str, mut wide: impl FnMut(&str) -> f32) -> Vec<(usize, usize)> {
+    let mut lines = Vec::new();
+    let mut start = 0;
+    for part in text.split('\n') {
+        let end = start + part.len();
+        let (mut from, mut at, mut used) = (start, start, 0.0);
+        for word in part.split_inclusive(' ') {
+            let long = wide(word);
+            if used + wide(word.trim_end()) > WIDE && at > from {
+                lines.push((from, at));
+                (from, used) = (at, 0.0);
             }
-            Key::Enter => self.press(Key::Char('\n')),
-            Key::Delete => {
-                if let Some(before) = self.before() {
-                    self.text.remove(before);
-                    self.cursor = before;
-                }
-            }
-            Key::Left => self.cursor = self.before().unwrap_or(0),
-            Key::Right => {
-                let next = self.text[self.cursor..].chars().next();
-                self.cursor += next.map_or(0, char::len_utf8);
-            }
-        }
-    }
-
-    /// Where each line begins and ends, in bytes. Lines break after spaces.
-    fn lines(&self, mut wide: impl FnMut(&str) -> f32) -> Vec<(usize, usize)> {
-        let mut lines = Vec::new();
-        let mut start = 0;
-        for part in self.text.split('\n') {
-            let end = start + part.len();
-            let (mut from, mut at, mut used) = (start, start, 0.0);
-            for word in part.split_inclusive(' ') {
-                let long = wide(word);
-                if used + wide(word.trim_end()) > WIDE && at > from {
-                    lines.push((from, at));
-                    (from, used) = (at, 0.0);
-                }
-                if wide(word.trim_end()) > WIDE {
-                    // No line has room for it, so it breaks anywhere.
-                    for (i, c) in word.char_indices() {
-                        let long = wide(c.encode_utf8(&mut [0; 4]));
-                        if used + long > WIDE && c != ' ' && at + i > from {
-                            lines.push((from, at + i));
-                            (from, used) = (at + i, 0.0);
-                        }
-                        used += long;
+            if wide(word.trim_end()) > WIDE {
+                // No line has room for it, so it breaks anywhere.
+                for (i, c) in word.char_indices() {
+                    let long = wide(c.encode_utf8(&mut [0; 4]));
+                    if used + long > WIDE && c != ' ' && at + i > from {
+                        lines.push((from, at + i));
+                        (from, used) = (at + i, 0.0);
                     }
-                    at += word.len();
-                    continue;
+                    used += long;
                 }
                 at += word.len();
-                used += long;
+                continue;
             }
-            lines.push((from, end));
-            start = end + 1;
+            at += word.len();
+            used += long;
         }
-        lines
+        lines.push((from, end));
+        start = end + 1;
     }
+    lines
 }
 
 struct Note {
@@ -284,68 +257,79 @@ impl Notes {
         };
         let wall = ui.system.wall;
         let note = &mut self.notes[at];
-        let typed = ui.typed(FIELD);
-        let changed = !typed.is_empty();
-        for key in typed {
-            let long = note.writing.text.len();
-            note.writing.press(key);
-            if note.writing.text.len() != long {
-                note.changed = wall;
-                note.file.whole = false;
-                note.file.trouble = None;
-            }
+        let typed = ui.write(FIELD, &mut note.writing, PAPER);
+        if typed.changed {
+            note.changed = wall;
+            note.file.whole = false;
+            note.file.trouble = None;
         }
         let t = ui.theme;
         let scroll = nth(id("text"), key);
         let title = note.changed.map_or("Note".to_owned(), time::day);
+        let scale = ui.system.text_scale();
+        let (size, line) = (SIZE * scale, LINE * scale);
         let went = ui.page(scroll, &title, true, |ui| {
-            let lines = note
-                .writing
-                .lines(|text| ui.p.width(text, SIZE, REGULAR) + text.len() as f32 * 0.0015 * SIZE);
-            let tall = (lines.len() as f32 * LINE + 60.0).max(500.0);
+            let mut held = note.writing.held.take();
+            let rows = lines(&note.writing.text, |text| {
+                ui.p.width(text, size, REGULAR) + text.len() as f32 * 0.0015 * size
+            });
+            let tall = (rows.len() as f32 * line + 60.0).max(500.0);
             let area = Rect::new(0.0, TOP - 10.0, WIDTH, tall);
-            ui.hot(FIELD, area, Kind::Tap);
-            if let Some((x, y)) = ui.tapped(FIELD) {
-                let row = ((y - TOP) / LINE).clamp(0.0, lines.len() as f32 - 1.0) as usize;
-                note.writing.cursor = nearest(ui.p, &note.writing.text, lines[row], x - LEFT);
-                ui.focus(FIELD);
+            let mut lines = Lines {
+                writing: &mut note.writing,
+                rows: &rows,
+                left: LEFT,
+                top: TOP,
+                step: line,
+                size,
+                dots: false,
+            };
+            let moved = ui.touch_text(FIELD, area, &mut lines, &mut held);
+            lines.writing.held = held;
+            let focused = ui.focused(FIELD);
+            if focused {
+                lines.light(ui);
             }
-            for (i, &(from, to)) in lines.iter().enumerate() {
-                let y = TOP + i as f32 * LINE + 20.0;
-                let text = &note.writing.text[from..to];
-                ui.p.text(LEFT, y, text, SIZE, REGULAR, t.ink, Align::Left);
+            for (i, &(from, to)) in rows.iter().enumerate() {
+                let y = TOP + i as f32 * line + 20.0 * scale;
+                let text = &lines.writing.text[from..to];
+                ui.p.text(LEFT, y, text, size, REGULAR, t.ink, Align::Left);
             }
-            let cursor = note.writing.cursor;
-            let row = lines
-                .iter()
-                .rposition(|line| line.0 <= cursor)
-                .unwrap_or_default();
-            let text = &note.writing.text[lines[row].0..cursor];
-            let x = LEFT + spread(ui.p, text);
-            let y = TOP + row as f32 * LINE;
-            if ui.focused(FIELD) {
+            if focused {
+                let eye = match (ui.memory.marking.held(), lines.writing.anchor) {
+                    (Some(End::Anchor), Some(anchor)) => anchor,
+                    _ => lines.writing.cursor,
+                };
+                let eye = lines.place(ui.p, eye);
                 // It glides to where the next letter will be.
-                let x = ui.to(id("cursor x"), x, 0.09, 1.0);
-                let y = ui.to(id("cursor y"), y, 0.12, 1.0);
-                let caret = Rect::new(x - 0.6, y + 2.0, 2.2, LINE - 3.0);
-                ui.p.shape(caret, Look::paint(t.accent, 1.1));
-                if changed {
-                    ui.scroll_into_view(scroll, y, y + LINE);
+                let x = ui.to(id("cursor x"), eye.0, 0.09, 1.0);
+                let y = ui.to(id("cursor y"), eye.1, 0.12, 1.0);
+                if lines.writing.selection().is_none() {
+                    let caret = Rect::new(x - 0.6, y + 2.0, 2.2, line - 3.0);
+                    ui.p.shape(caret, Look::paint(t.accent, 1.1));
                 }
+                if typed.moved || moved {
+                    // Not below the buttons that take back either.
+                    ui.scroll_into_view(scroll, eye.1, eye.1 + line + 48.0);
+                }
+                lines.mark(ui, FIELD, area, false);
             } else if note.writing.text.is_empty() {
                 let color = faded(t.ink, 0.35);
                 ui.p.text(
                     LEFT,
-                    TOP + 20.0,
+                    TOP + 20.0 * scale,
                     "Write something",
-                    SIZE,
+                    size,
                     REGULAR,
                     color,
                     Align::Left,
                 );
             }
-            TOP + lines.len() as f32 * LINE + 40.0
+            TOP + rows.len() as f32 * line + 40.0
         });
+        let writing = &self.notes[at].writing;
+        let can = (writing.can_undo(), writing.can_redo());
+        history(ui, nth(scroll, 5), can);
         if ui.system.has_files {
             keep(ui, scroll, &mut self.notes[at]);
         }
@@ -354,6 +338,48 @@ impl Notes {
             ui.unfocus();
         }
     }
+}
+
+/// Two buttons above the keyboard that take back what was changed, and bring it again.
+fn history(ui: &mut Ui, key: Id, (undo, redo): (bool, bool)) {
+    let board = ui.memory.board.value() as f32;
+    let wanted = ui.focused(FIELD) && (undo || redo);
+    let come = ui.to(key, f32::from(u8::from(wanted)), 0.24, 0.9) * board.clamp(0.0, 1.0);
+    if come < 0.01 {
+        return;
+    }
+    let t = ui.theme;
+    let r = Rect::new(WIDTH - 110.0, ui.bottom() - 54.0, 96.0, 44.0);
+    ui.group(
+        (0.0, 0.0),
+        lerp(0.8, 1.0, come),
+        r.center(),
+        come.min(1.0),
+        |ui| {
+            ui.p.shadow(r, 22.0, 12.0, rgb(0x04121A, 0.20));
+            ui.p.shape(r, Look::paint(t.card, 22.0));
+            ui.hot(nth(key, 1), r, Kind::Wall);
+            let parts = [
+                (undo, icons::UNDO, Key::Undo),
+                (redo, icons::REDO, Key::Redo),
+            ];
+            for (i, (can, icon, what)) in parts.into_iter().enumerate() {
+                let own = nth(key, 2 + i);
+                let half = Rect::new(r.x + i as f32 * 48.0, r.y, 48.0, r.h);
+                let deaf = ui.deaf;
+                ui.deaf |= !can || !wanted;
+                if ui.tap(own, half) {
+                    ui.memory.typed.push(what);
+                    ui.feel(Feel::Tick);
+                }
+                ui.deaf = deaf;
+                let lit = ui.to(nth(own, 1), if can { 1.0 } else { 0.3 }, 0.2, 1.0);
+                let down = ui.pressed(own);
+                let (x, y) = half.center();
+                ui.p.icon(x, y, icon, 21.0 - down * 3.0, faded(t.ink, lit));
+            }
+        },
+    );
 }
 
 /// Saves a note to Files, beside its title, and tells where it is.
@@ -401,25 +427,6 @@ fn keep(ui: &mut Ui, page: Id, note: &mut Note) {
     let text = fit(ui.p, &text, 13.5, MEDIUM, WIDTH - 88.0);
     let color = faded(color, shown);
     ui.p.text(61.0, 77.0, &text, 13.5, MEDIUM, color, Align::Left);
-}
-
-/// The width of a line as it is drawn, with the space between its letters.
-fn spread(p: &mut Painter, text: &str) -> f32 {
-    let tracking = (0.004_f32 - 0.00062 * (SIZE - 14.0)).clamp(-0.04, 0.008);
-    p.width(text, SIZE, REGULAR) + text.chars().count() as f32 * tracking * SIZE
-}
-
-/// The place in a line that is closest to `x`.
-fn nearest(p: &mut Painter, text: &str, (from, to): (usize, usize), x: f32) -> usize {
-    let mut best = (f32::MAX, from);
-    let ends = text[from..to].char_indices().map(|(i, _)| from + i);
-    for at in ends.chain([to]) {
-        let away = (spread(p, &text[from..at]) - x).abs();
-        if away < best.0 {
-            best = (away, at);
-        }
-    }
-    best.1
 }
 
 /// As much of a line as fits.
@@ -547,10 +554,7 @@ impl App for Notes {
             self.made += 1;
             self.notes.push(Note {
                 key: self.made,
-                writing: Writing {
-                    text: unfold(text),
-                    cursor: 0,
-                },
+                writing: Writing::of(unfold(text)),
                 changed: changed.parse().ok().filter(|&time| time > 0),
                 gone: false,
                 file: Saved {
@@ -571,10 +575,7 @@ impl App for Notes {
                 self.made += 1;
                 self.notes.push(Note {
                     key: self.made,
-                    writing: Writing {
-                        text: text.to_owned(),
-                        cursor: text.len(),
-                    },
+                    writing: Writing::of(text),
                     changed: Some(1_798_744_500),
                     gone: false,
                     file: Saved::default(),
@@ -590,25 +591,6 @@ impl App for Notes {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn writing() {
-        let mut writing = Writing::default();
-        for c in "aéx".chars() {
-            writing.press(Key::Char(c));
-        }
-        writing.press(Key::Left);
-        writing.press(Key::Left);
-        writing.press(Key::Char('b'));
-        assert_eq!(writing.text, "abéx");
-        writing.press(Key::Right);
-        writing.press(Key::Delete);
-        assert_eq!((writing.text.as_str(), writing.cursor), ("abx", 2));
-        for _ in 0..5 {
-            writing.press(Key::Delete);
-        }
-        assert_eq!((writing.text.as_str(), writing.cursor), ("x", 0));
-    }
 
     #[test]
     fn the_longest_date_leaves_room_for_the_button() {
@@ -633,23 +615,17 @@ mod tests {
 
     #[test]
     fn lines_break_after_spaces_and_lose_nothing() {
-        let writing = Writing {
-            text: "one two three\n\nfour".to_owned(),
-            cursor: 0,
-        };
-        let lines = writing.lines(|text| text.len() as f32 * WIDE / 8.0);
-        let texts: Vec<_> = lines.iter().map(|&(a, b)| &writing.text[a..b]).collect();
+        let text = "one two three\n\nfour";
+        let lines = lines(text, |text| text.len() as f32 * WIDE / 8.0);
+        let texts: Vec<_> = lines.iter().map(|&(a, b)| &text[a..b]).collect();
         assert_eq!(texts, ["one two ", "three", "", "four"]);
     }
 
     #[test]
     fn a_word_longer_than_a_line_breaks() {
-        let writing = Writing {
-            text: "ab ccccccccccccccccccéé d".to_owned(),
-            cursor: 0,
-        };
-        let lines = writing.lines(|text| text.chars().count() as f32 * WIDE / 8.0);
-        let texts: Vec<_> = lines.iter().map(|&(a, b)| &writing.text[a..b]).collect();
+        let text = "ab ccccccccccccccccccéé d";
+        let lines = lines(text, |text| text.chars().count() as f32 * WIDE / 8.0);
+        let texts: Vec<_> = lines.iter().map(|&(a, b)| &text[a..b]).collect();
         assert_eq!(texts, ["ab ", "cccccccc", "cccccccc", "ccéé d"]);
     }
 }

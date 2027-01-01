@@ -2,6 +2,7 @@
 //! The apps. Each one keeps its own state and describes its page in `show`.
 
 mod android;
+mod battery;
 mod bluetooth;
 mod calculator;
 mod calendar;

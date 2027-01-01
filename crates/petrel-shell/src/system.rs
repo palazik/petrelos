@@ -8,11 +8,14 @@ use petrel_render::{Color, Land, Photo, rgb};
 use crate::WALLPAPER;
 use crate::alarm::Alarms;
 use crate::android::Guests;
+use crate::apps::{APPS, SETTINGS};
+use crate::battery::{Cell, DIM, Log, REST, Saver};
 use crate::bluetooth::Blue;
 use crate::events::Events;
 use crate::files::{Asker, FileAnswer, FileCommand, View, Work};
 use crate::film::Film;
 use crate::net::{Net, Sky};
+use crate::shortcuts::Shortcuts;
 use crate::taste::{Taste, hued};
 
 /// The colours to choose from for what stands out.
@@ -58,6 +61,14 @@ pub enum Request {
     /// The same, while apps open and close as fast as hands can.
     Rush,
 }
+
+/// Sizes for what is read and written.
+pub(crate) const TEXT_SIZES: [(&str, f32); 4] = [
+    ("Small", 0.88),
+    ("Normal", 1.0),
+    ("Large", 1.2),
+    ("Largest", 1.45),
+];
 
 /// What the battery's own gauge says.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -264,6 +275,16 @@ pub(crate) struct System {
     pub measurement: String,
     pub rush: String,
     pub torch: bool,
+    pub shortcuts: Shortcuts,
+    /// How large letters are in what is read and written: one of `TEXT_SIZES`.
+    pub text_size: usize,
+    pub bold: bool,
+    /// Apps and pages fade instead of flying.
+    pub calm: bool,
+    /// Apps that ask for the passcode.
+    pub private: [bool; APPS.len()],
+    /// Apps whose notices are not shown.
+    pub silent: [bool; APPS.len()],
     pub film: Film,
     pub passcode: Option<String>,
     pub timer: Timer,
@@ -284,6 +305,11 @@ pub(crate) struct System {
     pub wants_health: bool,
     /// Empty as long as nothing measures it. Then no battery is shown.
     pub charge: Option<Charge>,
+    pub cell: Cell,
+    pub battery: Log,
+    pub saver: Saver,
+    /// The page about it is on the screen.
+    pub watches_battery: bool,
     pub requests: Vec<Request>,
     /// An app that shall be opened at one of its pages.
     pub visit: Option<(usize, Option<String>)>,
@@ -340,6 +366,12 @@ impl System {
             measurement: String::new(),
             rush: String::new(),
             torch: false,
+            shortcuts: Shortcuts::default(),
+            text_size: 1,
+            bold: false,
+            calm: false,
+            private: [false; APPS.len()],
+            silent: [false; APPS.len()],
             film: Film::default(),
             passcode: None,
             timer: Timer::Off,
@@ -354,6 +386,10 @@ impl System {
             wants_readings: false,
             wants_health: false,
             charge: None,
+            cell: Cell::default(),
+            battery: Log::default(),
+            saver: Saver::default(),
+            watches_battery: false,
             requests: Vec::new(),
             visit: None,
             now: 0.0,
@@ -379,6 +415,67 @@ impl System {
     pub fn accent(&self) -> Color {
         let chosen = || rgb(ACCENTS[self.accent].1, 1.0);
         self.taste.hue.map_or_else(chosen, hued)
+    }
+
+    // The battery saver lowers what was chosen, as long as nobody chooses anew.
+
+    /// How many pictures a second.
+    /// How much larger text is than it was designed.
+    pub fn text_scale(&self) -> f32 {
+        TEXT_SIZES[self.text_size].1
+    }
+
+    /// Whether an app asks for the passcode. The settings do as soon as another one does, or anybody
+    /// could switch it off there.
+    pub fn is_private(&self, app: usize) -> bool {
+        let chosen = self.private.get(app).is_some_and(|&on| on);
+        let any = app == SETTINGS && self.private.contains(&true);
+        self.passcode.is_some() && (chosen || any)
+    }
+
+    pub fn rate(&self) -> u32 {
+        match self.saver.on && !self.saver.freed[0] {
+            true => self.hertz.min(60),
+            false => self.hertz,
+        }
+    }
+
+    pub fn set_rate(&mut self, hertz: u32) {
+        self.hertz = hertz;
+        self.saver.freed[0] = self.saver.on;
+    }
+
+    /// Whether what is behind something goes out of focus.
+    pub fn blurs(&self) -> bool {
+        self.blur && (!self.saver.on || self.saver.freed[1])
+    }
+
+    pub fn set_blur(&mut self, on: bool) {
+        self.blur = on;
+        self.saver.freed[1] = self.saver.on;
+    }
+
+    /// After how many seconds without a touch the screen goes off.
+    pub fn rests_after(&self) -> u64 {
+        match self.saver.on && !self.saver.freed[2] {
+            true => self.timeout.min(REST),
+            false => self.timeout,
+        }
+    }
+
+    pub fn set_timeout(&mut self, seconds: u64) {
+        self.timeout = seconds;
+        self.saver.freed[2] = self.saver.on;
+    }
+
+    /// How bright the screen is, as a part of what the slider says.
+    pub fn dimmed(&self) -> f64 {
+        if self.saver.on { DIM } else { 1.0 }
+    }
+
+    /// How many times longer than usual questions in the background can wait.
+    pub fn patience(&self) -> f64 {
+        if self.saver.on { 3.0 } else { 1.0 }
     }
 
     /// UTC, if the time is known.
@@ -498,7 +595,7 @@ impl System {
         let free = wifi.present && wifi.on && !wifi.scanning;
         let free = free && !matches!(wifi.link, Link::Joining(_));
         if self.watches_wifi && free && self.now >= self.next_scan {
-            self.next_scan = self.now + SCANS;
+            self.next_scan = self.now + SCANS * self.patience();
             self.wifi_commands.push(WifiCommand::Scan);
         }
         std::mem::take(&mut self.wifi_commands)
