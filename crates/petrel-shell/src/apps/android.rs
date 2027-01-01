@@ -277,11 +277,12 @@ fn draw(ui: &mut Ui, frame: &AndroidFrame) {
                 baseline,
                 size,
                 bold,
+                spacing,
                 color,
                 ref text,
             } => {
                 let face = crate::android::android_face(bold);
-                p.text(x, baseline, text, size, face, color, Align::Left);
+                p.spaced_text(x, baseline, text, size, face, color, spacing);
             }
             AndroidDraw::Picture {
                 x,

@@ -185,6 +185,7 @@ impl Painter {
                     baseline,
                     size,
                     bold,
+                    spacing,
                     color,
                     ref text,
                 } => {
@@ -212,7 +213,7 @@ impl Painter {
                                 )?;
                             }
                         }
-                        left += 6. * scale
+                        left += 6. * scale + spacing
                     }
                 }
                 Draw::Picture {

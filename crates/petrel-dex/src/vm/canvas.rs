@@ -783,10 +783,7 @@ impl Vm {
         let canvas = self.canvas(id)?;
         let m = canvas.matrix();
         let even = (m.0[0] - m.0[4]).abs() < 0.01 * m.0[0].abs();
-        let plain = paint.flags & ITALIC == 0
-            && paint.style != 1
-            && paint.stretch == 1.
-            && paint.spacing.abs() < 1e-3;
+        let plain = paint.flags & ITALIC == 0 && paint.style != 1 && paint.stretch == 1.;
         if canvas.is_plain(&paint) && even && plain {
             let (k, (x, y)) = (1. / canvas.density, m.map((x, y)));
             let color = filtered(faint(paint.color, canvas.state.alpha), &paint);
@@ -800,6 +797,7 @@ impl Vm {
                     baseline: y * k,
                     size,
                     bold: paint.flags & BOLD != 0,
+                    spacing: paint.spacing * size,
                     color,
                     text: text.into(),
                 });
@@ -817,13 +815,11 @@ impl Vm {
         let lean = if paint.flags & ITALIC != 0 { -0.21 } else { 0. };
         let mut path = Path::default();
         let mut left = x;
-        let mut buffer = [0; 4];
         let pieces: Vec<&str> = if paint.spacing.abs() < 1e-3 {
             vec![text]
         } else {
             text.split_inclusive(|_| true).collect()
         };
-        let _ = &mut buffer;
         for piece in pieces {
             let m = Matrix([
                 density * paint.stretch,

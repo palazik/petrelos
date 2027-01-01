@@ -485,16 +485,28 @@ impl<'a> Painter<'a> {
         color: Color,
         align: Align,
     ) {
-        let tracking = Text::tracking(size);
-        let run = self.text.run(face, text);
-        let count = run.glyphs.len().saturating_sub(1) as f32;
-        let width = (run.width + count * tracking) * size;
-        let glyphs = run.glyphs.clone();
         let x = match align {
             Align::Left => x,
-            Align::Center => x - width / 2.0,
-            Align::Right => x - width,
+            Align::Center => x - self.text.drawn_width(face, size, text) / 2.0,
+            Align::Right => x - self.text.drawn_width(face, size, text),
         };
+        self.spaced_text(x, y, text, size, face, color, 0.0);
+    }
+
+    /// Draws a line from `x` on, with its letters further apart than usual.
+    #[allow(clippy::too_many_arguments)]
+    pub fn spaced_text(
+        &mut self,
+        x: f32,
+        y: f32,
+        text: &str,
+        size: f32,
+        face: Face,
+        color: Color,
+        spacing: f32,
+    ) {
+        let tracking = Text::tracking(size) + spacing / size.max(1.0);
+        let glyphs = self.text.run(face, text).glyphs.clone();
         let drawn = self.drawn_size(size);
         for (i, (id, offset)) in glyphs.into_iter().enumerate() {
             if let Some(slot) = self.text.glyph(face, id, drawn) {

@@ -78,6 +78,8 @@ pub enum Draw {
         baseline: f32,
         size: f32,
         bold: bool,
+        /// How much further apart the letters are than they usually are.
+        spacing: f32,
         color: u32,
         text: String,
     },

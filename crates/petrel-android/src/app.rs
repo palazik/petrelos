@@ -383,13 +383,14 @@ fn encode(message: Message, thing: &Draw) -> Message {
             baseline,
             size,
             bold,
+            spacing,
             color,
             text,
         } => {
             let end = text.char_indices().nth(LONGEST).map(|(at, _)| at);
             message
                 .byte(draw::TEXT)
-                .numbers(&[*x, *baseline, *size])
+                .numbers(&[*x, *baseline, *size, *spacing])
                 .byte(u8::from(*bold))
                 .number(*color)
                 .bytes(&text.as_bytes()[..end.unwrap_or(text.len())])

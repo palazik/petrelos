@@ -571,12 +571,13 @@ impl Teller {
                 }
             }
             draw::TEXT => {
-                let [x, baseline, size] = parts.numbers()?;
+                let [x, baseline, size, spacing] = parts.numbers()?;
                 AndroidDraw::Text {
                     x,
                     baseline,
                     size: size.clamp(1.0, 160.0),
                     bold: parts.byte()? != 0,
+                    spacing: spacing.clamp(-160.0, 160.0),
                     color: color(parts)?,
                     text: clean(&parts.text()?),
                 }

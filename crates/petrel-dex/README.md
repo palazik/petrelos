@@ -21,7 +21,8 @@ Tried with real apps from F-Droid, on a PC. Nothing of this was tried on the pho
 | Chibe 1.2.2, CEToolbox 1.6.1, Acrylic Paint 2.4.1, Dodge 1.5.1 | Work (AppCompat and Android's own controls) |
 | Signal Generator 1.37 | Opens, in landscape. There is no sound |
 | Tuner 1.58, Scope 1.40 | Open, and hear nothing: there is no microphone |
-| Location Share 1.4.2, Shorty 1.16, Tri Peaks 1.2.1, NightLight light 1.0.0 | Open. What the first two are for, a place and shortcuts on Android's home screen, does not exist here |
+| Tri Peaks 1.2.1, NightLight light 1.0.0 | Open, and the cards are dealt. The game was not played to its end |
+| Location Share 1.4.2, Shorty 1.16 | Open. What they are for, a place and shortcuts on Android's home screen, does not exist here |
 
 Apps with native code (`.so` files), Google services, accounts, video, a camera or web pages with scripts do not work, and neither do most large apps. An app that asks whether there is sound, a sensor, a place, a camera or a network is told that there is none.
 

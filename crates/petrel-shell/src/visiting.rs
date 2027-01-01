@@ -50,6 +50,7 @@ impl Runner {
             baseline: 60.0,
             size: 20.0,
             bold: true,
+            spacing: 0.0,
             color: rgb(0, 1.0),
             text: format!("{taps} {text}"),
         });

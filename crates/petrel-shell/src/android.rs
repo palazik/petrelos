@@ -68,6 +68,7 @@ pub enum AndroidDraw {
         baseline: f32,
         size: f32,
         bold: bool,
+        spacing: f32,
         color: Color,
         text: String,
     },
