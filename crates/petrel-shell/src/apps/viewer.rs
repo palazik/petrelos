@@ -11,6 +11,7 @@ use super::files::TITLE;
 use super::sheet::Sheet;
 use crate::apps::FILES;
 use crate::files::{Contents, FileCommand, Opened, View, Zone, label, last};
+use crate::marking::tidy;
 use crate::ui::{Feel, Id, Key, Kind, Style, Ui, id, nth};
 use crate::wifi::fit;
 use crate::{HEAVY, HEIGHT, MARGIN, MEDIUM, Phase, REGULAR, WIDTH, faded, icons, lerp, part};
@@ -169,13 +170,30 @@ impl Viewer {
             && self.writes
         {
             for key in ui.typed(FIELD) {
-                let more = matches!(key, Key::Char(_) | Key::Enter);
-                if more && sheet.long() >= LONGEST {
+                let long = sheet.long() - sheet.selected().len();
+                let marking = &mut ui.memory.marking;
+                let new = match key {
+                    Key::Paste => tidy(&marking.clip, true),
+                    Key::Char(_) | Key::Enter => " ".to_owned(),
+                    _ => String::new(),
+                };
+                if !new.is_empty() && long + new.len() > LONGEST {
                     ui.feel(Feel::Heavy);
                     continue;
                 }
-                self.changed |= sheet.press(key);
-                moved = true;
+                let selected = sheet.selected();
+                if matches!(key, Key::Copy | Key::Cut) && !selected.is_empty() {
+                    marking.clip.clone_from(&selected);
+                }
+                self.changed |= match key {
+                    Key::Cut => !selected.is_empty() && sheet.press(Key::Delete),
+                    Key::Paste if !new.is_empty() => {
+                        sheet.put(&new);
+                        true
+                    }
+                    key => sheet.press(key),
+                };
+                moved |= !matches!(key, Key::Copy | Key::All);
             }
         }
         // Reading a file takes no time that anybody would notice, so nothing is said about it.

@@ -8,7 +8,7 @@ use std::process::exit;
 use std::time::{Duration, Instant};
 
 use petrel_android::Android;
-use petrel_shell::{AndroidCommand, AndroidDraw, AndroidNews};
+use petrel_shell::{AndroidCommand, AndroidDraw, AndroidLooks, AndroidNews};
 
 fn main() {
     petrel_android::run_if_asked();
@@ -47,7 +47,7 @@ fn run(empty: PathBuf, apk: &Path) -> Result<(), String> {
     let mut commands = vec![AndroidCommand::Start {
         slot: 0,
         path: Path::new("/").join(name),
-        dark: false,
+        looks: AndroidLooks::default(),
     }];
     while start.elapsed() < Duration::from_secs(60) {
         for news in android.pass(std::mem::take(&mut commands)) {

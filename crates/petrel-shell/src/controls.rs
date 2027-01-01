@@ -46,14 +46,15 @@ const COUNTED: usize = 10;
 const QUIET: usize = 11;
 const WARM: usize = 12;
 const GREY: usize = 13;
+pub(crate) const SAVER: usize = 14;
 /// How many tiles are on the screen, in two rows.
 pub(crate) const SLOTS: usize = 8;
 /// What a tile can be. The ones of the radios are not among them.
-pub(crate) const KINDS: [usize; 12] = [
+pub(crate) const KINDS: [usize; 13] = [
     DARK_APPS, STAY_ON, FAST, FRAMES, LOCK, SCREEN_OFF, RESTART, POWER_OFF, COUNTED, QUIET, WARM,
-    GREY,
+    GREY, SAVER,
 ];
-const TILES: [(&str, Icon); 14] = [
+const TILES: [(&str, Icon); 15] = [
     ("Dark apps", icons::MOON),
     ("Stay on", icons::EYE),
     ("120 Hz", icons::WAVE),
@@ -68,6 +69,7 @@ const TILES: [(&str, Icon); 14] = [
     ("Silence", icons::SILENCE),
     ("Warm light", icons::SUN),
     ("Grey", icons::EYE),
+    ("Saver", icons::BATTERY),
 ];
 
 /// The name and the sign of a tile.
@@ -94,13 +96,14 @@ fn is_on(system: &System, i: usize) -> bool {
     match i {
         DARK_APPS => system.dark,
         STAY_ON => system.stay_on,
-        FAST => system.hertz > 60,
+        FAST => system.rate() > 60,
         WIFI => system.wifi.on,
         BLUETOOTH => system.blue.state.is_on(),
         COUNTED => system.frames,
         QUIET => system.taste.quiet,
         WARM => system.taste.warm.now(system.wall),
         GREY => system.taste.tone == TONES.len() - 1,
+        SAVER => system.saver.on,
         _ if system.can_light => system.torch,
         _ => system.frames,
     }
@@ -114,6 +117,8 @@ const PATIENCE: f64 = 3.0;
 pub(crate) enum Part {
     Toggle(usize),
     Brightness,
+    /// The sign of the battery at the top.
+    Battery,
 }
 
 /// Where a place for a tile is, and where those of the radios are.
@@ -131,6 +136,9 @@ pub(crate) fn tile(i: usize) -> Rect {
 }
 
 pub(crate) const TRACK: Rect = Rect::new(MARGIN, SLIDER_Y, WIDTH - MARGIN * 2.0, SLIDER_H);
+
+/// Around the sign of the battery.
+const BATTERY: Rect = Rect::new(WIDTH - 112.0, 6.0, 112.0, 48.0);
 
 struct Toggle {
     light: Spring,
@@ -159,6 +167,8 @@ pub(crate) struct Controls {
     wifi: Option<(String, Option<u8>)>,
     /// The same for Bluetooth.
     bluetooth: Option<String>,
+    /// The level of the battery is known.
+    battery: bool,
 }
 
 impl Controls {
@@ -180,6 +190,7 @@ impl Controls {
             lights: false,
             wifi: None,
             bluetooth: None,
+            battery: false,
         }
     }
 
@@ -193,6 +204,7 @@ impl Controls {
             };
             (wifi::state(&system.wifi), bars)
         });
+        self.battery = system.charge.is_some();
         let blue = &system.blue.state;
         self.bluetooth = blue.present.then(|| bluetooth::state(blue));
         for (i, toggle) in self.toggles.iter_mut().enumerate() {
@@ -265,6 +277,9 @@ impl Controls {
         if TRACK.grow(5.0).contains(x, y) {
             return Some(Part::Brightness);
         }
+        if self.battery && BATTERY.contains(x, y) {
+            return Some(Part::Battery);
+        }
         for i in [WIFI, BLUETOOTH] {
             if self.radio(i).is_some_and(|r| r.grow(4.0).contains(x, y)) {
                 return Some(Part::Toggle(i));
@@ -316,7 +331,8 @@ impl Controls {
                     let on = system.blue.state.is_on();
                     system.ask_bluetooth(BluetoothCommand::On(!on));
                 }
-                FAST => system.hertz = if system.hertz > 60 { 60 } else { 120 },
+                FAST => system.set_rate(if system.rate() > 60 { 60 } else { 120 }),
+                SAVER => system.saver.switch(!system.saver.on),
                 COUNTED => system.frames = !system.frames,
                 QUIET => system.taste.quiet = !system.taste.quiet,
                 WARM => {
@@ -538,13 +554,19 @@ impl Controls {
     }
 }
 
-/// Four dots for a passcode. They shake if `kick` pushes the spring called 99.
-pub(crate) fn dots(ui: &mut Ui, key: Id, (x, y): (f32, f32), count: usize, color: Color) {
+/// A dot for each digit of a passcode: how many are typed, and how many there are. They shake if `kick` pushes the spring called 99.
+pub(crate) fn dots(
+    ui: &mut Ui,
+    key: Id,
+    (x, y): (f32, f32),
+    (count, all): (usize, usize),
+    color: Color,
+) {
     let shake = ui.to(nth(key, 99), 0.0, 0.14, 0.22);
-    for i in 0..4 {
+    for i in 0..all {
         let on = f32::from(u8::from(i < count));
         let on = ui.to(nth(key, i), on, 0.22, 0.55);
-        let x = x + (i as f32 - 1.5) * 30.0 + shake;
+        let x = x + (i as f32 - (all as f32 - 1.0) / 2.0) * 30.0 + shake;
         let half = 5.0 + on * 3.0;
         let r = Rect::new(x - half, y - half, half * 2.0, half * 2.0);
         ui.p.shape(r, Look::paint(faded(color, lerp(0.28, 1.0, on)), half));

@@ -77,6 +77,8 @@ pub struct Text {
     /// Rows of the atlas: how far each is filled, where it begins, and how tall it is.
     rows: Vec<(u32, u32, u32)>,
     full: bool,
+    /// All letters are this much heavier than they are asked for.
+    heavier: u16,
     pub(crate) sheet: Sheet,
 }
 
@@ -98,7 +100,20 @@ impl Text {
             dirty: Some((0, TALL)),
             rows: Vec::new(),
             full: false,
+            heavier: 0,
             sheet: Sheet::default(),
+        }
+    }
+
+    /// Draws all text bolder. What is as wide as its text has to be measured again.
+    pub fn set_bold(&mut self, on: bool) {
+        self.heavier = if on { 130 } else { 0 };
+    }
+
+    fn worn(&self, face: Face) -> Face {
+        Face {
+            weight: face.weight + self.heavier,
+            ..face
         }
     }
 
@@ -134,6 +149,7 @@ impl Text {
     }
 
     pub(crate) fn run(&mut self, face: Face, text: &str) -> &Run {
+        let face = self.worn(face);
         let known = self.runs.get(&face);
         if !known.is_some_and(|runs| runs.contains_key(text)) {
             let run = shape_line(&self.style(face).font, text);
@@ -166,8 +182,39 @@ impl Text {
         (run.width + count * Self::tracking(size)) * size
     }
 
+    /// The shapes of a line as `Painter::text` draws it, each a closed row of points. They begin at the
+    /// start of its baseline, with y down.
+    pub fn shapes(&mut self, face: Face, size: f32, text: &str) -> Vec<Vec<(f32, f32)>> {
+        let glyphs = self.run(face, text).glyphs.clone();
+        let face = self.worn(face);
+        self.style(face);
+        let outlines = self.outlines.outline_glyphs();
+        let mut all = Vec::new();
+        for (i, (id, x)) in glyphs.into_iter().enumerate() {
+            let Some(outline) = outlines.get(GlyphId::new(id)) else {
+                continue;
+            };
+            let mut pen = Pen(BezPath::new());
+            let location = &self.styles[&face].location;
+            let _ = outline.draw(DrawSettings::unhinted(Size::new(size), location), &mut pen);
+            let x = (x + i as f32 * Self::tracking(size)) * size;
+            let at = |p: kurbo::Point| (x + p.x as f32, p.y as f32);
+            kurbo::flatten(&pen.0, 0.05, |element| match element {
+                PathEl::MoveTo(p) => all.push(vec![at(p)]),
+                PathEl::LineTo(p) => {
+                    if let Some(line) = all.last_mut() {
+                        line.push(at(p));
+                    }
+                }
+                _ => {}
+            });
+        }
+        all
+    }
+
     /// A glyph drawn `size` pixels per em. `None` for a space, or if the atlas is full.
     pub(crate) fn glyph(&mut self, face: Face, id: u32, size: u32) -> Option<Slot> {
+        let face = self.worn(face);
         let key = Key::Glyph(face, id, size);
         if let Some(slot) = self.slots.get(&key) {
             return *slot;

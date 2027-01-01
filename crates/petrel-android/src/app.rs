@@ -4,9 +4,9 @@
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::io::{self, Read, Stdin, Stdout, stdin, stdout};
-use std::time::Instant;
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
-use petrel_apk::{Apk, App, Draw, Measure, Picture, Screen, Store, Touch};
+use petrel_dex::{Apk, App, Clock, Draw, Measure, Outline, Picture, Screen, Store, Touch};
 use petrel_render::{Stamp, Text};
 use petrel_shell::android_face;
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
@@ -19,7 +19,7 @@ const KEPT: usize = 24 << 20;
 const MOST_DRAWN: usize = 6000;
 const LONGEST: usize = 600;
 /// How many steps an app may take for one touch or one tick. After that it counts as stuck.
-const STEPS: usize = 6_000_000;
+const STEPS: usize = 300_000_000;
 
 /// How wide letters are, with the shell's own font.
 struct Letters(RefCell<Text>);
@@ -29,6 +29,10 @@ impl Measure for Letters {
         let mut letters = self.0.borrow_mut();
         letters.begin();
         letters.drawn_width(android_face(bold), size, text)
+    }
+
+    fn outline(&self, text: &str, size: f32, bold: bool) -> Vec<Outline> {
+        self.0.borrow_mut().shapes(android_face(bold), size, text)
     }
 }
 
@@ -88,6 +92,8 @@ fn talk(input: &mut Input, line: &mut Stdout) -> io::Result<()> {
     let broken = || io::Error::from(io::ErrorKind::InvalidData);
     let [width, height, density] = parts.numbers().ok_or_else(broken)?;
     let dark = parts.byte().ok_or_else(broken)? != 0;
+    let bold = parts.byte().ok_or_else(broken)? != 0;
+    let ahead = parts.number().ok_or_else(broken)? as i32;
     // What was saved by another version of PetrelOS may be written differently. Then it begins anew.
     let store = parts
         .bytes()
@@ -98,8 +104,16 @@ fn talk(input: &mut Input, line: &mut Stdout) -> io::Result<()> {
         density,
         dark,
     };
-    let letters = Box::new(Letters(RefCell::new(Text::new())));
-    let mut app = match App::start(apk, screen, store.unwrap_or_default(), letters) {
+    let since = SystemTime::now().duration_since(UNIX_EPOCH);
+    let clock = Clock {
+        epoch_ms: since.map_or(0, |since| since.as_millis() as i64),
+        ahead,
+    };
+    let mut text = Text::new();
+    text.set_bold(bold);
+    let letters = Box::new(Letters(RefCell::new(text)));
+    let began = Instant::now();
+    let mut app = match App::start_at(apk, screen, store.unwrap_or_default(), letters, clock) {
         Ok(app) => app,
         Err(why) => return over(line, Some(&why)),
     };
@@ -110,7 +124,7 @@ fn talk(input: &mut Input, line: &mut Stdout) -> io::Result<()> {
     }));
     let mut running = Running {
         app,
-        began: Instant::now(),
+        began,
         seen: true,
         waits: false,
         last: Vec::new(),

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Runs Android apps for the shell. Their code is interpreted by `petrel-apk`, and as it comes from
+//! Runs Android apps for the shell. Their code is interpreted by `petrel-dex`, and as it comes from
 //! anywhere, each app gets a process of its own that can do nothing but compute: it has no files, no
 //! network, no devices and no rights, and the kernel refuses it every call that it does not need. All
 //! it can do is to read messages from the shell's side and to write some back. Those are checked here

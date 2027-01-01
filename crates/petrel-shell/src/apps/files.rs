@@ -17,13 +17,15 @@ use crate::files::{
     Sort, Verb, Work, Zone, bytes, count, example, label, last,
 };
 use crate::system::System;
-use crate::ui::{Feel, Id, Key, Kind, Stack, Style, Ui, id, nth};
+use crate::ui::{Feel, Id, Kind, Stack, Style, Ui, id, nth};
 use crate::wifi::fit;
 use crate::{
     BOLD, FOAM, HEAVY, HEIGHT, MARGIN, MEDIUM, REGULAR, WIDTH, faded, icons, lerp, part, time,
 };
 
+use super::line::{self, Set};
 use super::notes::Writing;
+use crate::marking::Paper;
 
 const ROW: f32 = 64.0;
 const TOP: f32 = 148.0;
@@ -913,10 +915,7 @@ impl Files {
         self.dialog = Dialog {
             open: true,
             ask,
-            name: Writing {
-                text: name.to_owned(),
-                cursor: name.len(),
-            },
+            name: Writing::of(name),
             trouble: None,
             waits: None,
         };
@@ -1171,15 +1170,10 @@ impl Files {
         ui.p.shape(all, Look::paint(shade, 0.0));
 
         let types = matches!(self.dialog.ask, Ask::NewFolder(_) | Ask::Rename(_));
-        for key in ui.typed(FIELD) {
-            match key {
-                Key::Enter => enter = true,
-                Key::Char(_) if self.dialog.name.text.len() > 250 => ui.feel(Feel::Heavy),
-                key => {
-                    self.dialog.name.press(key);
-                    self.dialog.trouble = None;
-                }
-            }
+        let typed = ui.write(FIELD, &mut self.dialog.name, Paper::line(254));
+        enter |= typed.enter;
+        if typed.changed {
+            self.dialog.trouble = None;
         }
         let (title, text, yes, style) = match &self.dialog.ask {
             Ask::Nothing => (String::new(), "", "", Style::Quiet),
@@ -1301,35 +1295,18 @@ impl Files {
         }
     }
 
-    /// Where a name is typed. It follows the cursor.
-    fn field(&self, ui: &mut Ui, r: Rect) {
+    /// Where a name is typed.
+    fn field(&mut self, ui: &mut Ui, r: Rect) {
         const SIZE: f32 = 18.0;
         let t = ui.theme;
         ui.p.shape(r, Look::paint(faded(t.ink, 0.07), 16.0));
-        if ui.tap(FIELD, r) {
-            ui.focus(FIELD);
-        }
         let area = Rect::new(r.x + 14.0, r.y, r.w - 28.0, r.h);
-        let name = &self.dialog.name;
-        let spread = |ui: &mut Ui, text: &str| {
-            ui.p.width(text, SIZE, REGULAR) + text.chars().count() as f32 * 0.0015 * SIZE
-        };
-        let caret = spread(ui, &name.text[..name.cursor]);
-        let by = (caret + 4.0 - area.w).max(0.0);
-        let y = r.center().1 + 6.0;
-        ui.clipped(area, |ui| {
-            if name.text.is_empty() {
-                let color = faded(t.ink, 0.35);
-                ui.p.text(area.x + 3.0, y, "Name", SIZE, REGULAR, color, Align::Left);
-            }
-            let x = area.x - by;
-            ui.p.text(x, y, &name.text, SIZE, REGULAR, t.ink, Align::Left);
-            if ui.focused(FIELD) {
-                let at = ui.to(nth(FIELD, 1), caret - by, 0.09, 1.0);
-                let r = Rect::new(area.x + at, r.center().1 - 12.0, 2.2, 24.0);
-                ui.p.shape(r, Look::paint(t.accent, 1.1));
-            }
-        });
+        let name = &mut self.dialog.name;
+        if name.text.is_empty() {
+            let (y, color) = (r.center().1 + 6.0, faded(t.ink, 0.35));
+            ui.p.text(area.x + 3.0, y, "Name", SIZE, REGULAR, color, Align::Left);
+        }
+        line::show(ui, FIELD, (r, area), name, Set::plain(SIZE));
     }
 
     fn follow(&mut self) {

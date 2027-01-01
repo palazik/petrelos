@@ -9,10 +9,12 @@ use petrel_motion::Spring;
 use petrel_render::{Align, Color, Face, Look, Painter, Rect, Stamp, rgb};
 
 use crate::apps::WEB;
+use crate::marking::{About, Lens, Text, closest};
 use crate::net::{NetAnswer, NetCommand};
 use crate::reading::{Block, BlockKind, Picture, Run, WebPage, WebPicture};
-use crate::ui::{Id, Kind, Ui, nth};
+use crate::ui::{Id, Key, Kind, Ui, nth};
 use crate::wifi::fit;
+use crate::writing::{End, word};
 use crate::{BOLD, HEAVY, HEIGHT, MARGIN, REGULAR, WIDTH, faded, icons};
 
 const WIDE: f32 = WIDTH - MARGIN * 2.0;
@@ -31,6 +33,8 @@ const ENOUGH: f32 = 0.7;
 
 /// A place in the text of a block: a run, and a byte in it.
 type Place = (usize, usize);
+/// A block, and a place in it.
+type Deep = (usize, usize, usize);
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Line {
@@ -74,6 +78,9 @@ pub(super) struct Reader {
     pub page: WebPage,
     laid: Vec<Laid>,
     widths: Widths,
+    /// How large and how bold its letters were when it was laid out.
+    scale: f32,
+    bold: bool,
     /// Menus and the like are shown, too.
     pub whole: bool,
     /// How much there is of the blocks that came with that.
@@ -82,6 +89,11 @@ pub(super) struct Reader {
     pub foreign: bool,
     /// Where to go once it is laid out that far.
     pub goal: Option<Goal>,
+    /// What is selected reaches from here to there.
+    anchor: Option<Deep>,
+    cursor: Deep,
+    /// The word that a finger holds.
+    held: Option<(Deep, Deep)>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -111,7 +123,7 @@ struct Style {
     right: f32,
 }
 
-fn style(block: &Block) -> Style {
+fn style(block: &Block, scale: f32) -> Style {
     let inset = f32::from(block.depth.min(6)) * 18.0 + if block.quote { 16.0 } else { 0.0 };
     let (size, step, face, gap) = match block.kind {
         BlockKind::Heading(1) => (27.0, 33.0, HEAVY, 22.0),
@@ -129,8 +141,13 @@ fn style(block: &Block) -> Style {
     } else {
         0.0
     };
+    let step = if block.kind == BlockKind::Rule {
+        step
+    } else {
+        step * scale
+    };
     Style {
-        size,
+        size: size * scale,
         step,
         face,
         gap: gap + code,
@@ -202,9 +219,14 @@ impl Reader {
             page,
             laid: Vec::new(),
             widths: Widths::default(),
+            scale: 1.0,
+            bold: false,
             whole: false,
             more: Spring::new(1.0, 0.36, 1.0),
             goal: None,
+            anchor: None,
+            cursor: (0, 0, 0),
+            held: None,
         }
     }
 
@@ -260,7 +282,7 @@ impl Reader {
                 }
             }
             let block = &self.page.blocks[at];
-            let style = style(block);
+            let style = style(block, self.scale);
             let widths = &mut self.widths;
             let loose =
                 p.spread("aa", style.size, style.face) - p.width("aa", style.size, style.face);
@@ -311,7 +333,7 @@ impl Reader {
             let BlockKind::Picture(picture) = &block.kind else {
                 continue;
             };
-            let style = style(block);
+            let style = style(block, self.scale);
             let (_, tall) = pictures.room(picture, WIDTH - style.left - style.right);
             let mut more = tall - self.laid[i].tall;
             if i < seen.end && more != 0.0 {
@@ -340,6 +362,18 @@ impl Reader {
         offset: f32,
         pictures: &mut Pictures,
     ) -> (f32, Option<Act>) {
+        let (scale, bold) = (ui.system.text_scale(), ui.system.bold);
+        if (self.scale, self.bold) != (scale, bold) {
+            // It is laid out again, and goes on with what was at the top.
+            let top = offset + TOP;
+            let at = self.laid.partition_point(|laid| laid.top + laid.tall < top);
+            if at > 0 {
+                self.goal = Some(Goal::Block(at));
+            }
+            (self.scale, self.bold) = (scale, bold);
+            self.laid.clear();
+            self.widths = Widths::default();
+        }
         if self.lay(ui.p, pictures) {
             ui.keep_moving();
         }
@@ -369,6 +403,7 @@ impl Reader {
             };
             ui.scroll_to(page, to.min((self.bottom() - HEIGHT / 2.0).max(0.0)));
         }
+        self.select(ui, page);
         let mut act = None;
         let mut asked = Vec::new();
         for i in near {
@@ -420,7 +455,7 @@ impl Reader {
         link: &mut dyn FnMut(&mut Ui, usize, Rect) -> f32,
     ) {
         let (block, laid) = (&self.page.blocks[i], &self.laid[i]);
-        let style = style(block);
+        let style = style(block, self.scale);
         let t = ui.theme;
         if block.quote {
             // It reaches up to the one before, if that is part of it.
@@ -490,7 +525,7 @@ impl Reader {
         let count = (HEIGHT / style.step) as usize + 2;
         for (n, line) in laid.lines.iter().enumerate().skip(from).take(count) {
             let y = laid.top + n as f32 * style.step;
-            self.line(ui, block, &style, line, y, ink, link);
+            self.line(ui, i, &style, line, y, ink, link);
         }
     }
 
@@ -498,7 +533,7 @@ impl Reader {
     fn line(
         &self,
         ui: &mut Ui,
-        block: &Block,
+        i: usize,
         style: &Style,
         line: &Line,
         y: f32,
@@ -506,6 +541,7 @@ impl Reader {
         link: &mut dyn FnMut(&mut Ui, usize, Rect) -> f32,
     ) {
         let t = ui.theme;
+        let block = &self.page.blocks[i];
         let base = y + style.step / 2.0 + style.size * 0.345;
         let mut x = style.left;
         for r in line.from.0..=line.to.0 {
@@ -527,6 +563,16 @@ impl Reader {
             if run.code && block.kind != BlockKind::Code {
                 ui.p.shape(around, Look::paint(faded(t.ink, 0.065), 5.0));
             }
+            if let Some((a, b)) = self.selection() {
+                let (a, b) = (a.max((i, r, from)), b.min((i, r, to)));
+                if a < b {
+                    let mut along = |to: Deep| ui.p.spread(&run.text[from..to.2], style.size, face);
+                    let (a, b) = (along(a), along(b));
+                    let light = Rect::new(x + a, y, b - a, style.step);
+                    let color = ui.mark_color();
+                    ui.p.shape(light, Look::paint(color, 3.0_f32.min(light.w / 2.0)));
+                }
+            }
             let color = match run.link {
                 Some(to) => {
                     let down = link(ui, to, around);
@@ -540,6 +586,194 @@ impl Reader {
             ui.p.text(x, base, text, style.size, face, color, Align::Left);
             x += wide;
         }
+    }
+}
+
+/// Selecting and copying
+impl Reader {
+    /// Where the selection begins and ends, if there is one.
+    fn selection(&self) -> Option<(Deep, Deep)> {
+        let anchor = self.anchor.filter(|&anchor| anchor != self.cursor)?;
+        Some((anchor.min(self.cursor), anchor.max(self.cursor)))
+    }
+
+    fn all(&self) -> (Deep, Deep) {
+        let last = self.end().saturating_sub(1);
+        let runs = self.page.blocks.get(last).map(|block| &block.runs);
+        let end = runs.and_then(|runs| Some((runs.len() - 1, runs.last()?.text.len())));
+        let (run, byte) = end.unwrap_or_default();
+        ((0, 0, 0), (last, run, byte))
+    }
+
+    /// The text from one place to another. Each block is a line of its own.
+    fn text(&self, from: Deep, to: Deep) -> String {
+        let mut all = String::new();
+        for i in from.0..=to.0 {
+            let Some(block) = self.page.blocks.get(i) else {
+                break;
+            };
+            if i > from.0 && !block.runs.is_empty() && !all.is_empty() {
+                all.push('\n');
+            }
+            for (r, run) in block.runs.iter().enumerate() {
+                let (a, b) = (from.max((i, r, 0)), to.min((i, r, run.text.len())));
+                if a < b {
+                    all.push_str(&run.text[a.2..b.2]);
+                }
+            }
+        }
+        all
+    }
+
+    /// The left edge of a place, and the top of its line. Below everything if it is not laid out yet.
+    fn spot(&self, p: &mut Painter, at: Deep) -> (f32, f32) {
+        let Some(laid) = self.laid.get(at.0) else {
+            return (MARGIN, self.bottom());
+        };
+        let block = &self.page.blocks[at.0];
+        let style = style(block, self.scale);
+        let here = (at.1, at.2);
+        let n = laid.lines.iter().rposition(|line| line.from <= here);
+        let n = n.unwrap_or_default();
+        let from = laid.lines.get(n).map_or(here, |line| line.from);
+        let mut x = style.left;
+        for r in from.0..=at.1 {
+            let Some(run) = block.runs.get(r) else {
+                break;
+            };
+            let start = if r == from.0 { from.1 } else { 0 };
+            let end = if r == at.1 { at.2 } else { run.text.len() };
+            let text = run.text.get(start..end).unwrap_or_default();
+            x += p.spread(text, style.size, face_of(run, &style));
+        }
+        (x, laid.top + n as f32 * style.step)
+    }
+
+    /// A word that is held is selected, and what is selected can be copied.
+    fn select(&mut self, ui: &mut Ui, page: Id) {
+        let key = nth(page, 53);
+        let area = Rect::new(0.0, TOP - 8.0, WIDTH, (self.bottom() - TOP + 16.0).max(1.0));
+        let mut held = self.held.take();
+        let moved = ui.touch_text(key, area, self, &mut held);
+        self.held = held;
+        if self.selection().is_none() || ui.memory.focus.is_some() {
+            return;
+        }
+        match ui.memory.marking.order() {
+            Some(Key::Copy) => {
+                if let Some((from, to)) = self.selection() {
+                    ui.memory.marking.clip = self.text(from, to);
+                }
+                self.anchor = None;
+                return;
+            }
+            Some(Key::All) => {
+                let (from, to) = self.all();
+                (self.anchor, self.cursor) = (Some(from), to);
+            }
+            _ => {}
+        }
+        let (cursor, anchor) = (self.cursor, self.anchor.unwrap_or(self.cursor));
+        let spots = (self.spot(ui.p, cursor), self.spot(ui.p, anchor));
+        if moved {
+            let pulls = ui.memory.marking.held() == Some(End::Anchor);
+            let eye = if pulls { spots.1.1 } else { spots.0.1 };
+            ui.scroll_into_view(page, eye, eye + 30.0);
+        }
+        let about = About {
+            secret: false,
+            reads: true,
+            empty: false,
+            all: self.selection() == Some(self.all()),
+        };
+        let tall = style(&self.page.blocks[cursor.0], self.scale).step;
+        let marks = (spots.0, Some(spots.1), tall);
+        ui.mark_text(key, area, marks, about, |ui, end| {
+            self.lens(ui.p, if end == End::Anchor { anchor } else { cursor })
+        });
+    }
+
+    fn lens(&self, p: &mut Painter, at: Deep) -> Lens {
+        let style = style(&self.page.blocks[at.0], self.scale);
+        let size = style.size.min(24.0);
+        let (from, to) = self.line_of(at);
+        let (a, b) = self.selection().unwrap_or((at, at));
+        let mut along = |to_here: Deep| {
+            let text = self.text(from, to_here.clamp(from, to));
+            p.spread(&text, size, REGULAR)
+        };
+        Lens {
+            at: along(at),
+            light: (along(a), along(b)),
+            text: self.text(from, to),
+            size,
+        }
+    }
+
+    /// Where the line of a place begins and ends.
+    fn line_of(&self, at: Deep) -> (Deep, Deep) {
+        let lines = self.laid.get(at.0).map(|laid| laid.lines.iter());
+        let line = lines.and_then(|mut lines| lines.rfind(|line| line.from <= (at.1, at.2)));
+        line.map_or((at, at), |line| {
+            (
+                (at.0, line.from.0, line.from.1),
+                (at.0, line.to.0, line.to.1),
+            )
+        })
+    }
+}
+
+impl Text for Reader {
+    type Place = Deep;
+    const READS: bool = true;
+
+    fn nearest(&mut self, p: &mut Painter, x: f32, y: f32) -> Deep {
+        let writes = |laid: &Laid| !laid.lines.is_empty();
+        let i = self.laid.partition_point(|laid| laid.top + laid.tall < y);
+        // A picture has no letters: the text after it, or the one before.
+        let after = self.laid.iter().skip(i).position(writes).map(|by| i + by);
+        let Some(i) = after.or_else(|| self.laid.iter().rposition(writes)) else {
+            return (0, 0, 0);
+        };
+        let (block, laid) = (&self.page.blocks[i], &self.laid[i]);
+        let style = style(block, self.scale);
+        let n = ((y - laid.top) / style.step).max(0.0) as usize;
+        let line = laid.lines[n.min(laid.lines.len() - 1)];
+        let mut left = style.left;
+        for r in line.from.0..=line.to.0 {
+            let Some(run) = block.runs.get(r) else {
+                break;
+            };
+            let from = if r == line.from.0 { line.from.1 } else { 0 };
+            let to = if r == line.to.0 {
+                line.to.1
+            } else {
+                run.text.len()
+            };
+            let text = run.text.get(from..to).unwrap_or_default();
+            let face = face_of(run, &style);
+            let wide = p.spread(text, style.size, face);
+            if x < left + wide || r == line.to.0 {
+                let wide = |text: &str| p.spread(text, style.size, face);
+                return (i, r, from + closest(text, x - left, wide));
+            }
+            left += wide;
+        }
+        (i, line.to.0, line.to.1)
+    }
+
+    fn word(&self, at: Deep) -> (Deep, Deep) {
+        let runs = &self.page.blocks[at.0].runs;
+        let (from, to) = runs.get(at.1).map_or((0, 0), |run| word(&run.text, at.2));
+        ((at.0, at.1, from), (at.0, at.1, to))
+    }
+
+    fn ends(&self) -> (Deep, Option<Deep>) {
+        (self.cursor, self.selection().and(self.anchor))
+    }
+
+    fn set(&mut self, cursor: Deep, anchor: Option<Deep>) {
+        (self.cursor, self.anchor) = (cursor, anchor);
     }
 }
 

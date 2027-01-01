@@ -6,7 +6,7 @@ use std::process::Command;
 use std::time::{Duration, Instant};
 
 use petrel_android::Android;
-use petrel_shell::{AndroidCommand, AndroidDraw, AndroidNews, Phase, Shell};
+use petrel_shell::{AndroidCommand, AndroidDraw, AndroidLooks, AndroidNews, Phase, Shell};
 
 const PROGRAM: &str = env!("CARGO_BIN_EXE_petrel-android-check");
 
@@ -87,7 +87,7 @@ fn start(name: &str) -> Vec<AndroidCommand> {
     vec![AndroidCommand::Start {
         slot: 2,
         path: format!("/home/{name}").into(),
-        dark: false,
+        looks: AndroidLooks::default(),
     }]
 }
 

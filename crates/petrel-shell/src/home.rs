@@ -746,7 +746,9 @@ impl Home {
             }
         }
         let long = ui.system.long_hours;
-        if let Some((text, day)) = ui.system.events.next_text(wall, long) {
+        let next = ui.system.events.next_text(wall, long);
+        let open = !ui.system.is_private(CALENDAR);
+        if let Some((text, day)) = next.filter(|_| open) {
             let y = 194.0 + come * 1.8;
             let key = id("next event");
             let soft = faded(FOAM, written * (0.85 - 0.3 * ui.pressed(key)));
@@ -978,10 +980,7 @@ impl Home {
                 let color = faded(FOAM, 1.0 - shown);
                 ui.p.text(x, y + 7.0, &text, 20.0, BOLD, color, Align::Center);
                 if ui.tap(nth(NAME, 1), field) {
-                    self.name = Writing {
-                        cursor: folder.name.len(),
-                        text: folder.name.clone(),
-                    };
+                    self.name = Writing::of(folder.name.clone());
                     self.naming = Some(f);
                     ui.focus(NAME);
                 }

@@ -148,6 +148,10 @@ struct Ui<'a> {
     measuring: Option<Measuring>,
     /// Since when the picture sinks, because the screen shall go off.
     sinks: Option<Instant>,
+    /// When the power key was pressed last.
+    pressed: Option<Instant>,
+    /// It was pressed twice, the second time in the dark.
+    twice: bool,
 }
 
 /// While smoothness is measured, a fresh shell is on the screen and the user's own one waits here.
@@ -165,6 +169,9 @@ const HEAVY: f64 = 0.6;
 
 /// So many pictures after a new speed, their times tell about that speed.
 const SETTLED: u32 = 6;
+
+/// Two presses of the power key within this time belong together.
+const TWICE: Duration = Duration::from_millis(500);
 
 /// The screen goes off after this time, even if the picture is still sinking.
 const SINK: Duration = Duration::from_millis(500);
@@ -266,6 +273,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         used: false,
         measuring: None,
         sinks: None,
+        pressed: None,
+        twice: false,
         arguments,
     };
     if ui.arguments.measure {
@@ -311,8 +320,10 @@ fn main() -> Result<(), Box<dyn Error>> {
                 ui.shell.lock();
                 ui.shell.wake();
                 ui.phone.set_lit(false);
+                ui.own_shell().set_lit(false);
                 let on = ui.asleep()?;
                 ui.phone.set_lit(true);
+                ui.own_shell().set_lit(true);
                 if !on {
                     break End::Finished;
                 }
@@ -365,6 +376,7 @@ impl Ui<'_> {
                 return Ok(false);
             }
             tell_alive();
+            self.hear_battery();
             self.keep();
             self.desk.look();
             let second = Timespec {
@@ -382,6 +394,9 @@ impl Ui<'_> {
             rustix::io::retry_on_intr(|| poll(&mut sources, Some(&second)))?;
             // It comes on when the key goes down, and that is all this press does.
             let pressed = !self.power().is_empty() | self.buttons.forget();
+            if pressed {
+                self.twice = self.pressed_twice(); // or it is the first of two
+            }
             self.tell_time();
             let pressed = pressed | self.desk.events().iter().any(wakes);
             if pressed || self.shell.rings() || self.shell.lights_up() {
@@ -428,6 +443,17 @@ impl Ui<'_> {
         if !std::mem::replace(&mut self.used, true) {
             let _ = std::fs::write("/run/petrel/used", "1");
         }
+    }
+
+    /// The power key was pressed. True if that was the second time in a row, and if that does something.
+    fn pressed_twice(&mut self) -> bool {
+        let now = Instant::now();
+        let last = self.pressed.take();
+        let twice = last.is_some_and(|last| now - last < TWICE) && self.shell.has_double_press();
+        if !twice {
+            self.pressed = Some(now);
+        }
+        twice
     }
 
     /// What the power key did since the last call, in order.
@@ -519,6 +545,22 @@ impl Ui<'_> {
         }
     }
 
+    fn hear_battery(&mut self) -> bool {
+        let Some((charge, cell)) = self.phone.charge() else {
+            return false;
+        };
+        let shell = self.own_shell();
+        shell.set_charge(charge) | shell.set_cell(cell)
+    }
+
+    /// How fast the GPU has to be while something moves.
+    fn moving(&self) -> Speed {
+        match self.shell.saves() && self.shell.refresh_rate() <= 60 {
+            true => Speed::Calm,
+            false => Speed::Smooth,
+        }
+    }
+
     fn tell_time(&mut self) -> bool {
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -553,7 +595,7 @@ impl Ui<'_> {
         // A picture is queued for the next refresh, something has to be drawn, and the time since
         // the last picture.
         let (mut queued, mut stale, mut dt) = (false, true, period);
-        let (mut started, mut speed, mut settled) = (false, Speed::Smooth, 0);
+        let (mut started, mut speed, mut settled) = (false, self.moving(), 0);
         let mut last_turn: Option<Duration> = None;
         let mut touched = Instant::now();
         let mut second = Instant::now();
@@ -599,27 +641,22 @@ impl Ui<'_> {
                     stale |= self.shell.set_frames(&text);
                 }
             }
-            if self.shell.wants_readings()
-                && asked.is_none_or(|at| at.elapsed() > Duration::from_secs(1))
-            {
+            let pause = Duration::from_secs_f64(self.shell.patience());
+            if self.shell.wants_readings() && asked.is_none_or(|at| at.elapsed() > pause) {
                 asked = Some(now);
                 self.phone.ask_readings();
             }
             if let Some(readings) = self.phone.readings() {
                 stale |= self.shell.set_readings(readings);
             }
-            if self.shell.wants_health()
-                && measured.is_none_or(|at| at.elapsed() > Duration::from_secs(1))
-            {
+            if self.shell.wants_health() && measured.is_none_or(|at| at.elapsed() > pause) {
                 measured = Some(now);
                 self.phone.ask_health();
             }
             if let Some(health) = self.phone.health() {
                 stale |= self.shell.set_health(health);
             }
-            if let Some(charge) = self.phone.charge() {
-                stale |= self.own_shell().set_charge(charge);
-            }
+            stale |= self.hear_battery();
             let own = match &mut self.measuring {
                 Some(measuring) => &mut measuring.shell,
                 None => &mut self.shell,
@@ -634,6 +671,10 @@ impl Ui<'_> {
             }
             if self.shell.rings() {
                 touched = now; // it stays on until somebody stops it
+            }
+            if std::mem::take(&mut self.twice) {
+                self.shell.press_twice();
+                stale = true;
             }
             let mut presses = self.power();
             let mut events = self.desk.events();
@@ -651,6 +692,14 @@ impl Ui<'_> {
             }
             for press in presses {
                 match press {
+                    Press::Short if self.pressed_twice() => {
+                        if self.sinks.take().is_some() {
+                            self.shell.rise();
+                        }
+                        self.shell.press_twice();
+                        touched = now;
+                        stale = true;
+                    }
                     // A second press while it sinks brings it back.
                     Press::Short if self.sinks.take().is_some() => {
                         self.shell.rise();
@@ -697,7 +746,7 @@ impl Ui<'_> {
                     stale = true;
                 }
                 if speed == Speed::Rest {
-                    (speed, settled) = (Speed::Smooth, 0);
+                    (speed, settled) = (self.moving(), 0);
                     self.phone.set_speed(speed);
                 }
             }
@@ -747,7 +796,7 @@ impl Ui<'_> {
                     let wanted = if speed == Speed::Full || heavy {
                         Speed::Full
                     } else {
-                        Speed::Smooth
+                        self.moving()
                     };
                     settled += 1;
                     if speed != wanted {

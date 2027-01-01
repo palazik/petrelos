@@ -44,3 +44,7 @@ opt-level = "s"
 lto = true
 codegen-units = 1
 strip = true
+
+# The interpreter's loop is what Android apps wait for.
+[profile.release.package.petrel-dex]
+opt-level = 3

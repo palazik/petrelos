@@ -12,7 +12,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use petrel_shell::{
-    ANDROID_SIZE, AndroidCommand, AndroidDraw, AndroidFrame, AndroidInfo, AndroidNews, Phase,
+    ANDROID_SIZE, AndroidCommand, AndroidDraw, AndroidFrame, AndroidInfo, AndroidLooks, AndroidNews, Phase,
     Shell, Stamp,
 };
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
@@ -101,7 +101,7 @@ impl Drop for Running {
 #[derive(Clone, Copy)]
 enum Aim {
     Look,
-    Run { slot: usize, dark: bool },
+    Run { slot: usize, looks: AndroidLooks },
 }
 
 /// All Android apps.
@@ -208,10 +208,10 @@ impl Android {
                     let _ = std::fs::remove_file(below(&self.shared.root, &copy));
                 }
             }
-            AndroidCommand::Start { slot, path, dark } => {
+            AndroidCommand::Start { slot, path, looks } => {
                 // The old one goes first.
                 self.running.remove(&slot);
-                let running = self.start(path, Aim::Run { slot, dark });
+                let running = self.start(path, Aim::Run { slot, looks });
                 self.running.insert(slot, running);
             }
             AndroidCommand::Touch { slot, phase, x, y } => {
@@ -448,11 +448,13 @@ impl Teller {
                         self.tell(AndroidNews::Looked { path, info });
                         let _ = self.say.send(Message::new(to::QUIT));
                     }
-                    Aim::Run { dark, .. } => {
+                    Aim::Run { looks, .. } => {
                         let saved = self.take_over();
                         let message = Message::new(to::START)
                             .numbers(&[ANDROID_SIZE.0, ANDROID_SIZE.1, DENSITY])
-                            .byte(u8::from(dark))
+                            .byte(u8::from(looks.dark))
+                            .byte(u8::from(looks.bold))
+                            .number(looks.zone as i32 as u32)
                             .bytes(&saved.unwrap_or_default());
                         let _ = self.say.send(message);
                     }

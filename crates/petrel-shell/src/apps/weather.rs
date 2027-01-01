@@ -172,6 +172,7 @@ impl Weather {
     /// Asks for what is missing or old, for the first places.
     fn refresh(&mut self, system: &mut System, most: usize) {
         let (now, offline) = (system.now, system.is_offline());
+        let fresh = FRESH * system.patience();
         for place in self
             .places
             .iter_mut()
@@ -183,7 +184,7 @@ impl Weather {
                 place.tried = None;
                 continue;
             }
-            let old = place.report.as_ref().is_none_or(|(_, at)| now - at > FRESH);
+            let old = place.report.as_ref().is_none_or(|(_, at)| now - at > fresh);
             let again = place.tried.is_none_or(|at| now - at > AGAIN);
             if old && again && place.asked.is_none() {
                 place.ask(system);

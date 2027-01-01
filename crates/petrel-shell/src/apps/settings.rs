@@ -3,14 +3,16 @@
 
 use petrel_render::{Align, Look, Rect, rgb};
 
-use crate::apps::App;
+use crate::apps::battery;
 use crate::apps::bluetooth::{self, BluetoothPages, Way};
 use crate::apps::notes::Writing;
 use crate::apps::style;
 use crate::apps::wifi::{COLOR, FIELD, WifiPages};
+use crate::apps::{APPS, App, CALENDAR, CLOCK, FILES, SETTINGS};
 use crate::bluetooth::BluetoothCommand;
 use crate::keyboard::LAYOUTS;
-use crate::system::{LANDS, Link, PACES, RATES, Request, System, TIMES};
+use crate::shortcuts::{CORNERS, PLACES, Shortcut};
+use crate::system::{LANDS, Link, PACES, RATES, Request, System, TEXT_SIZES, TIMES};
 use crate::taste::SHAPES;
 use crate::ui::{Feel, ROW, Stack, Style, Ui, id, nth};
 use crate::{BOLD, MARGIN, MEDIUM, REGULAR, WIDTH, controls, faded, icons, lerp, time, wifi};
@@ -24,11 +26,17 @@ enum Page {
     Gadget,
     Pairing,
     Display,
+    Battery,
     Wallpaper,
     Look,
     Home,
     Tiles,
     Movement,
+    Access,
+    Gestures,
+    Shortcut,
+    Private,
+    Telling,
     Lock,
     Passcode,
     Time,
@@ -41,6 +49,10 @@ enum Page {
 
 pub(crate) struct Settings {
     pages: Stack<Page>,
+    /// How many digits the new passcode shall have.
+    digits: usize,
+    /// The place that a shortcut is chosen for.
+    place: usize,
     /// The passcode that is being typed, and the first try once it has to be repeated.
     typed: String,
     first: Option<String>,
@@ -56,6 +68,8 @@ pub(crate) struct Settings {
     message: Writing,
     /// The place for a tile that is being changed.
     slot: usize,
+    /// Where a finger is on the graph of the battery.
+    finger: Option<f32>,
 }
 
 enum Step {
@@ -67,6 +81,8 @@ impl Settings {
     pub fn new() -> Self {
         Self {
             pages: Stack::new(Page::Main),
+            digits: 4,
+            place: 0,
             typed: String::new(),
             first: None,
             differs: false,
@@ -77,6 +93,7 @@ impl Settings {
             bluetooth: BluetoothPages::default(),
             message: Writing::default(),
             slot: 0,
+            finger: None,
         }
     }
 
@@ -89,12 +106,18 @@ impl Settings {
             Page::Gadget => ("Device", Self::gadget),
             Page::Pairing => ("Pairing", Self::pairing),
             Page::Display => ("Display", Self::display),
+            Page::Battery => ("Battery", Self::battery),
             Page::Wallpaper => ("Wallpaper", Self::wallpaper),
             Page::Look => ("Look", Self::look),
             Page::Home => ("Home screen", Self::home),
             Page::Tiles => ("Controls", Self::tiles),
             Page::Movement => ("Movement", Self::movement),
             Page::Lock => ("Lock screen", Self::lock),
+            Page::Gestures => ("Gestures", Self::gestures),
+            Page::Shortcut => ("Shortcut", Self::shortcut),
+            Page::Access => ("Accessibility", Self::access),
+            Page::Private => ("Locked apps", Self::private),
+            Page::Telling => ("Notices", Self::telling),
             Page::Passcode => ("Passcode", Self::passcode),
             Page::Time => ("Date and time", Self::time),
             Page::Keyboard => ("Keyboard", Self::keyboard),
@@ -116,7 +139,9 @@ impl Settings {
 
     fn main(&mut self, ui: &mut Ui) {
         let s = &*ui.system;
-        let hertz = format!("{} Hz", s.hertz);
+        let hertz = format!("{} Hz", s.rate());
+        let level = s.charge.map(|charge| format!("{}%", charge.percent));
+        let level = level.unwrap_or_default();
         let look = if s.dark { "Dark" } else { "Light" };
         let land = match s.taste.picture {
             Some(_) => "Yours",
@@ -143,7 +168,7 @@ impl Settings {
         let mut to = None;
         let radio = ui.system.wifi.present;
         let blue = ui.system.blue.state.present;
-        ui.card(6 + usize::from(radio) + usize::from(blue));
+        ui.card(9 + usize::from(radio) + usize::from(blue));
         if radio {
             let state = wifi::state(&ui.system.wifi);
             let state = wifi::fit(ui.p, &state, 15.5, REGULAR, 196.0);
@@ -162,6 +187,14 @@ impl Settings {
             0xC07A24,
             "Display",
             &hertz,
+        ));
+        to = to.or(link(
+            ui,
+            Page::Battery,
+            icons::BATTERY,
+            0x3B7350,
+            "Battery",
+            &level,
         ));
         to = to.or(link(ui, Page::Look, icons::MOON, 0x4F5C9A, "Look", look));
         to = to.or(link(
@@ -192,9 +225,25 @@ impl Settings {
             ui,
             Page::Movement,
             icons::WAVE,
-            0x3B7350,
+            0x4F7D78,
             "Movement",
             pace,
+        ));
+        to = to.or(link(
+            ui,
+            Page::Gestures,
+            icons::HAND,
+            0xA2603A,
+            "Gestures",
+            "",
+        ));
+        to = to.or(link(
+            ui,
+            Page::Access,
+            icons::EYE,
+            0x2F6FA0,
+            "Accessibility",
+            "",
         ));
         ui.space(14.0);
         ui.card(if can_vibrate { 4 } else { 3 });
@@ -313,21 +362,23 @@ impl Settings {
         ui.space(14.0);
         ui.card_of(200.0);
         let names = RATES.map(|rate| rate.0);
-        let now = RATES.iter().position(|rate| rate.1 == ui.system.hertz);
+        let now = RATES.iter().position(|rate| rate.1 == ui.system.rate());
         if let Some(i) = ui.choice(id("rate"), "Refresh rate", &names, now.unwrap_or(1)) {
-            ui.system.hertz = RATES[i].1;
+            ui.system.set_rate(RATES[i].1);
         }
         let names = TIMES.map(|time| time.0);
-        let now = TIMES.iter().position(|time| time.1 == ui.system.timeout);
+        let now = TIMES
+            .iter()
+            .position(|time| time.1 == ui.system.rests_after());
         if let Some(i) = ui.choice(id("timeout"), "Screen off after", &names, now.unwrap_or(1)) {
-            ui.system.timeout = TIMES[i].1;
+            ui.system.set_timeout(TIMES[i].1);
         }
         ui.space(14.0);
         ui.card_of(72.0 * 2.0);
-        let on = ui.system.blur;
+        let on = ui.system.blurs();
         let detail = "What is behind goes out of focus";
         if ui.switch(id("blur"), "Blur", detail, on) {
-            ui.system.blur = !on;
+            ui.system.set_blur(!on);
         }
         let on = ui.system.stay_on;
         if ui.switch(
@@ -348,6 +399,10 @@ impl Settings {
         ui.note("120 Hz makes movement smoother. 60 Hz and no blur need less power.");
         ui.space(14.0);
         style::colours(ui);
+    }
+
+    fn battery(&mut self, ui: &mut Ui) {
+        battery::show(ui, &mut self.finger);
     }
 
     fn keyboard(&mut self, ui: &mut Ui) {
@@ -444,6 +499,22 @@ impl Settings {
             self.go(Page::Passcode);
         }
         ui.space(14.0);
+        ui.card(if on { 2 } else { 1 });
+        if on {
+            let count = ui.system.private.iter().filter(|&&on| on).count();
+            let count = if count == 0 {
+                String::new()
+            } else {
+                count.to_string()
+            };
+            if ui.link(id("private"), None, "Locked apps", &count) {
+                self.go(Page::Private);
+            }
+        }
+        if ui.link(id("telling"), None, "Notices from apps", "") {
+            self.go(Page::Telling);
+        }
+        ui.space(14.0);
         ui.card(1);
         if ui.link(id("lock now"), None, "Lock now", "") {
             ui.system.requests.push(Request::Lock);
@@ -452,16 +523,159 @@ impl Settings {
         ui.note("The passcode is forgotten when PetrelOS restarts. It keeps curious hands away, and does not encrypt anything.");
     }
 
+    fn access(&mut self, ui: &mut Ui) {
+        ui.card_of(100.0);
+        let names = TEXT_SIZES.map(|size| size.0);
+        let now = ui.system.text_size;
+        if let Some(i) = ui.choice(id("text size"), "Text in Notes and Web", &names, now) {
+            ui.system.text_size = i;
+        }
+        // How it looks, in a box that has room for the largest.
+        ui.space(14.0);
+        ui.card_of(112.0);
+        let r = ui.next_row(112.0);
+        let size = 18.0 * ui.to(id("sample"), ui.system.text_scale(), 0.3, 1.0);
+        let ink = ui.theme.ink;
+        for (i, line) in ["Petrels glide on the", "air above the waves"]
+            .iter()
+            .enumerate()
+        {
+            let y = r.center().1 + size * (0.35 + 1.5 * (i as f32 - 0.5));
+            ui.p.text(r.x + 18.0, y, line, size, REGULAR, ink, Align::Left);
+        }
+        ui.space(14.0);
+        ui.card_of(144.0);
+        let on = ui.system.bold;
+        if ui.switch(id("bold"), "Bold text", "Everywhere", on) {
+            ui.system.bold = !on;
+        }
+        let on = ui.system.calm;
+        let detail = "Apps and pages fade in their place";
+        if ui.switch(id("calm"), "Less movement", detail, on) {
+            ui.system.calm = !on;
+        }
+    }
+
+    fn private(&mut self, ui: &mut Ui) {
+        ui.card(APPS.len());
+        for (i, app) in APPS.iter().enumerate() {
+            let on = ui.system.is_private(i);
+            let clicked = ui.switch(nth(id("private app"), i), app.name, "", on);
+            if clicked && (i != SETTINGS || !on) {
+                ui.system.private[i] = !on;
+            } else if clicked {
+                // It stays locked as long as another app is.
+                ui.system.private[i] = false;
+            }
+        }
+        ui.space(6.0);
+        ui.note("These ask for the passcode when they are opened. Their cards, their notices and what search finds in them stay hidden. If one is locked, so are the settings.");
+    }
+
+    /// Only those are here that tell something at all.
+    fn telling(&mut self, ui: &mut Ui) {
+        const TELL: [usize; 4] = [CLOCK, CALENDAR, FILES, SETTINGS];
+        ui.card(TELL.len());
+        for app in TELL {
+            let on = !ui.system.silent[app];
+            if ui.switch(nth(id("telling app"), app), APPS[app].name, "", on) {
+                ui.system.silent[app] = on;
+            }
+        }
+        ui.space(6.0);
+        ui.note("Alarms and timers still ring. Notices of the settings are about the battery, Wi-Fi and Bluetooth.");
+    }
+
+    fn gestures(&mut self, ui: &mut Ui) {
+        ui.card_of(72.0);
+        let on = ui.system.shortcuts.taps;
+        let detail = "On an empty part of the home or lock screen";
+        if ui.switch(
+            id("double tap"),
+            "Two taps switch the screen off",
+            detail,
+            on,
+        ) {
+            ui.system.shortcuts.taps = !on;
+        }
+        let mut place = None;
+        ui.space(14.0);
+        ui.card(1);
+        for (i, (name, _)) in PLACES.iter().enumerate() {
+            if i == CORNERS {
+                ui.space(14.0);
+                ui.heading("On the lock screen");
+                ui.card(PLACES.len() - CORNERS);
+            }
+            let value = ui.system.shortcuts.of[i].name();
+            if ui.link(nth(id("place"), i), None, name, value) {
+                place = Some(i);
+            }
+        }
+        ui.space(6.0);
+        ui.note("With a passcode, an app that is opened from the lock screen asks for it first. The torch does not.");
+        if let Some(place) = place {
+            self.place = place;
+            self.go(Page::Shortcut);
+        }
+    }
+
+    /// What a shortcut does: one of all apps, the torch, or nothing.
+    fn shortcut(&mut self, ui: &mut Ui) {
+        ui.heading(PLACES[self.place].0);
+        let all: Vec<_> = Shortcut::all(ui.system.can_light).collect();
+        ui.card(all.len());
+        for (i, shortcut) in all.into_iter().enumerate() {
+            let key = nth(id("shortcut"), i);
+            let r = ui.next_row(ROW);
+            ui.row_light(key, r);
+            if ui.tap(key, r) {
+                ui.system.shortcuts.of[self.place] = shortcut;
+                ui.feel(Feel::Tick);
+            }
+            let on = ui.system.shortcuts.of[self.place] == shortcut;
+            let t = ui.theme;
+            let (x, y) = (r.x + 18.0, r.center().1);
+            ui.p.text(
+                x,
+                y + 6.0,
+                shortcut.name(),
+                17.0,
+                MEDIUM,
+                t.ink,
+                Align::Left,
+            );
+            let on = ui.to(nth(key, 1), f32::from(u8::from(on)), 0.24, 0.8);
+            if on > 0.01 {
+                let size = 22.0 * on;
+                let color = faded(t.accent, on.min(1.0));
+                ui.p.icon(r.x + r.w - 30.0, y, icons::CHECK, size, color);
+            }
+        }
+    }
+
     fn passcode(&mut self, ui: &mut Ui) {
         let text = match (self.differs, &self.first) {
             (true, _) => "Those two were different. Choose again",
             (_, Some(_)) => "Once more, to be sure",
-            _ => "Choose four digits",
+            _ => [
+                "Choose 4 digits",
+                "Choose 5 digits",
+                "Choose 6 digits",
+                "Choose 7 digits",
+                "Choose 8 digits",
+            ][self.digits - 4],
         };
         let soft = ui.theme.soft;
         ui.p.text(WIDTH / 2.0, 208.0, text, 17.0, MEDIUM, soft, Align::Center);
         let ink = ui.theme.ink;
-        controls::dots(ui, id("dots"), (WIDTH / 2.0, 256.0), self.typed.len(), ink);
+        controls::dots(
+            ui,
+            id("dots"),
+            (WIDTH / 2.0, 256.0),
+            (self.typed.len(), self.digits),
+            ink,
+        );
         let fill = faded(ink, 0.08);
         for key in controls::pad(ui, id("pad"), 310.0, fill, ink) {
             self.differs = false;
@@ -469,10 +683,10 @@ impl Settings {
                 '<' => {
                     self.typed.pop();
                 }
-                digit if self.typed.len() < 4 => self.typed.push(digit),
+                digit if self.typed.len() < self.digits => self.typed.push(digit),
                 _ => {}
             }
-            if self.typed.len() == 4 {
+            if self.typed.len() == self.digits {
                 let typed = std::mem::take(&mut self.typed);
                 match self.first.take() {
                     None => self.first = Some(typed),
@@ -489,7 +703,20 @@ impl Settings {
                 }
             }
         }
-        ui.y = 740.0;
+        // How long it shall be, as long as nothing is typed.
+        let free = self.first.is_none() && self.typed.is_empty();
+        let come = ui.to(id("digits"), f32::from(u8::from(free)), 0.24, 1.0);
+        let deaf = ui.deaf;
+        ui.deaf |= !free;
+        ui.group((0.0, 0.0), 1.0, (0.0, 0.0), come, |ui| {
+            let bar = Rect::new(MARGIN + 20.0, 722.0, WIDTH - MARGIN * 2.0 - 40.0, 44.0);
+            let names = ["4", "5", "6", "7", "8"];
+            if let Some(i) = ui.segments(id("how long"), bar, &names, self.digits - 4) {
+                self.digits = 4 + i;
+            }
+        });
+        ui.deaf = deaf;
+        ui.y = 790.0;
     }
 
     fn time(&mut self, ui: &mut Ui) {
@@ -730,11 +957,17 @@ impl App for Settings {
                 return self.pages.jump(&pages);
             }
             "display" => Page::Display,
+            "battery" => Page::Battery,
             "look" => Page::Look,
             "looks" => Page::Home,
             "tiles" => Page::Tiles,
             "wallpaper" => Page::Wallpaper,
             "movement" => Page::Movement,
+            "access" => Page::Access,
+            "private" => Page::Private,
+            "telling" => Page::Telling,
+            "gestures" => Page::Gestures,
+            "shortcut" => Page::Shortcut,
             "locking" => Page::Lock,
             "passcode" => Page::Passcode,
             "time" => Page::Time,

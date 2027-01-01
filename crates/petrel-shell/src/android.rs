@@ -24,6 +24,14 @@ pub fn android_face(bold: bool) -> Face {
     if bold { BOLD } else { REGULAR }
 }
 
+/// How the interface looks, and how many minutes its clock is ahead of UTC.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct AndroidLooks {
+    pub dark: bool,
+    pub bold: bool,
+    pub zone: i64,
+}
+
 /// What an .apk file says about itself.
 #[derive(Clone, Debug, Default)]
 pub struct AndroidInfo {
@@ -112,7 +120,7 @@ pub enum AndroidCommand {
     Start {
         slot: usize,
         path: PathBuf,
-        dark: bool,
+        looks: AndroidLooks,
     },
     Touch {
         slot: usize,

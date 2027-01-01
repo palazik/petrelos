@@ -27,6 +27,8 @@ pub enum Stroke {
     Delete,
     Left,
     Right,
+    /// A letter with Ctrl, as it is without shift.
+    Command(char),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -177,6 +179,12 @@ impl Writer {
                     _ if down && !self.command.contains(&true) => {
                         return self.stroke(key).map(DeskEvent::Key);
                     }
+                    _ if down && self.controls() => {
+                        let plain = Self::default();
+                        if let Some(Stroke::Char(c)) = plain.stroke(key) {
+                            return Some(DeskEvent::Key(Stroke::Command(c)));
+                        }
+                    }
                     _ => {}
                 }
                 None
@@ -194,6 +202,12 @@ impl Writer {
             }
             _ => None,
         }
+    }
+
+    /// Whether Ctrl is down, and nothing else that makes commands.
+    fn controls(&self) -> bool {
+        let [left, right, others @ ..] = self.command;
+        (left || right) && !others.contains(&true)
     }
 
     fn stroke(&self, key: KeyCode) -> Option<Stroke> {
@@ -328,10 +342,15 @@ mod tests {
     }
 
     #[test]
-    fn a_command_writes_nothing_and_a_held_key_repeats() {
+    fn a_command_is_no_letter_and_a_held_key_repeats() {
         let mut writer = Writer::default();
         press(&mut writer, KeyCode::KEY_LEFTCTRL, 1);
+        let copy = Some(DeskEvent::Key(Stroke::Command('c')));
+        assert_eq!(press(&mut writer, KeyCode::KEY_C, 1), copy);
+        assert_eq!(press(&mut writer, KeyCode::KEY_BACKSPACE, 1), None);
+        press(&mut writer, KeyCode::KEY_LEFTALT, 1);
         assert_eq!(press(&mut writer, KeyCode::KEY_C, 1), None);
+        press(&mut writer, KeyCode::KEY_LEFTALT, 0);
         press(&mut writer, KeyCode::KEY_LEFTCTRL, 0);
         let c = Some(DeskEvent::Key(Stroke::Char('c')));
         assert_eq!(press(&mut writer, KeyCode::KEY_C, 1), c);

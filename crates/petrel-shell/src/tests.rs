@@ -360,7 +360,7 @@ fn settings_lead_to_pages_and_back() {
     phone.rest();
     assert_eq!(phone.showing(), "Settings");
     assert!(phone.scene.len().abs_diff(still.len()) < 4);
-    phone.tap((200.0, 238.0)); // Look
+    phone.tap((200.0, 298.0)); // Look
     phone.rest();
     phone.tap((290.0, 180.0)); // Dark
     phone.rest();
@@ -483,7 +483,7 @@ fn a_cancelled_touch_is_not_a_tap() {
     assert_eq!(phone.showing(), "home");
 }
 
-const POSES: [&str; 45] = [
+const POSES: [&str; 51] = [
     "lock",
     "asking",
     "unlocking",
@@ -512,6 +512,12 @@ const POSES: [&str; 45] = [
     "look",
     "wallpaper",
     "movement",
+    "private",
+    "access",
+    "locked-app",
+    "telling",
+    "gestures",
+    "shortcut",
     "locking",
     "passcode",
     "time",
@@ -1838,10 +1844,10 @@ fn charge(percent: u8, charging: bool) -> Option<Charge> {
 #[test]
 fn a_notice_comes_waits_and_leads_somewhere() {
     let mut phone = Phone::new("home");
-    phone.shell.set_charge(charge(16, false));
+    phone.shell.set_charge(charge(21, false));
     phone.rest();
     assert!(phone.shell.notices.is_empty());
-    phone.shell.set_charge(charge(15, false));
+    phone.shell.set_charge(charge(20, false));
     phone.rest();
     assert_eq!(phone.shell.notices.banner(), Some("Battery low"));
     // It stands still without a single frame, and then it leaves.
@@ -1853,6 +1859,8 @@ fn a_notice_comes_waits_and_leads_somewhere() {
     assert_eq!(phone.shell.notices.banner(), None);
     assert_eq!(phone.shell.notices.titles(), ["Battery low"]);
     // The same news twice is one notice, and the cable takes it away.
+    phone.shell.set_charge(charge(10, false));
+    assert_eq!(phone.shell.notices.titles(), ["Battery very low"]);
     phone.shell.set_charge(charge(5, false));
     assert_eq!(phone.shell.notices.titles(), ["Battery almost empty"]);
     phone.shell.set_charge(charge(6, true));
@@ -2189,4 +2197,271 @@ fn the_line_on_the_lock_screen_stays() {
     phone.shell.system.visit = Some((crate::apps::SETTINGS, Some("locking".to_owned())));
     phone.rest();
     assert_eq!(phone.shell.system.taste.message, "Found it? Call me");
+}
+
+#[test]
+fn the_saver_lowers_and_gives_everything_back() {
+    let mut phone = Phone::new("home");
+    phone.shell.set_brightness(0.8);
+    phone.shell.system.saver.at = 2;
+    phone.shell.set_charge(charge(21, false));
+    let all = |shell: &Shell| {
+        let blur = shell.system.blurs();
+        (
+            shell.refresh_rate(),
+            blur,
+            shell.timeout(),
+            shell.patience(),
+        )
+    };
+    let before = all(&phone.shell);
+    phone.shell.set_charge(charge(20, false));
+    phone.rest();
+    assert_eq!(phone.shell.notices.banner(), Some("Battery saver is on"));
+    assert_eq!(all(&phone.shell), (60, false, Some(30), 3.0));
+    assert!((phone.shell.brightness() - 0.6).abs() < 0.01);
+    // The next shell finds the screen as dark as it is, and the slider where it was.
+    let mut next = Shell::new();
+    next.set_time(0.0, Some(1_798_744_500));
+    next.restore(&phone.shell.keep());
+    next.set_brightness(phone.shell.brightness());
+    assert!(next.saves() && (next.system.brightness - 0.8).abs() < 0.01);
+    // What is chosen while it is on counts, and the rest comes back.
+    phone.shell.system.set_blur(true);
+    assert_eq!(all(&phone.shell), (60, true, Some(30), 3.0));
+    phone.shell.set_charge(charge(20, true));
+    phone.rest();
+    assert_eq!(all(&phone.shell), before);
+    assert!((phone.shell.brightness() - 0.8).abs() < 0.01);
+}
+
+#[test]
+fn the_battery_in_the_controls_leads_to_its_page() {
+    let mut phone = Phone::new("controls");
+    phone.shell.set_charge(charge(60, false));
+    phone.frame();
+    phone.tap((WIDTH - 40.0, 28.0));
+    phone.rest();
+    assert_eq!(phone.showing(), "Settings");
+    assert!(phone.shell.system.watches_battery);
+}
+
+/// Holds a finger still until what it holds is picked up, and lifts it.
+fn press_long(phone: &mut Phone, (x, y): (f32, f32)) {
+    phone.shell.touch(0, Phase::Down, x, y, phone.now);
+    phone.frames(60);
+    phone.shell.touch(0, Phase::Up, x, y, phone.now);
+    phone.rest();
+}
+
+fn write(phone: &mut Phone, keys: &[Key]) {
+    for &key in keys {
+        phone.shell.write(key);
+        phone.frame();
+    }
+    phone.rest();
+}
+
+#[test]
+fn a_held_word_is_copied_cut_and_pasted() {
+    let mut phone = Phone::new("writing");
+    press_long(&mut phone, (100.0, 160.0));
+    write(&mut phone, &[Key::Copy]);
+    assert_eq!(phone.shell.memory.marking.clip, "glide");
+    // Cut is the first thing in the bar, which is above the word.
+    let bar = phone.shell.memory.marking.place();
+    assert!(bar.y + bar.h < 150.0 && bar.y > 50.0, "{bar:?}");
+    phone.tap((bar.x + 24.0, bar.center().1));
+    phone.rest();
+    let text = phone.shell.stage.text(1);
+    assert!(text.contains("Petrels  on the air"), "{text}");
+    write(&mut phone, &[Key::Undo]);
+    assert!(phone.shell.stage.text(1).contains("Petrels glide on"));
+    write(&mut phone, &[Key::Redo, Key::Paste, Key::Paste]);
+    let text = phone.shell.stage.text(1);
+    assert!(text.contains("Petrels glideglide on"), "{text}");
+    write(&mut phone, &[Key::All, Key::Char('x')]);
+    assert!(!phone.shell.stage.text(1).contains("Petrels"));
+    // It is not among what is kept.
+    assert!(!phone.shell.keep().contains("glideglide"));
+}
+
+#[test]
+fn handles_follow_the_finger_past_each_other() {
+    let mut phone = Phone::new("writing");
+    press_long(&mut phone, (100.0, 160.0));
+    let copied = |phone: &mut Phone| {
+        write(phone, &[Key::Copy]);
+        phone.shell.memory.marking.clip.clone()
+    };
+    assert_eq!(copied(&mut phone), "glide");
+    // The right handle, to the end of the line below.
+    let (left, right) = (85.0, 127.0);
+    phone.swipe((right + 8.0, 186.0), (400.0, 213.0), 0.4);
+    phone.rest();
+    let long = copied(&mut phone);
+    assert!(
+        long.starts_with("glide on the air") && long.len() > 40,
+        "{long}"
+    );
+    press_long(&mut phone, (100.0, 160.0));
+    phone.swipe((right + 8.0, 186.0), (left - 40.0, 186.0), 0.4);
+    phone.rest();
+    let before = copied(&mut phone);
+    assert!(
+        "Petrels ".ends_with(&before) && !before.is_empty(),
+        "{before}"
+    );
+}
+
+#[test]
+fn a_password_is_never_copied() {
+    let mut phone = Phone::new("wifi-password");
+    phone.shell.memory.marking.clip = "from before".to_owned();
+    write(&mut phone, &[Key::All, Key::Copy, Key::Cut]);
+    assert_eq!(phone.shell.memory.marking.clip, "from before");
+    assert!(
+        phone
+            .shell
+            .stage
+            .text(apps::SETTINGS)
+            .contains("example-only")
+    );
+    write(&mut phone, &[Key::Paste]);
+    assert!(
+        phone
+            .shell
+            .stage
+            .text(apps::SETTINGS)
+            .contains("from before")
+    );
+}
+
+#[test]
+fn a_page_of_the_web_can_be_copied() {
+    let mut phone = Phone::new("web-page");
+    phone.rest();
+    let mut words = Vec::new();
+    for y in [300.0, 340.0, 420.0, 520.0] {
+        press_long(&mut phone, (120.0, y));
+        let bar = phone.shell.memory.marking.place();
+        // Nothing can be cut, so copying comes first.
+        phone.tap((bar.x + 24.0, bar.center().1));
+        phone.rest();
+        words.push(std::mem::take(&mut phone.shell.memory.marking.clip));
+    }
+    words.retain(|word| !word.is_empty());
+    assert!(words.len() > 1, "{words:?}");
+    assert!(words.iter().all(|word| !word.contains(' ')), "{words:?}");
+}
+
+#[test]
+fn two_taps_switch_the_screen_off_if_that_was_chosen() {
+    for pose in ["lock", "home"] {
+        let mut phone = Phone::new(pose);
+        let empty = (300.0, 300.0);
+        phone.tap(empty);
+        phone.tap(empty);
+        phone.rest();
+        assert_eq!(phone.shell.requests(), [], "{pose}");
+        phone.shell.system.shortcuts.taps = true;
+        phone.tap(empty);
+        phone.frames(60);
+        phone.tap(empty);
+        phone.rest();
+        assert_eq!(phone.shell.requests(), [], "{pose}: too slow");
+        phone.frames(60);
+        phone.tap(empty);
+        phone.tap(empty);
+        assert_eq!(phone.shell.requests(), [Request::ScreenOff], "{pose}");
+    }
+}
+
+#[test]
+fn the_corners_of_the_lock_screen() {
+    let (left, right) = ((52.0, HEIGHT - 62.0), (WIDTH - 52.0, HEIGHT - 62.0));
+    let mut phone = Phone::new("lock");
+    phone.shell.set_can_light();
+    phone.tap(left);
+    phone.rest();
+    assert!(phone.shell.torch() && phone.showing() == "lock");
+    // A finger that only begins there unlocks as usual.
+    phone.swipe(left, (60.0, 300.0), 0.1);
+    phone.rest();
+    assert!(phone.shell.torch() && phone.showing() == "home");
+
+    let mut phone = Phone::new("lock");
+    phone.shell.system.passcode = Some("2580".to_owned());
+    phone.tap(right);
+    phone.rest();
+    assert_eq!(phone.showing(), "passcode");
+    phone.enter("2580");
+    phone.rest();
+    assert_eq!(phone.showing(), "Notes");
+
+    phone.shell.system.shortcuts.of[0] = crate::shortcuts::Shortcut::App(0);
+    assert!(phone.shell.has_double_press());
+    phone.shell.press_twice();
+    phone.rest();
+    assert_eq!(phone.showing(), "Clock");
+}
+
+#[test]
+fn a_locked_app_shows_nothing_before_the_passcode() {
+    let mut phone = Phone::new("writing");
+    phone.close();
+    phone.rest();
+    phone.shell.system.passcode = Some("258025".to_owned());
+    phone.shell.system.private[apps::NOTES] = true;
+    phone.open(apps::NOTES);
+    phone.rest();
+    let covered = phone.scene.len();
+    // A wrong one, then the right one.
+    for (code, opens) in [("111111", false), ("258025", true)] {
+        phone.enter(code);
+        phone.rest();
+        assert_eq!(phone.shell.stage.is_cleared(apps::NOTES), opens, "{code}");
+    }
+    assert_ne!(phone.scene.len(), covered);
+    // Whoever leaves it has to type it again.
+    phone.close();
+    phone.rest();
+    phone.open(apps::NOTES);
+    phone.rest();
+    assert!(!phone.shell.stage.is_cleared(apps::NOTES));
+    // The settings could switch it off.
+    assert!(phone.shell.system.is_private(apps::SETTINGS));
+    assert!(!phone.shell.system.is_private(apps::CLOCK));
+    phone.shell.system.passcode = None;
+    assert!(!phone.shell.system.is_private(apps::NOTES));
+}
+
+#[test]
+fn larger_bolder_and_calmer() {
+    let mut phone = Phone::new("home");
+    let system = &mut phone.shell.system;
+    (system.text_size, system.bold, system.calm) = (3, true, true);
+    for app in [apps::NOTES, apps::WEB, apps::SETTINGS] {
+        phone.open(app);
+        phone.frames(8);
+        // It is where it stays from the first frame on, but for a little.
+        let r = phone.shell.stage.card(app);
+        assert!(
+            r.w > WIDTH * 0.9 && (r.center().0 - WIDTH / 2.0).abs() < 1.0,
+            "{r:?}"
+        );
+        phone.rest();
+        phone.close();
+        phone.rest();
+        assert_eq!(phone.showing(), "home");
+    }
+    // A page that is open already is laid out again.
+    let mut phone = Phone::new("web-page");
+    phone.rest();
+    phone.shell.system.text_size = 3;
+    phone.shell.memory.wake();
+    phone.rest();
+    press_long(&mut phone, (120.0, 250.0));
+    let bar = phone.shell.memory.marking.place();
+    assert!(bar.w > 0.0);
 }

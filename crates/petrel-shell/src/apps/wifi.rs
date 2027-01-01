@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The pages about Wi-Fi in the settings: the networks around, and the password for one of them.
 
-use petrel_render::{Align, Look, Painter, Rect};
+use petrel_render::{Align, Look, Rect};
 
+use crate::apps::line::{self, Set};
 use crate::apps::notes::Writing;
+use crate::marking::Paper;
 use crate::system::{Link, Network, Problem, Security, WifiCommand};
 use crate::ui::{Feel, Id, Key, Kind, ROW, Style, Ui, id, nth};
 use crate::wifi::{bars, fit, name, plain};
@@ -12,6 +14,11 @@ use crate::{BOLD, MARGIN, MEDIUM, REGULAR, WIDTH, icons, lerp, part};
 /// Only these many letters can be a password.
 const LONG_ENOUGH: usize = 8;
 const LONGEST: usize = 63;
+const PAPER: Paper = Paper {
+    most: LONGEST,
+    lines: false,
+    secret: true,
+};
 /// The card of the network that is joined.
 const LINKED: f32 = 142.0;
 const TALL_ROW: f32 = 72.0;
@@ -315,17 +322,10 @@ impl WifiPages {
     /// The page for the password. True once it was sent.
     pub fn password(&mut self, ui: &mut Ui) -> bool {
         let t = ui.theme;
-        let mut enter = false;
-        for key in ui.typed(FIELD) {
-            let full = matches!(key, Key::Char(_)) && self.password.text.len() >= LONGEST;
-            match key {
-                Key::Enter => enter = true,
-                _ if full => ui.feel(Feel::Heavy),
-                key => {
-                    self.password.press(key);
-                    self.wrong &= self.password.text.is_empty();
-                }
-            }
+        let typed = ui.write(FIELD, &mut self.password, PAPER);
+        let enter = typed.enter;
+        if typed.changed {
+            self.wrong &= self.password.text.is_empty();
         }
         if ui.focused(FIELD) {
             // Passwords do not begin with a large letter.
@@ -342,9 +342,6 @@ impl WifiPages {
         ui.card(1);
         let r = ui.next_row(ROW);
         let field = Rect::new(r.x, r.y, r.w - 62.0, r.h);
-        if ui.tap(FIELD, field) {
-            ui.focus(FIELD);
-        }
         self.field(ui, field);
         let icon = if self.visible {
             icons::HIDE
@@ -385,34 +382,19 @@ impl WifiPages {
         true
     }
 
-    /// What was typed, as dots unless somebody wants to see it. It follows the cursor.
-    fn field(&self, ui: &mut Ui, r: Rect) {
-        let t = ui.theme;
-        let shown = |text: &str| {
-            if self.visible {
-                text.to_owned()
-            } else {
-                "•".repeat(text.chars().count())
-            }
-        };
+    /// What was typed, as dots unless somebody wants to see it.
+    fn field(&mut self, ui: &mut Ui, r: Rect) {
         let area = Rect::new(r.x + 18.0, r.y, r.w - 24.0, r.h);
-        let y = r.center().1 + 7.0;
-        let text = shown(&self.password.text);
-        let before = shown(&self.password.text[..self.password.cursor]);
-        let caret = spread(ui.p, &before);
-        let by = (caret + 4.0 - area.w).max(0.0);
-        ui.clipped(area, |ui| {
-            if text.is_empty() && !ui.focused(FIELD) {
-                ui.p.text(area.x, y, "Password", SIZE, REGULAR, t.soft, Align::Left);
-            }
-            let x = area.x - by;
-            ui.p.text(x, y, &text, SIZE, REGULAR, t.ink, Align::Left);
-            if ui.focused(FIELD) {
-                let at = ui.to(nth(FIELD, 6), caret - by, 0.09, 1.0);
-                let r = Rect::new(area.x + at, r.center().1 - 13.0, 2.2, 26.0);
-                ui.p.shape(r, Look::paint(t.accent, 1.1));
-            }
-        });
+        if self.password.text.is_empty() && !ui.focused(FIELD) {
+            let (y, color) = (r.center().1 + 7.0, ui.theme.soft);
+            ui.p.text(area.x, y, "Password", SIZE, REGULAR, color, Align::Left);
+        }
+        let set = Set {
+            size: SIZE,
+            dots: !self.visible,
+            secret: true,
+        };
+        line::show(ui, FIELD, (r, area), &mut self.password, set);
     }
 
     pub fn pose(&mut self, name: &str) {
@@ -430,10 +412,6 @@ impl WifiPages {
         let sign = if self.visible { "shown: " } else { "" };
         format!("{sign}{}", self.password.text)
     }
-}
-
-fn spread(p: &mut Painter, text: &str) -> f32 {
-    p.width(text, SIZE, REGULAR) + text.chars().count() as f32 * 0.0003 * SIZE
 }
 
 /// One network. True if it was tapped and can be joined.
