@@ -6,9 +6,9 @@ public final class Paths {
 
     public static Path get(String first, String... more) {
         StringBuilder out = new StringBuilder(first);
-        for (String part : more) out.append('/').append(part);
-        return new Path(new java.io.File(out.toString()));
+        for (String part : more) if (!part.isEmpty()) out.append(out.length() == 0 ? "" : "/").append(part);
+        return Place.of(out.toString());
     }
 
-    public static Path get(java.net.URI uri) { return new Path(new java.io.File(uri)); }
+    public static Path get(java.net.URI uri) { return Place.of(new java.io.File(uri).getPath()); }
 }

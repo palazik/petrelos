@@ -39,7 +39,9 @@ public final class Activities {
         int state = NEW, request = -1;
         Entry to;
         String who;
-        boolean finishing, again, seesThrough;
+        /** The way it wants the screen, and the way it was when this was made. */
+        int way;
+        boolean finishing, again, seesThrough, wide;
         final ArrayList<Result> results = new ArrayList<>();
         final ArrayList<Intent> intents = new ArrayList<>();
         Object kept;
@@ -51,6 +53,7 @@ public final class Activities {
             this.info = info;
             this.intent = intent;
             name = new ComponentName(info.packageName, info.name);
+            way = info.screenOrientation;
         }
     }
 
@@ -337,6 +340,53 @@ public final class Activities {
         later();
     }
 
+    // ---- Which way the screen is
+
+    /** An activity wants the screen another way. */
+    public static void turned(Activity activity, int way) {
+        Entry entry = of(activity);
+        if (entry == null || entry.parent != null) return;
+        entry.way = way;
+        if (entry.finishing || entry != topEntry()) return;
+        turn(entry);
+        if (entry.wide == isWide()) return;
+        // Before it has anything to show it just goes on with the new screen.
+        if (entry.state == CREATED && !activity.petrelFilled()) entry.wide = isWide();
+        else later();
+    }
+
+    private static boolean isWide() { return Host.width() > Host.height(); }
+
+    private static void turn(Entry entry) {
+        boolean wide;
+        switch (entry.way) {
+            case ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE: case ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE:
+            case ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE: case ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE:
+                wide = true;
+                break;
+            case ActivityInfo.SCREEN_ORIENTATION_BEHIND: case ActivityInfo.SCREEN_ORIENTATION_LOCKED:
+                return;
+            default:
+                // What is seen behind it does not turn for it.
+                if (entry.seesThrough) return;
+                wide = false;
+        }
+        if (!Host.turn(wide)) return;
+        calm = 0;
+        AppContext.turned();
+        Screen.turned();
+        if (application != null) application.onConfigurationChanged(application.getResources().getConfiguration());
+    }
+
+    /** True if one that was made for the other way has to be made again. */
+    private static boolean refit(Entry entry) {
+        if (entry.activity == null || entry.wide == isWide()) return false;
+        entry.wide = isWide();
+        if ((entry.info.configChanges & ActivityInfo.CONFIG_ORIENTATION) == 0) return entry.again = true;
+        entry.activity.petrelTurned(entry.activity.getResources().getConfiguration());
+        return false;
+    }
+
     // ---- The way from what is to what shall be
 
     private static final Runnable SETTLE = Activities::settle;
@@ -367,6 +417,10 @@ public final class Activities {
     /** Does the next thing that has to be done. False when everything is as it shall be. */
     private static boolean step() {
         Entry top = shown ? topEntry() : null;
+        if (top != null && !top.again) {
+            turn(top);
+            if (refit(top)) return true;
+        }
         if (resumed != null && (resumed != top || resumed.again || !resumed.intents.isEmpty() || !resumed.results.isEmpty())) {
             Entry was = resumed;
             boolean stays = was == top && !was.again;
@@ -453,7 +507,9 @@ public final class Activities {
         entry.kept = null;
         entry.state = CREATED;
         if (entry.parent != null) activity.petrelInside(entry.parent, entry.id);
+        entry.wide = isWide();
         activity.petrelAttach(entry.base, application, entry.intent, entry.info, entry.name, kept);
+        activity.petrelWay(entry.way);
         int theme = entry.info.getThemeResource();
         if (theme != 0) activity.setTheme(theme);
         activity.petrelCreate(entry.saved);

@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package java.util.stream;
 
+import java.util.function.ObjDoubleConsumer;
+import java.util.function.Supplier;
+import java.util.function.BiConsumer;
+import java.util.Spliterators;
+import java.util.Spliterator;
+import java.util.PrimitiveIterator;
+import java.util.DoubleSummaryStatistics;
 import java.util.Arrays;
 import java.util.Iterator;
 import java.util.List;
@@ -16,7 +23,33 @@ import java.util.function.DoubleToLongFunction;
 
 /** A stream of numbers. They are boxed on the way. */
 public interface DoubleStream extends BaseStream<Double, DoubleStream> {
-    static DoubleStream petrelOf(Iterator<Double> all) { return () -> all; }
+    static DoubleStream petrelOf(Iterator<Double> all) {
+        PrimitiveIterator.OfDouble walk = new PrimitiveIterator.OfDouble() {
+            public boolean hasNext() { return all.hasNext(); }
+            public double nextDouble() { return all.next(); }
+            public Double next() { return all.next(); }
+        };
+        return () -> walk;
+    }
+
+    PrimitiveIterator.OfDouble iterator();
+    default Spliterator.OfDouble spliterator() { return Spliterators.spliteratorUnknownSize(iterator(), 0); }
+    default DoubleStream sequential() { return this; }
+    default DoubleStream parallel() { return this; }
+    default DoubleStream flatMap(DoubleFunction<? extends DoubleStream> change) { return petrelOf(Steps.<Double, Double>flat(iterator(), item -> change.apply(item).iterator())); }
+
+    default <R> R collect(Supplier<R> make, ObjDoubleConsumer<R> add, BiConsumer<R, R> join) {
+        R out = make.get();
+        for (PrimitiveIterator.OfDouble all = iterator(); all.hasNext(); ) add.accept(out, all.nextDouble());
+        return out;
+    }
+
+    default DoubleSummaryStatistics summaryStatistics() {
+        DoubleSummaryStatistics out = new DoubleSummaryStatistics();
+        forEach(out);
+        return out;
+    }
+
     static DoubleStream empty() { return of(new double[0]); }
     static DoubleStream of(double item) { return of(new double[] {item}); }
 

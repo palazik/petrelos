@@ -112,3 +112,4 @@ java.security.SignatureException java.security.GeneralSecurityException
 java.security.UnrecoverableKeyException java.security.GeneralSecurityException
 java.security.NoSuchProviderException java.security.GeneralSecurityException
 java.security.DigestException java.security.GeneralSecurityException
+java.lang.UnsupportedClassVersionError java.lang.Error

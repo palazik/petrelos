@@ -21,6 +21,16 @@ public final class Looks {
         return false;
     }
 
+    /** Whether a widget has the looks of Android's own style of this kind, or of a style that builds on it. */
+    public static boolean ours(Context context, AttributeSet attrs, int defStyleAttr, int defStyleRes, int kind) {
+        if (defStyleAttr == kind) return true;
+        TypedArray a = context.obtainStyledAttributes(attrs, new int[] {kind}, defStyleAttr, defStyleRes);
+        // In a theme this attribute is the name of a style; only a style of Android's says yes.
+        boolean yes = a.getType(0) == android.util.TypedValue.TYPE_INT_BOOLEAN;
+        a.recycle();
+        return yes;
+    }
+
     /** One of our own pictures: a sign of the widgets, or what `Pictures` has. */
     public static Drawable picture(Context context, String name) {
         int ink = 0;

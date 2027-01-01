@@ -8,22 +8,22 @@ import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.Calendar;
 
-/** Writes an archive. Its files are not packed smaller, which every reader understands. */
+/** Writes an archive. */
 public class ZipOutputStream extends FilterOutputStream {
     public static final int STORED = 0, DEFLATED = 8;
 
     private final ArrayList<ZipEntry> entries = new ArrayList<>();
     private final ArrayList<Integer> places = new ArrayList<>();
     private ByteArrayOutputStream data;
-    private int at;
+    private int at, level = Deflater.DEFAULT_COMPRESSION, method = DEFLATED;
     private boolean finished;
 
     public ZipOutputStream(OutputStream out) {
         super(out);
     }
 
-    public void setLevel(int level) {}
-    public void setMethod(int method) {}
+    public void setLevel(int level) { this.level = level; }
+    public void setMethod(int method) { this.method = method; }
     public void setComment(String text) {}
 
     private void number(int value, int size) throws IOException {
@@ -50,11 +50,11 @@ public class ZipOutputStream extends FilterOutputStream {
         if (entry.getTime() >= 0) time.setTimeInMillis(entry.getTime());
         number(20, 2);
         number(0x800, 2);
-        number(STORED, 2);
+        number(entry.getMethod(), 2);
         number(time.get(Calendar.HOUR_OF_DAY) << 11 | time.get(Calendar.MINUTE) << 5 | time.get(Calendar.SECOND) / 2, 2);
         number(time.get(Calendar.YEAR) - 1980 << 9 | time.get(Calendar.MONTH) + 1 << 5 | time.get(Calendar.DATE), 2);
         number((int) entry.getCrc(), 4);
-        number((int) entry.getSize(), 4);
+        number((int) entry.getCompressedSize(), 4);
         number((int) entry.getSize(), 4);
         number(entry.getName().getBytes().length, 2);
         number(0, 2);
@@ -75,6 +75,14 @@ public class ZipOutputStream extends FilterOutputStream {
         crc.update(bytes);
         entry.setCrc(crc.getValue());
         entry.setSize(bytes.length);
+        if (entry.getMethod() < 0) entry.setMethod(method);
+        if (entry.getMethod() == DEFLATED) {
+            ByteArrayOutputStream packed = new ByteArrayOutputStream();
+            DeflaterOutputStream packs = new DeflaterOutputStream(packed, new Deflater(level, true));
+            packs.write(bytes);
+            packs.close();
+            bytes = packed.toByteArray();
+        }
         entry.setCompressedSize(bytes.length);
         places.add(at);
         number(0x04034b50, 4);

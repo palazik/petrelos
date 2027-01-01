@@ -77,6 +77,7 @@ impl Bounds {
 }
 struct Painter {
     rgb: Vec<u8>,
+    size: (usize, usize),
     clip: Bounds,
     left: usize,
 }
@@ -86,8 +87,8 @@ impl Painter {
         let (l, t, r, b) = (
             l as usize,
             t as usize,
-            (r.ceil() as usize).min(W),
-            (b.ceil() as usize).min(H),
+            (r.ceil() as usize).min(self.size.0),
+            (b.ceil() as usize).min(self.size.1),
         );
         self.left = self
             .left
@@ -98,7 +99,7 @@ impl Painter {
                 let color = paint(x as f32 + 0.5, y as f32 + 0.5);
                 let a = color >> 24;
                 for (k, shift) in [16, 8, 0].into_iter().enumerate() {
-                    let dst = &mut self.rgb[(y * W + x) * 3 + k];
+                    let dst = &mut self.rgb[(y * self.size.0 + x) * 3 + k];
                     *dst = (((*dst as u32) * (255 - a) + ((color >> shift) & 255) * a) / 255) as u8;
                 }
             }
@@ -190,7 +191,7 @@ impl Painter {
                     let scale = size.clamp(8., 512.) / 8.;
                     let mut left = x;
                     for c in text.chars().take(4096) {
-                        if left > W as f32 {
+                        if left > self.size.0 as f32 {
                             break;
                         }
                         for (row, mask) in glyph(c).into_iter().enumerate() {
@@ -376,13 +377,15 @@ fn main() -> Result<()> {
             eprintln!("{:.160}", format!("{d:?}"));
         }
     }
+    let (w, h) = if app.frame_turned() { (H, W) } else { (W, H) };
     let mut painter = Painter {
-        rgb: vec![0; W * H * 3],
-        clip: Bounds(0., 0., W as f32, H as f32),
+        rgb: vec![0; w * h * 3],
+        size: (w, h),
+        clip: Bounds(0., 0., w as f32, h as f32),
         left: 64 << 20,
     };
     painter.frame(app.frame())?;
-    let mut enc = png::Encoder::new(File::create(output)?, W as u32, H as u32);
+    let mut enc = png::Encoder::new(File::create(output)?, w as u32, h as u32);
     enc.set_color(png::ColorType::Rgb);
     enc.write_header()?.write_image_data(&painter.rgb)?;
     Ok(())

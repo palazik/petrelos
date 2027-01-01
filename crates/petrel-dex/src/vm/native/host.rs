@@ -70,6 +70,7 @@ fn world(name: &str) -> Option<Native> {
         },
         "width" => |vm, _| Ok((vm.host.screen.width * vm.host.screen.density) as i64),
         "height" => |vm, _| Ok((vm.host.screen.height * vm.host.screen.density) as i64),
+        "turn" => |vm, a| vm.turn_screen(a[0] != 0).map(i64::from),
         "density" => |vm, _| Ok(bits(vm.host.screen.density)),
         "dark" => |vm, _| Ok(vm.host.screen.dark.into()),
         "title" => |vm, a| {

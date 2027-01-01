@@ -1,0 +1,35 @@
+true true 123896 1161132061 
+true 123896 true 1161132061 0 
+123896 true -1 
+DataFormatException 
+2 123896 true true null 
+11759007 
+words.txt,folder/empty 
+[/a/b/../c/./d.txt] 6 d.txt /a/b/../c/. [/a/c/d.txt] true / 
+[a/b] 2 b a [a/b] false null 
+[] 1  null [] false null 
+[/] 0 null null [/] true / 
+[../x] 2 x .. [../x] false null 
+[a/b] 2 b a [a/b] false null 
+../../x ../b/c true true false true /a/b/c/d /d /a/b/z b/c true 
+a 
+b 
+c 
+flat more 9 [first, second] 
+delete DirectoryNotEmptyException true 
+make FileAlreadyExistsException true 
+copy FileAlreadyExistsException true 
+read NoSuchFileException true 
+[, moved.md, one, one/two, one/two/deep.txt] 
+moved.md 
+31 false true 
+IntSummaryStatistics{count=6, sum=108, min=4, average=18.000000, max=42} 18.0 
+6 [0, 0, 1, 0, 1, 2] 
+294 
+x 
+y-z 
+19683 [7, 14, 21] 
+12345 
+-1.0 0.5 1.0000000000000002 0.99999994 3 
+2 x abcd 
+[thing, list, tree, same] one two true 0 [3, 1, 2] [1, 2, 3.5, c, null, text] {5=five} true 77 

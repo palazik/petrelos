@@ -65,6 +65,11 @@ public final class AppContext extends Context {
         return shared;
     }
 
+    static synchronized void turned() {
+        Resources.getSystem().petrelTurned();
+        if (shared != null) shared.petrelTurned();
+    }
+
     /** The application, or while that is being made, what it stands on. */
     public static synchronized Context app() {
         if (app == null) app = new AppContext();

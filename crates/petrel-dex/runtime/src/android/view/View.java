@@ -532,6 +532,7 @@ public class View implements Drawable.Callback, KeyEvent.Callback, Accessibility
     public void setLayoutParams(ViewGroup.LayoutParams params) {
         if (params == null) throw new NullPointerException("Layout parameters cannot be null");
         this.params = params;
+        params.resolveLayoutDirection(LAYOUT_DIRECTION_LTR);
         if (parent instanceof ViewGroup) ((ViewGroup) parent).onSetLayoutParams(this, params);
         requestLayout();
     }
@@ -1763,6 +1764,8 @@ public class View implements Drawable.Callback, KeyEvent.Callback, Accessibility
             }
         }
         flags |= STATES_STALE;
+        // An app may have changed them since they were set.
+        if (params != null) params.resolveLayoutDirection(LAYOUT_DIRECTION_LTR);
         onAttachedToWindow();
         if (more != null && more.attach != null) for (Object one : more.attach.toArray()) ((OnAttachStateChangeListener) one).onViewAttachedToWindow(this);
         int seen = root.visibility();

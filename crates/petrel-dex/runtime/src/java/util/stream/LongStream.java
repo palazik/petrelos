@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package java.util.stream;
 
+import java.util.function.ObjLongConsumer;
+import java.util.function.Supplier;
+import java.util.function.BiConsumer;
+import java.util.Spliterators;
+import java.util.Spliterator;
+import java.util.PrimitiveIterator;
+import java.util.LongSummaryStatistics;
 import java.util.Arrays;
 import java.util.Iterator;
 import java.util.List;
@@ -17,7 +24,33 @@ import java.util.function.LongToDoubleFunction;
 
 /** A stream of numbers. They are boxed on the way. */
 public interface LongStream extends BaseStream<Long, LongStream> {
-    static LongStream petrelOf(Iterator<Long> all) { return () -> all; }
+    static LongStream petrelOf(Iterator<Long> all) {
+        PrimitiveIterator.OfLong walk = new PrimitiveIterator.OfLong() {
+            public boolean hasNext() { return all.hasNext(); }
+            public long nextLong() { return all.next(); }
+            public Long next() { return all.next(); }
+        };
+        return () -> walk;
+    }
+
+    PrimitiveIterator.OfLong iterator();
+    default Spliterator.OfLong spliterator() { return Spliterators.spliteratorUnknownSize(iterator(), 0); }
+    default LongStream sequential() { return this; }
+    default LongStream parallel() { return this; }
+    default LongStream flatMap(LongFunction<? extends LongStream> change) { return petrelOf(Steps.<Long, Long>flat(iterator(), item -> change.apply(item).iterator())); }
+
+    default <R> R collect(Supplier<R> make, ObjLongConsumer<R> add, BiConsumer<R, R> join) {
+        R out = make.get();
+        for (PrimitiveIterator.OfLong all = iterator(); all.hasNext(); ) add.accept(out, all.nextLong());
+        return out;
+    }
+
+    default LongSummaryStatistics summaryStatistics() {
+        LongSummaryStatistics out = new LongSummaryStatistics();
+        forEach(out);
+        return out;
+    }
+
     static LongStream empty() { return of(new long[0]); }
     static LongStream of(long item) { return of(new long[] {item}); }
 

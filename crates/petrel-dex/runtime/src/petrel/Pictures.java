@@ -111,7 +111,7 @@ public final class Pictures {
                 GradientDrawable one = box(part(plain(), i == 0 ? 0.03f : 0.07f), 12);
                 one.setStroke(px(i == 1 ? 1.6f : 1), i == 1 ? accent() : part(plain(), i == 0 ? 0.15f : 0.35f));
                 one.setPadding(px(12), px(10), px(12), px(10));
-                out.addState(states[i], one);
+                out.addState(states[i], new InsetDrawable(one, px(2), px(3), px(2), px(3)));
             }
             return out;
         }
@@ -121,10 +121,11 @@ public final class Pictures {
             int color = color(android.R.attr.colorButtonNormal, 0xffe1e7f0);
             for (int i = 0; i < 2; i++) {
                 GradientDrawable one = box(i == 0 ? part(color, 0.5f) : color, 12);
-                one.setPadding(px(16), px(8), px(16), px(8));
+                one.setPadding(px(14), px(6), px(14), px(6));
                 out.addState(i == 0 ? new int[] {-android.R.attr.state_enabled} : new int[0], one);
             }
-            return touched(out);
+            // Apps put buttons next to each other and count on some room around the picture.
+            return new InsetDrawable(touched(out), px(3), px(4), px(3), px(4));
         }
 
         /** With an arrow that says that there is more to choose from. */

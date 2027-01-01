@@ -441,6 +441,15 @@ public class Resources {
         if (this.configuration.fontScale > 0) this.metrics.scaledDensity = this.metrics.density * this.configuration.fontScale;
     }
 
+    /** The screen has turned: what was made for the other way is forgotten. */
+    public void petrelTurned() {
+        synchronized (PICTURES) {
+            PICTURES.clear();
+        }
+        metrics.setToDefaults();
+        updateConfiguration(Configuration.petrelNow(), null);
+    }
+
     public DisplayMetrics getDisplayMetrics() { return metrics; }
     public Configuration getConfiguration() { return configuration; }
     public final AssetManager getAssets() { return assets; }

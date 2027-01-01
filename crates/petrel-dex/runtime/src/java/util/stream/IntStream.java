@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package java.util.stream;
 
+import java.util.function.ObjIntConsumer;
+import java.util.function.Supplier;
+import java.util.function.BiConsumer;
+import java.util.Spliterators;
+import java.util.Spliterator;
+import java.util.PrimitiveIterator;
+import java.util.IntSummaryStatistics;
 import java.util.Arrays;
 import java.util.Iterator;
 import java.util.List;
@@ -17,7 +24,33 @@ import java.util.function.IntToDoubleFunction;
 
 /** A stream of numbers. They are boxed on the way. */
 public interface IntStream extends BaseStream<Integer, IntStream> {
-    static IntStream petrelOf(Iterator<Integer> all) { return () -> all; }
+    static IntStream petrelOf(Iterator<Integer> all) {
+        PrimitiveIterator.OfInt walk = new PrimitiveIterator.OfInt() {
+            public boolean hasNext() { return all.hasNext(); }
+            public int nextInt() { return all.next(); }
+            public Integer next() { return all.next(); }
+        };
+        return () -> walk;
+    }
+
+    PrimitiveIterator.OfInt iterator();
+    default Spliterator.OfInt spliterator() { return Spliterators.spliteratorUnknownSize(iterator(), 0); }
+    default IntStream sequential() { return this; }
+    default IntStream parallel() { return this; }
+    default IntStream flatMap(IntFunction<? extends IntStream> change) { return petrelOf(Steps.<Integer, Integer>flat(iterator(), item -> change.apply(item).iterator())); }
+
+    default <R> R collect(Supplier<R> make, ObjIntConsumer<R> add, BiConsumer<R, R> join) {
+        R out = make.get();
+        for (PrimitiveIterator.OfInt all = iterator(); all.hasNext(); ) add.accept(out, all.nextInt());
+        return out;
+    }
+
+    default IntSummaryStatistics summaryStatistics() {
+        IntSummaryStatistics out = new IntSummaryStatistics();
+        forEach(out);
+        return out;
+    }
+
     static IntStream empty() { return of(new int[0]); }
     static IntStream of(int item) { return of(new int[] {item}); }
 

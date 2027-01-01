@@ -2,31 +2,40 @@
 package java.nio.file;
 
 import java.io.File;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Iterator;
 
-/** A path. It is a file with other names for what can be asked. */
-public final class Path implements Comparable<Path> {
-    private final File file;
+public interface Path extends Comparable<Path>, Iterable<Path> {
+    static Path of(String first, String... more) { return Paths.get(first, more); }
+    static Path of(java.net.URI uri) { return Paths.get(uri); }
 
-    Path(File file) {
-        this.file = file;
+    FileSystem getFileSystem();
+    boolean isAbsolute();
+    Path getRoot();
+    Path getFileName();
+    Path getParent();
+    int getNameCount();
+    Path getName(int index);
+    Path subpath(int from, int to);
+    boolean startsWith(Path other);
+    boolean endsWith(Path other);
+    Path normalize();
+    Path resolve(Path other);
+    Path relativize(Path other);
+    java.net.URI toUri();
+    Path toAbsolutePath();
+    Path toRealPath(LinkOption... options) throws IOException;
+    default boolean startsWith(String other) { return startsWith(Paths.get(other)); }
+    default boolean endsWith(String other) { return endsWith(Paths.get(other)); }
+    default Path resolve(String other) { return resolve(Paths.get(other)); }
+    default Path resolveSibling(Path other) { return getParent() == null ? other : getParent().resolve(other); }
+    default Path resolveSibling(String other) { return resolveSibling(Paths.get(other)); }
+    default File toFile() { return new File(toString()); }
+
+    default Iterator<Path> iterator() {
+        ArrayList<Path> all = new ArrayList<>();
+        for (int i = 0; i < getNameCount(); i++) all.add(getName(i));
+        return all.iterator();
     }
-
-    private static Path of(File file) { return file == null ? null : new Path(file); }
-
-    public File toFile() { return file; }
-    public Path getFileName() { return new Path(new File(file.getName())); }
-    public Path getParent() { return of(file.getParentFile()); }
-    public Path resolve(String other) { return other.startsWith("/") ? new Path(new File(other)) : new Path(new File(file, other)); }
-    public Path resolve(Path other) { return resolve(other.toString()); }
-    public Path resolveSibling(String other) { return new Path(new File(file.getParent(), other)); }
-    public Path toAbsolutePath() { return new Path(file.getAbsoluteFile()); }
-    public Path normalize() { return file.isAbsolute() ? new Path(new File(petrel.Files.plain(file.getPath()))) : this; }
-    public boolean isAbsolute() { return file.isAbsolute(); }
-    public boolean startsWith(Path other) { return (file + "/").startsWith(other + "/"); }
-    public boolean endsWith(String other) { return ("/" + file).endsWith("/" + other); }
-    public java.net.URI toUri() { return file.toURI(); }
-    public int compareTo(Path other) { return file.compareTo(other.file); }
-    public boolean equals(Object other) { return other instanceof Path && ((Path) other).file.equals(file); }
-    public int hashCode() { return file.hashCode(); }
-    public String toString() { return file.getPath(); }
 }

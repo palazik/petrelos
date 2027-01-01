@@ -145,6 +145,7 @@ public final class Layouts {
         view.setGravity(Gravity.CENTER_VERTICAL);
         if (height > 0) {
             view.setMinHeight(Looks.dp(height));
+        view.setMinimumHeight(Looks.dp(height));
             int side = side(context);
             view.setPadding(side, 0, side, 0);
         }

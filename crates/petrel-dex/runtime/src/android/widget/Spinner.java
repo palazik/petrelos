@@ -49,7 +49,7 @@ public class Spinner extends AbsSpinner implements DialogInterface.OnClickListen
         TypedArray a = context.obtainStyledAttributes(attrs, LOOK, defStyleAttr, defStyleRes);
         int theme = a.getResourceId(1, 0);
         popupContext = popupTheme != null ? new ContextThemeWrapper(context, popupTheme) : theme != 0 ? new ContextThemeWrapper(context, theme) : context;
-        if (defStyleAttr == android.R.attr.spinnerStyle && !a.hasValue(7) && !Looks.said(attrs, android.R.attr.background)) {
+        if (!a.hasValue(7) && !Looks.said(attrs, android.R.attr.background) && Looks.ours(context, attrs, defStyleAttr, defStyleRes, android.R.attr.spinnerStyle)) {
             setBackground(Looks.picture(context, "spinner"));
             if (getMinimumHeight() == 0) setMinimumHeight(Looks.dp(44));
         }

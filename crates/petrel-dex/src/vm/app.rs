@@ -154,6 +154,11 @@ impl App {
         Ok(Self { vm, paused: false })
     }
 
+    /// Whether the last frame is for a screen that is turned by a quarter: its width is the height of ours.
+    pub fn frame_turned(&self) -> bool {
+        self.vm.host.frame_wide
+    }
+
     pub fn frame(&self) -> &[Draw] {
         &self.vm.host.frame
     }

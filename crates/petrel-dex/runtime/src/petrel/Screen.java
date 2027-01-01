@@ -88,6 +88,13 @@ public final class Screen {
         for (Object one : ROOTS.toArray()) ((ViewRoot) one).focus(one == front);
     }
 
+    /** It is as wide now as it was high. */
+    static void turned() {
+        for (Object one : ROOTS.toArray()) ((ViewRoot) one).askInsets();
+        LEAVING.clear();
+        changed();
+    }
+
     public static void changed() {
         if (dirty) return;
         dirty = true;

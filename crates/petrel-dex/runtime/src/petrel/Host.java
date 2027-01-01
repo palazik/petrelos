@@ -28,6 +28,8 @@ public final class Host {
 
     public static native int width();
     public static native int height();
+    /** Gives the app a screen that is wider than high, or back. True if it was not like that before. */
+    public static native boolean turn(boolean wide);
     public static native float density();
     public static native boolean dark();
 

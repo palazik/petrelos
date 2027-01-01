@@ -83,6 +83,25 @@ public interface Stream<T> extends BaseStream<T, Stream<T>> {
         return petrelOf(Steps.<T, R>flat(iterator(), item -> (Iterator<R>) change.apply(item).iterator()));
     }
 
+    default IntStream flatMapToInt(Function<? super T, ? extends IntStream> change) { return IntStream.petrelOf(Steps.<T, Integer>flat(iterator(), item -> change.apply(item).iterator())); }
+    default LongStream flatMapToLong(Function<? super T, ? extends LongStream> change) { return LongStream.petrelOf(Steps.<T, Long>flat(iterator(), item -> change.apply(item).iterator())); }
+    default DoubleStream flatMapToDouble(Function<? super T, ? extends DoubleStream> change) { return DoubleStream.petrelOf(Steps.<T, Double>flat(iterator(), item -> change.apply(item).iterator())); }
+
+    default Stream<T> takeWhile(Predicate<? super T> test) {
+        ArrayList<T> out = new ArrayList<>();
+        for (Iterator<T> all = iterator(); all.hasNext(); ) {
+            T item = all.next();
+            if (!test.test(item)) break;
+            out.add(item);
+        }
+        return out.stream();
+    }
+
+    default Stream<T> dropWhile(Predicate<? super T> test) {
+        boolean[] going = {false};
+        return filter(item -> going[0] || (going[0] = !test.test(item)));
+    }
+
     default Stream<T> peek(Consumer<? super T> action) {
         return map(item -> {
             action.accept(item);

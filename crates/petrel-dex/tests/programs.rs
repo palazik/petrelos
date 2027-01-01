@@ -23,12 +23,22 @@ fn run(apk: &[u8]) -> Result<App, Error> {
 
 #[test]
 fn java_says_what_a_real_jdk_says() {
-    let app = run(include_bytes!("apps/Check.apk"));
-    let said = app.unwrap().problems().join("\n");
-    for (ours, real) in said.lines().zip(include_str!("apps/Check.txt").lines()) {
-        assert_eq!(ours, real);
+    for (apk, text) in [
+        (
+            &include_bytes!("apps/Check.apk")[..],
+            include_str!("apps/Check.txt"),
+        ),
+        (
+            include_bytes!("apps/Library.apk"),
+            include_str!("apps/Library.txt"),
+        ),
+    ] {
+        let said = run(apk).unwrap().problems().join("\n");
+        for (ours, real) in said.lines().zip(text.lines()) {
+            assert_eq!(ours, real);
+        }
+        assert_eq!(said, text);
     }
-    assert_eq!(said, include_str!("apps/Check.txt"));
 }
 
 #[test]

@@ -382,6 +382,45 @@ const FIELDS: &[u32] = &[
     0x23, 0x27, 0x90, 0x93, 0xbb, 0xbe, 0x147, 0x14a, 0x17b, 0x17e, 0x257, 0x269, 0x298, 0x2aa,
 ];
 
+/// The styles of Android's widgets, by the attribute of a theme that names them. They hold that attribute
+/// themselves, and a widget that finds it there draws itself as we do.
+const WIDGETS: &[(u32, &[u32])] = &[
+    // seekBarStyle
+    (0x007b, &[0x20, 0x9e, 0xcc, 0x155, 0x18c, 0x280, 0x2c4]),
+    // progressBarStyle
+    (
+        0x0077,
+        &[
+            0x1c, 0x1d, 0x1e, 0x5b, 0x5c, 0x5d, 0x99, 0x9b, 0x9c, 0x9d, 0xc4, 0xc6, 0xc7, 0xc8,
+            0xc9, 0xca, 0xcb, 0x150, 0x152, 0x153, 0x154, 0x184, 0x186, 0x187, 0x188, 0x189, 0x18a,
+            0x18b, 0x276, 0x278, 0x279, 0x27a, 0x2b7, 0x2b9, 0x2ba, 0x2bb, 0x2bc, 0x2bd, 0x2be,
+        ],
+    ),
+    // progressBarStyleHorizontal
+    (0x0078, &[0x1f, 0x9a, 0xc5, 0x151, 0x185, 0x277, 0x2b8]),
+    // ratingBarStyle
+    (0x007c, &[0x21, 0x9f, 0xcd, 0x156, 0x18d, 0x27b, 0x2bf]),
+    // ratingBarStyleSmall
+    (0x007d, &[0xa1, 0xcf, 0x158, 0x18f, 0x27d, 0x2c1]),
+    // ratingBarStyleIndicator
+    (0x0210, &[0xa0, 0xce, 0x157, 0x18e, 0x27c, 0x2c0]),
+    // buttonStyleToggle
+    (0x004b, &[0x17, 0x8e, 0xb9, 0x144, 0x178, 0x25e, 0x29f]),
+    // switchStyle
+    (0x043f, &[0x2da, 0x2db]),
+    // spinnerStyle
+    (
+        0x0081,
+        &[
+            0x28, 0x83, 0xa5, 0xd3, 0x15c, 0x193, 0x283, 0x284, 0x2c7, 0x2c8,
+        ],
+    ),
+    // checkboxStyle
+    (0x006c, &[0x19, 0x91, 0xbc, 0x148, 0x17c, 0x263, 0x2a4]),
+    // radioButtonStyle
+    (0x007e, &[0x1a, 0xa2, 0xd0, 0x159, 0x190, 0x264, 0x2a5]),
+];
+
 /// A style or a theme of Android's own.
 pub(crate) fn bag(id: u32) -> Option<&'static Bag> {
     static BAGS: OnceLock<HashMap<u32, Bag>> = OnceLock::new();
@@ -415,7 +454,15 @@ pub(crate) fn bag(id: u32) -> Option<&'static Bag> {
         ] {
             let items = [
                 (0x0101_00d4, text("@petrel/pressed")),
+                (0x0101_0034, style(0x0215)),
                 (0x0101_0098, attribute(0x0435)),
+                (0x0101_00af, Value::new(NUMBER, 0x11)),
+                (0x0101_0140, points(48)),
+                (0x0101_013f, points(64)),
+                (0x0101_00d6, points(12)),
+                (0x0101_00d8, points(12)),
+                (0x0101_00e5, truth(true)),
+                (0x0101_00da, truth(true)),
             ];
             map.insert(
                 id,
@@ -489,6 +536,37 @@ pub(crate) fn bag(id: u32) -> Option<&'static Bag> {
                     items: items.into(),
                 },
             );
+        }
+        for id in [
+            0x18, 0x19, 0x1a, 0x91, 0xa2, 0xbc, 0xd0, 0x148, 0x159, 0x17c, 0x190, 0x263, 0x264,
+            0x2a4, 0x2a5, 0x2da, 0x2db,
+        ] {
+            let items = [
+                (0x0101_00af, Value::new(NUMBER, 0x0080_0013)),
+                (0x0101_00da, truth(true)),
+                (0x0101_00e5, truth(true)),
+            ];
+            let items = items.into();
+            map.insert(id, Bag { parent: 0, items });
+        }
+        // The button at the start of a bar.
+        for id in [0x1e8, 0x28b] {
+            let items = [
+                (0x0101_00d4, text("@petrel/pressed")),
+                (0x0101_013f, points(56)),
+                (0x0101_011d, Value::new(NUMBER, 5)),
+            ];
+            let items = items.into();
+            map.insert(id, Bag { parent: 0, items });
+        }
+        for &(attribute, ids) in WIDGETS {
+            for &id in ids {
+                let bag = map.entry(id).or_insert_with(|| Bag {
+                    parent: 0,
+                    items: [].into(),
+                });
+                bag.items.insert(0x0101_0000 | attribute, truth(true));
+            }
         }
         map
     });

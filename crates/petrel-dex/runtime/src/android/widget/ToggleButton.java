@@ -24,7 +24,7 @@ public class ToggleButton extends CompoundButton {
     public ToggleButton(Context context, AttributeSet attrs, int defStyleAttr, int defStyleRes) {
         super(context, attrs, defStyleAttr, defStyleRes);
         TypedArray a = context.obtainStyledAttributes(attrs, LOOK, defStyleAttr, defStyleRes);
-        boolean plain = defStyleAttr == android.R.attr.buttonStyleToggle;
+        boolean plain = Looks.ours(context, attrs, defStyleAttr, defStyleRes, android.R.attr.buttonStyleToggle);
         on = a.hasValue(0) || !plain ? a.getText(0) : "ON";
         off = a.hasValue(1) || !plain ? a.getText(1) : "OFF";
         faint = a.getFloat(2, 0.5f);

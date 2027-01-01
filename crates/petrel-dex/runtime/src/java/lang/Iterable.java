@@ -9,6 +9,6 @@ public interface Iterable<T> {
     }
 
     default java.util.Spliterator<T> spliterator() {
-        return new java.util.Spliterator<T>(iterator());
+        return java.util.Spliterators.spliteratorUnknownSize(iterator(), 0);
     }
 }

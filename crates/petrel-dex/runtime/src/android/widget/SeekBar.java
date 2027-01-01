@@ -30,7 +30,7 @@ public class SeekBar extends AbsSeekBar {
         super(context, attrs, defStyleAttr, defStyleRes);
         TypedArray a = context.obtainStyledAttributes(attrs, LOOK, defStyleAttr, defStyleRes);
         if (!a.hasValue(6)) setFocusable(true);
-        if (defStyleAttr == android.R.attr.seekBarStyle) {
+        if (Looks.ours(context, attrs, defStyleAttr, defStyleRes, android.R.attr.seekBarStyle)) {
             if (!a.hasValue(0) && !Looks.said(attrs, android.R.attr.progressDrawable)) setProgressDrawable(Looks.picture(context, "progress"));
             if (!a.hasValue(1) && !Looks.said(attrs, android.R.attr.thumb)) {
                 int kept = getThumbOffset();

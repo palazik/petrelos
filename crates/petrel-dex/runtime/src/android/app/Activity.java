@@ -445,7 +445,23 @@ public class Activity extends ContextThemeWrapper implements LayoutInflater.Fact
     public final void runOnUiThread(Runnable action) { if (Looper.myLooper() == Looper.getMainLooper()) action.run(); else handler.post(action); }
     public void reportFullyDrawn() {}
     public void setTaskDescription(ActivityManager.TaskDescription description) {}
-    public void setRequestedOrientation(int orientation) { this.orientation = orientation; }
+    public void setRequestedOrientation(int orientation) {
+        this.orientation = orientation;
+        Activities.turned(this, orientation);
+    }
+
+    /** One that is made again still wants what the one before it wanted. */
+    public void petrelWay(int orientation) { this.orientation = orientation; }
+
+    public void petrelTurned(Configuration now) {
+        called = false;
+        onConfigurationChanged(now);
+        if (!called) throw new SuperNotCalledException("Activity " + component.toShortString() + " did not call through to super.onConfigurationChanged()");
+        if (window != null && window.peekDecorView() != null) window.peekDecorView().dispatchConfigurationChanged(now);
+    }
+
+    /** Whether it has something to show that was made for the way the screen was. */
+    public boolean petrelFilled() { return window != null && window.peekDecorView() != null; }
     public int getRequestedOrientation() { return orientation; }
     public void setImmersive(boolean on) {}
     public boolean isImmersive() { return false; }

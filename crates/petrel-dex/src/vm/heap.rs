@@ -28,6 +28,7 @@ pub(super) enum Own {
     Canvas(Box<canvas::Canvas>),
     Pattern(Arc<regex::Pattern>),
     Theme(Box<native::resources::Theme>),
+    Zip(native::zip::Zip),
 }
 
 pub(super) struct Obj {
@@ -52,6 +53,7 @@ impl Body {
                 Own::Canvas(canvas) => canvas.size(),
                 Own::Pattern(pattern) => pattern.size(),
                 Own::Theme(theme) => theme.len() * 48,
+                Own::Zip(zip) => zip.size(),
             },
         }
     }

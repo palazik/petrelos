@@ -34,8 +34,9 @@ public class RatingBar extends AbsSeekBar {
     public RatingBar(Context context, AttributeSet attrs, int defStyleAttr, int defStyleRes) {
         super(context, attrs, defStyleAttr, defStyleRes);
         TypedArray a = context.obtainStyledAttributes(attrs, LOOK, defStyleAttr, defStyleRes);
-        boolean small = defStyleAttr == android.R.attr.ratingBarStyleSmall, sign = defStyleAttr == android.R.attr.ratingBarStyleIndicator;
-        if ((small || sign || defStyleAttr == android.R.attr.ratingBarStyle) && !a.hasValue(4) && !Looks.said(attrs, android.R.attr.progressDrawable)) {
+        boolean small = Looks.ours(context, attrs, defStyleAttr, defStyleRes, android.R.attr.ratingBarStyleSmall),
+            sign = Looks.ours(context, attrs, defStyleAttr, defStyleRes, android.R.attr.ratingBarStyleIndicator);
+        if ((small || sign || Looks.ours(context, attrs, defStyleAttr, defStyleRes, android.R.attr.ratingBarStyle)) && !a.hasValue(4) && !Looks.said(attrs, android.R.attr.progressDrawable)) {
             int size = Looks.dp(small ? 18 : sign ? 32 : 44);
             mSampleWidth = size;
             mMinHeight = mMaxHeight = size;

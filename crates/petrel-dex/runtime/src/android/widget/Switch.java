@@ -62,7 +62,7 @@ public class Switch extends CompoundButton {
         slop = ViewConfiguration.get(context).getScaledTouchSlop();
         fast = ViewConfiguration.get(context).getScaledMinimumFlingVelocity();
         TypedArray a = context.obtainStyledAttributes(attrs, LOOK, defStyleAttr, defStyleRes);
-        boolean plain = defStyleAttr == android.R.attr.switchStyle;
+        boolean plain = Looks.ours(context, attrs, defStyleAttr, defStyleRes, android.R.attr.switchStyle);
         thumb = a.getDrawable(0);
         track = a.getDrawable(1);
         boolean ours = plain && thumb == null && track == null && !Looks.said(attrs, android.R.attr.thumb) && !Looks.said(attrs, android.R.attr.track);

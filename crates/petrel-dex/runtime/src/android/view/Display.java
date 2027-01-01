@@ -40,8 +40,8 @@ public final class Display {
     public int getState() { return STATE_ON; }
     public int getWidth() { return petrel.Host.width(); }
     public int getHeight() { return petrel.Host.height(); }
-    public int getRotation() { return Surface.ROTATION_0; }
-    public int getOrientation() { return 0; }
+    public int getRotation() { return petrel.Host.width() > petrel.Host.height() ? Surface.ROTATION_90 : Surface.ROTATION_0; }
+    public int getOrientation() { return getRotation(); }
     public int getPixelFormat() { return android.graphics.PixelFormat.RGBA_8888; }
     public float getRefreshRate() { return 120; }
     public float[] getSupportedRefreshRates() { return new float[] {120}; }

@@ -68,8 +68,8 @@ public class ProgressBar extends View {
         tints[SECOND].read(a, 20, 21);
         tints[ENDLESS].read(a, 22, 23);
         Drawable bar = a.getDrawable(6), wait = a.getDrawable(5);
-        boolean turning = false, ours = this.getClass() == ProgressBar.class || defStyleAttr == android.R.attr.progressBarStyle
-            || defStyleAttr == android.R.attr.progressBarStyleHorizontal;
+        boolean turning = false, ours = this.getClass() == ProgressBar.class || Looks.ours(context, attrs, defStyleAttr, defStyleRes, android.R.attr.progressBarStyle)
+            || Looks.ours(context, attrs, defStyleAttr, defStyleRes, android.R.attr.progressBarStyleHorizontal);
         if (ours && wait == null && !Looks.said(attrs, android.R.attr.indeterminateDrawable)) {
             turning = bar == null && !Looks.said(attrs, android.R.attr.progressDrawable);
             if (turning || bar != null) wait = Looks.picture(context, turning ? "wait" : "wait-bar");

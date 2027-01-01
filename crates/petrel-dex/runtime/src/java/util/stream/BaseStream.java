@@ -6,7 +6,7 @@ import java.util.Iterator;
 public interface BaseStream<T, S extends BaseStream<T, S>> extends AutoCloseable {
     Iterator<T> iterator();
 
-    default java.util.Spliterator<T> spliterator() { return new java.util.Spliterator<T>(iterator()); }
+    default java.util.Spliterator<T> spliterator() { return java.util.Spliterators.spliteratorUnknownSize(iterator(), 0); }
     default boolean isParallel() { return false; }
     default S sequential() { return (S) this; }
     default S parallel() { return (S) this; }

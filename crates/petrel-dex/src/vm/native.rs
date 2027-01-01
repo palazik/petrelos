@@ -10,6 +10,7 @@ mod reflect;
 pub(super) mod resources;
 mod secret;
 mod text;
+pub(super) mod zip;
 
 /// The native for a method of ours that has no code.
 pub(super) fn find(class: &str, name: &str, shape: &str) -> Option<Native> {
@@ -21,6 +22,7 @@ pub(super) fn find(class: &str, name: &str, shape: &str) -> Option<Native> {
         "petrel/Host" => host::find(name),
         "petrel/Draw" => draw::find(name),
         "petrel/Secret" => secret::find(name),
+        "petrel/Zip" => zip::find(name),
         _ => lang::find(class, name, shape),
     }
 }

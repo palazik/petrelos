@@ -1,23 +1,50 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package java.util;
 
-/** Only good for going through things one after the other. */
-public class Spliterator<T> {
-    public static final int ORDERED = 16;
+import java.util.function.Consumer;
+import java.util.function.DoubleConsumer;
+import java.util.function.IntConsumer;
+import java.util.function.LongConsumer;
 
-    final Iterator<? extends T> all;
+public interface Spliterator<T> {
+    int DISTINCT = 1, SORTED = 4, ORDERED = 16, SIZED = 64, NONNULL = 256, IMMUTABLE = 1024, CONCURRENT = 4096, SUBSIZED = 16384;
 
-    public Spliterator(Iterator<? extends T> all) {
-        this.all = all;
+    boolean tryAdvance(Consumer<? super T> action);
+    Spliterator<T> trySplit();
+    long estimateSize();
+    int characteristics();
+    default void forEachRemaining(Consumer<? super T> action) { while (tryAdvance(action)) {} }
+    default long getExactSizeIfKnown() { return hasCharacteristics(SIZED) ? estimateSize() : -1; }
+    default boolean hasCharacteristics(int those) { return (characteristics() & those) == those; }
+    default Comparator<? super T> getComparator() { throw new IllegalStateException(); }
+
+    interface OfPrimitive<T, C, S extends OfPrimitive<T, C, S>> extends Spliterator<T> {
+        S trySplit();
+        boolean tryAdvance(C action);
+        default void forEachRemaining(C action) { while (tryAdvance(action)) {} }
     }
 
-    public boolean tryAdvance(java.util.function.Consumer<? super T> action) {
-        if (!all.hasNext()) return false;
-        action.accept(all.next());
-        return true;
+    interface OfInt extends OfPrimitive<Integer, IntConsumer, OfInt> {
+        OfInt trySplit();
+        boolean tryAdvance(IntConsumer action);
+        default void forEachRemaining(IntConsumer action) { while (tryAdvance(action)) {} }
+        default boolean tryAdvance(Consumer<? super Integer> action) { return tryAdvance((IntConsumer) item -> action.accept(item)); }
+        default void forEachRemaining(Consumer<? super Integer> action) { while (tryAdvance(action)) {} }
     }
 
-    public void forEachRemaining(java.util.function.Consumer<? super T> action) {
-        while (all.hasNext()) action.accept(all.next());
+    interface OfLong extends OfPrimitive<Long, LongConsumer, OfLong> {
+        OfLong trySplit();
+        boolean tryAdvance(LongConsumer action);
+        default void forEachRemaining(LongConsumer action) { while (tryAdvance(action)) {} }
+        default boolean tryAdvance(Consumer<? super Long> action) { return tryAdvance((LongConsumer) item -> action.accept(item)); }
+        default void forEachRemaining(Consumer<? super Long> action) { while (tryAdvance(action)) {} }
+    }
+
+    interface OfDouble extends OfPrimitive<Double, DoubleConsumer, OfDouble> {
+        OfDouble trySplit();
+        boolean tryAdvance(DoubleConsumer action);
+        default void forEachRemaining(DoubleConsumer action) { while (tryAdvance(action)) {} }
+        default boolean tryAdvance(Consumer<? super Double> action) { return tryAdvance((DoubleConsumer) item -> action.accept(item)); }
+        default void forEachRemaining(Consumer<? super Double> action) { while (tryAdvance(action)) {} }
     }
 }

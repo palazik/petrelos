@@ -325,6 +325,16 @@ public class Toolbar extends ViewGroup {
         } else {
             to = Math.min(to, r - l - end);
         }
+        int lines = (seen(titleView) ? titleView.getMeasuredHeight() : 0) + (seen(subtitleView) ? subtitleView.getMeasuredHeight() : 0);
+        int y = getPaddingTop() + (b - t - getPaddingTop() - getPaddingBottom() - lines + top - bottom) / 2;
+        int words = 0;
+        for (TextView line : new TextView[] {titleView, subtitleView}) {
+            if (!seen(line)) continue;
+            line.layout(x + left, y, x + left + line.getMeasuredWidth(), y + line.getMeasuredHeight());
+            y += line.getMeasuredHeight();
+            words = Math.max(words, line.getMeasuredWidth() + left + right);
+        }
+        x += words;
         // What the app has put into the bar: at the left, at the right, and then in the middle.
         for (int i = 0; i < getChildCount(); i++) {
             View child = getChildAt(i);
@@ -345,13 +355,6 @@ public class Toolbar extends ViewGroup {
             LayoutParams lp = (LayoutParams) child.getLayoutParams();
             if (child.getVisibility() == GONE || lp.own || (Gravity.getAbsoluteGravity(lp.gravity, LAYOUT_DIRECTION_LTR) & Gravity.HORIZONTAL_GRAVITY_MASK) != Gravity.CENTER_HORIZONTAL) continue;
             put(child, Math.max(x, Math.min(to - child.getMeasuredWidth(), (r - l - child.getMeasuredWidth()) / 2)), lp.gravity);
-        }
-        int lines = (seen(titleView) ? titleView.getMeasuredHeight() : 0) + (seen(subtitleView) ? subtitleView.getMeasuredHeight() : 0);
-        int y = getPaddingTop() + (b - t - getPaddingTop() - getPaddingBottom() - lines + top - bottom) / 2;
-        for (TextView line : new TextView[] {titleView, subtitleView}) {
-            if (!seen(line)) continue;
-            line.layout(x + left, y, x + left + line.getMeasuredWidth(), y + line.getMeasuredHeight());
-            y += line.getMeasuredHeight();
         }
     }
 

@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package java.nio.file;
 
-public class NoSuchFileException extends java.io.IOException {
-    public NoSuchFileException(String file) {
-        super(file);
-    }
+public class NoSuchFileException extends FileSystemException {
+    public NoSuchFileException(String file) { super(file); }
+    public NoSuchFileException(String file, String other, String reason) { super(file, other, reason); }
 }

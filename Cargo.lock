@@ -1432,7 +1432,7 @@ name = "petrel-android"
 version = "0.0.1"
 dependencies = [
  "libc",
- "petrel-apk",
+ "petrel-dex",
  "petrel-render",
  "petrel-shell",
  "rustix 1.1.7",

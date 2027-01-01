@@ -24,6 +24,9 @@ pub(super) struct Host {
     pub store: Store,
     pub clock: Clock,
     pub resources: Resources,
+    /// Whether the phone itself is higher than wide, and whether the last frame was made for the other way.
+    pub upright: bool,
+    pub frame_wide: bool,
     pub inbox: VecDeque<Event>,
     /// The text of the last event.
     pub typed: String,
@@ -44,6 +47,21 @@ pub(super) struct Host {
     pub nanos: i64,
 }
 
+/// What the app brings for a screen like this.
+fn resources(apk: &Apk, screen: &Screen) -> Result<Resources, Error> {
+    let device = Device {
+        sdk: system::SDK,
+        width: screen.width as u32,
+        height: screen.height as u32,
+        density: (screen.density * 160.) as u32,
+        dark: screen.dark,
+    };
+    Ok(match apk.files.has("resources.arsc") {
+        true => Resources::read(&apk.files.file("resources.arsc")?, &device)?,
+        false => Resources::default(),
+    })
+}
+
 impl Host {
     pub fn new(
         apk: &Apk,
@@ -52,23 +70,14 @@ impl Host {
         measure: Box<dyn Measure + Send>,
         clock: Clock,
     ) -> Result<Self, Error> {
-        let device = Device {
-            sdk: system::SDK,
-            width: screen.width as u32,
-            height: screen.height as u32,
-            density: (screen.density * 160.) as u32,
-            dark: screen.dark,
-        };
-        let resources = match apk.files.has("resources.arsc") {
-            true => Resources::read(&apk.files.file("resources.arsc")?, &device)?,
-            false => Resources::default(),
-        };
         Ok(Self {
+            resources: resources(apk, &screen)?,
+            frame_wide: false,
+            upright: screen.width <= screen.height,
             screen,
             measure,
             store,
             clock,
-            resources,
             inbox: VecDeque::new(),
             typed: String::new(),
             frame: vec![],
@@ -97,14 +106,38 @@ impl Host {
         }
     }
 
+    /// Whether the app has the screen turned by a quarter.
+    pub fn turned(&self) -> bool {
+        self.upright != (self.screen.width <= self.screen.height)
+    }
+
     pub fn show(&mut self, list: Vec<Draw>) {
         self.frame = list;
+        self.frame_wide = self.turned();
         self.frames += 1;
         self.changed = true;
     }
 }
 
 impl Vm {
+    /// Makes the screen wider than high, or higher than wide. True if it was not.
+    pub(super) fn turn_screen(&mut self, wide: bool) -> Result<bool, Stop> {
+        let screen = &mut self.host.screen;
+        if (screen.width > screen.height) == wide {
+            return Ok(false);
+        }
+        std::mem::swap(&mut screen.width, &mut screen.height);
+        self.host.resources = resources(&self.apk, &self.host.screen)?;
+        // Touches that were made on the old one have no place any more.
+        self.host
+            .inbox
+            .retain(|event| !matches!(event, Event::Touch(..)));
+        self.host
+            .inbox
+            .push_back(Event::Touch(Touch::Cancel, 0., 0.));
+        Ok(true)
+    }
+
     pub(super) fn problem(&mut self, text: String) {
         let problems = &mut self.apk.problems;
         if problems.len() < PROBLEMS && !problems.contains(&text) {

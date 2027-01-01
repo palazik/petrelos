@@ -129,6 +129,8 @@ public final class ViewRoot implements ViewParent {
         }
         int width = Host.width(), height = Host.height(), edge = params.width == -2 && !isPanel() ? Math.round(16 * Host.density()) : 0;
         view.measure(spec(params.width, width - 2 * edge), spec(params.height, height - 2 * edge));
+        // Some views know only after the first look how large they want to be. Android looks twice as well.
+        if (!shown) view.measure(spec(params.width, width - 2 * edge), spec(params.height, height - 2 * edge));
         int w = view.getMeasuredWidth(), h = view.getMeasuredHeight();
         int gravity = params.gravity == 0 ? isPanel() ? Gravity.TOP | Gravity.LEFT : Gravity.CENTER : params.gravity;
         Rect at = new Rect();

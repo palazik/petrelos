@@ -42,8 +42,10 @@ public abstract class CompoundButton extends Button implements Checkable {
         TypedArray a = context.obtainStyledAttributes(attrs, LOOK, defStyleAttr, defStyleRes);
         tint.read(a, 1, 2);
         Drawable button = a.getDrawable(0);
-        if (button == null && defStyleAttr == ours() && !Looks.said(attrs, android.R.attr.button)) button = look(context);
+        boolean plain = ours() != 0 && Looks.ours(context, attrs, defStyleAttr, defStyleRes, ours());
+        if (button == null && plain && !Looks.said(attrs, android.R.attr.button)) button = look(context);
         if (button != null) setButtonDrawable(button);
+        if (plain && !Looks.said(attrs, android.R.attr.gravity)) setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
         setChecked(a.getBoolean(3, false));
         if (!a.hasValue(4)) setClickable(true);
         if (!a.hasValue(5)) setFocusable(true);
