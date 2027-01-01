@@ -50,7 +50,8 @@ use system::{Bell, LANDS, System, Timer};
 use ui::{Memory, Ui, id};
 
 pub use android::{
-    ANDROID_SIZE, AndroidCommand, AndroidDraw, AndroidFrame, AndroidInfo, AndroidNews, android_face,
+    ANDROID_SIZE, AndroidCommand, AndroidDraw, AndroidFrame, AndroidInfo, AndroidLooks,
+    AndroidNews, android_face,
 };
 pub use battery::Cell;
 pub use bluetooth::{

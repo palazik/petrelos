@@ -2,9 +2,9 @@
 resolver = "3"
 members = [
     "crates/petrel-android",
-    "crates/petrel-apk",
     "crates/petrel-bluetooth",
     "crates/petrel-demo",
+    "crates/petrel-dex",
     "crates/petrel-display",
     "crates/petrel-files",
     "crates/petrel-gpu",
@@ -44,6 +44,10 @@ opt-level = "s"
 lto = true
 codegen-units = 1
 strip = true
+
+# The interpreter's loop is what Android apps wait for.
+[profile.release.package.petrel-dex]
+opt-level = 3
 
 # Films of the screen are made while it moves. Most of the work is the same for 16 pixels at once, and
 # only this level lets the compiler use that: it is 15 times as fast.

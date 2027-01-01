@@ -1432,19 +1432,10 @@ name = "petrel-android"
 version = "0.0.1"
 dependencies = [
  "libc",
- "petrel-apk",
+ "petrel-dex",
  "petrel-render",
  "petrel-shell",
  "rustix 1.1.7",
-]
-
-[[package]]
-name = "petrel-apk"
-version = "0.0.1"
-dependencies = [
- "miniz_oxide 0.8.9",
- "png",
- "serde_json",
 ]
 
 [[package]]
@@ -1463,6 +1454,17 @@ dependencies = [
  "petrel-display",
  "petrel-input",
  "rustix 1.1.7",
+]
+
+[[package]]
+name = "petrel-dex"
+version = "0.0.1"
+dependencies = [
+ "aes",
+ "miniz_oxide 0.8.9",
+ "png",
+ "sha1",
+ "sha2",
 ]
 
 [[package]]

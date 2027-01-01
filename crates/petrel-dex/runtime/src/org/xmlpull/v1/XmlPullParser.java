@@ -1,0 +1,54 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package org.xmlpull.v1;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.Reader;
+
+public interface XmlPullParser {
+    String NO_NAMESPACE = "";
+    int START_DOCUMENT = 0, END_DOCUMENT = 1, START_TAG = 2, END_TAG = 3, TEXT = 4, CDSECT = 5, ENTITY_REF = 6,
+        IGNORABLE_WHITESPACE = 7, PROCESSING_INSTRUCTION = 8, COMMENT = 9, DOCDECL = 10;
+    String[] TYPES = {"START_DOCUMENT", "END_DOCUMENT", "START_TAG", "END_TAG", "TEXT", "CDSECT", "ENTITY_REF", "IGNORABLE_WHITESPACE",
+        "PROCESSING_INSTRUCTION", "COMMENT", "DOCDECL"};
+    String FEATURE_PROCESS_NAMESPACES = "http://xmlpull.org/v1/doc/features.html#process-namespaces";
+    String FEATURE_VALIDATION = "http://xmlpull.org/v1/doc/features.html#validation";
+
+    void setFeature(String name, boolean on) throws XmlPullParserException;
+    boolean getFeature(String name);
+    void setProperty(String name, Object value) throws XmlPullParserException;
+    Object getProperty(String name);
+    void setInput(Reader in) throws XmlPullParserException;
+    void setInput(InputStream in, String charset) throws XmlPullParserException;
+    String getInputEncoding();
+    void defineEntityReplacementText(String name, String text) throws XmlPullParserException;
+    int getNamespaceCount(int depth) throws XmlPullParserException;
+    String getNamespacePrefix(int index) throws XmlPullParserException;
+    String getNamespaceUri(int index) throws XmlPullParserException;
+    String getNamespace(String prefix);
+    int getDepth();
+    String getPositionDescription();
+    int getLineNumber();
+    int getColumnNumber();
+    boolean isWhitespace() throws XmlPullParserException;
+    String getText();
+    char[] getTextCharacters(int[] place);
+    String getNamespace();
+    String getName();
+    String getPrefix();
+    boolean isEmptyElementTag() throws XmlPullParserException;
+    int getAttributeCount();
+    String getAttributeNamespace(int index);
+    String getAttributeName(int index);
+    String getAttributePrefix(int index);
+    String getAttributeType(int index);
+    boolean isAttributeDefault(int index);
+    String getAttributeValue(int index);
+    String getAttributeValue(String space, String name);
+    int getEventType() throws XmlPullParserException;
+    int next() throws XmlPullParserException, IOException;
+    int nextToken() throws XmlPullParserException, IOException;
+    void require(int type, String space, String name) throws XmlPullParserException, IOException;
+    String nextText() throws XmlPullParserException, IOException;
+    int nextTag() throws XmlPullParserException, IOException;
+}

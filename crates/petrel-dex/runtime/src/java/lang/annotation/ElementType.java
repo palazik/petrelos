@@ -1,0 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package java.lang.annotation;
+
+public enum ElementType { TYPE, FIELD, METHOD, PARAMETER, CONSTRUCTOR, LOCAL_VARIABLE, ANNOTATION_TYPE, PACKAGE, TYPE_PARAMETER, TYPE_USE, MODULE, RECORD_COMPONENT }

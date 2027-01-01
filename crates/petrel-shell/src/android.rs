@@ -24,6 +24,14 @@ pub fn android_face(bold: bool) -> Face {
     if bold { BOLD } else { REGULAR }
 }
 
+/// How the interface looks, and how many minutes its clock is ahead of UTC.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct AndroidLooks {
+    pub dark: bool,
+    pub bold: bool,
+    pub zone: i64,
+}
+
 /// What an .apk file says about itself.
 #[derive(Clone, Debug, Default)]
 pub struct AndroidInfo {
@@ -60,6 +68,7 @@ pub enum AndroidDraw {
         baseline: f32,
         size: f32,
         bold: bool,
+        spacing: f32,
         color: Color,
         text: String,
     },
@@ -68,6 +77,7 @@ pub enum AndroidDraw {
         y: f32,
         w: f32,
         h: f32,
+        alpha: f32,
         picture: Arc<Stamp>,
     },
     /// Only what is within is seen, until the `Pop` that belongs to it.
@@ -91,6 +101,8 @@ pub struct AndroidFrame {
     pub draws: Vec<AndroidDraw>,
     /// A text field waits for letters.
     pub types: bool,
+    /// The app is as wide as its part of the screen is high. Its top is at the right.
+    pub turned: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -112,7 +124,7 @@ pub enum AndroidCommand {
     Start {
         slot: usize,
         path: PathBuf,
-        dark: bool,
+        looks: AndroidLooks,
     },
     Touch {
         slot: usize,

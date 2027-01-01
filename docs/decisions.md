@@ -2,6 +2,16 @@
 
 Newest first. Each entry says what was decided, why, and what it rests on.
 
+## 2027-01-02: Android apps run on the second machine, and the first one is gone
+
+`petrel-dex` runs all apps now. `petrel-apk` is removed, and its test apps are tests of the new machine. All 21 apps from F-Droid that we try open, among them some with AppCompat and one with Jetpack Compose; the old machine ran three.
+
+- **Landscape.** An app that wants a wide screen gets one, and the shell draws it turned by a quarter. PetrelOS itself stays upright.
+- **What is drawn twice is kept.** Shapes that the GPU cannot draw by itself are drawn by the engine in memory. They are kept by how they look and not by where they are or how faint, so scrolling and fading cost nothing. A touch lights up with plain boxes instead of cut circles for the same reason.
+- **The background waits for the screen.** Threads of an app get about 3 ms in each frame, not 17.
+
+Times before and after on the same PC, for 95 of 100 frames: BobBall 13.2 and 0.7 ms, Dicer 17.5 and 0.3 ms, Chibe 10.7 and 4.4 ms, Crossword 38.3 and 10.2 ms. Before and after, 19 of 21 apps gave the same picture to the last pixel, and two differ by a rounding. Tested on the PC only.
+
 ## 2027-01-02: The screen is recorded by our own encoder, and the screen goes first
 
 A tile in the controls and the menu of the power key record the screen. A red sign in the status bar shows the time and ends it with a tap. The film is an MP4 in Videos.
@@ -69,6 +79,13 @@ Tested on the PC.
 - **By itself.** At 15, 20 or 30 %, and it ends with the charger. Switched off by hand, it stays off until the next charge.
 
 Tested on the PC. What it saves was not measured on the phone.
+## 2027-01-01: The next machine for Android apps has its classes in Java
+
+`petrel-apk` does each part of Android by name, in Rust. Apps with Google's AppCompat library inside extend, inspect and override hundreds of framework classes, and a list of names cannot give them that: 21 small apps together refer to 1067 classes and 9507 of their members. So the next machine, `crates/petrel-dex`, runs framework classes of our own, written in Java from the documented behaviour, with short native methods in Rust below them.
+
+It is not finished. Java itself and the graphics classes work, views and activities do not exist. So it is a crate beside `petrel-apk`, which still runs all apps, and nothing uses it. It replaces `petrel-apk` only when BobBall, Crossword and Shorty look and work on it as they do now. Whether it will be faster is not known: nothing was measured.
+
+Tested on the PC only: a program that uses a bit of everything from `java.*` gives the same text as a real JDK 21. The last digits of `Random.nextGaussian` can differ.
 
 ## 2027-01-01: Web pages are read, not run
 

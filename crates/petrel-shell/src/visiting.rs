@@ -50,6 +50,7 @@ impl Runner {
             baseline: 60.0,
             size: 20.0,
             bold: true,
+            spacing: 0.0,
             color: rgb(0, 1.0),
             text: format!("{taps} {text}"),
         });
@@ -67,6 +68,7 @@ impl Runner {
             y: 200.0,
             w: 100.0,
             h: 50.0,
+            alpha: 1.0,
             picture: Arc::clone(&self.icon),
         });
         draws.push(AndroidDraw::Clip {
@@ -76,7 +78,11 @@ impl Runner {
             h: 1.0,
         });
         let types = *taps > 1;
-        let frame = Arc::new(AndroidFrame { draws, types });
+        let frame = Arc::new(AndroidFrame {
+            draws,
+            types,
+            turned: false,
+        });
         Some(AndroidNews::Frame { slot, frame })
     }
 

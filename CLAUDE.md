@@ -30,7 +30,8 @@ cargo build --release -p petrel-init --target aarch64-unknown-linux-musl --featu
 - `crates/petrel-render`: draws with Vulkan. After changing a shader, run `tools/shaders.sh` and commit the `.spv` files. `plan.rs` decides what is blurred and what is kept, and needs no GPU.
 - `crates/petrel-shell`: lock screen, home, recent apps, controls and all apps. `stage.rs` has the gestures, `ui.rs` the toolkit, `apps/` one file for each app, `flow.rs` lists that move, `keep.rs` what outlives a restart of the interface (add new settings there).
 - `crates/petrel-files`: does what the shell asks for with files, on threads of its own. Only `/home` can be changed, and the kernel checks that (`disk.rs`).
-- `crates/petrel-apk`: runs simple Android apps: DEX interpreter, layout and controls. No unsafe code, no I/O. Its README says what works.
+- `crates/petrel-dex`: runs Android apps: a machine for DEX code in Rust, and our own classes of Java and Android in `runtime/src`. After a change there run `runtime/rebuild.py`. No unsafe code, no I/O. Its README says what works.
+- `crates/petrel-dex`: the next machine for Android apps, with Java classes of our own. Unfinished: no app runs on it and nothing uses it yet.
 - `crates/petrel-android`: a locked process for each Android app, and the messages between it and the shell. Whatever starts apps calls `run_if_asked` first in `main`.
 - `crates/petrel-window`: the shell in a PC window. `cargo run --release -p petrel-window`, or `-- shot <dir> [state]..` for pictures at the phone's resolution, also of a movement on its way (`opening@0.3`, or after taps: `calendar+305,360@8`) and of an Android app (`apk:FILE:open:200,300`).
 - `crates/petrel-record`: packs pictures of the screen as H.264 in an MP4. No unsafe code. `cargo run --release -p petrel-record --example check -- DIR` compares it with ffmpeg and measures. `petrel-window record FILE.mp4 [state]` films the shell, and `film.rs` in `petrel-ui` does it on the phone.

@@ -1,0 +1,10 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package java.util.concurrent;
+
+public interface Future<V> {
+    boolean cancel(boolean interrupt);
+    boolean isCancelled();
+    boolean isDone();
+    V get() throws InterruptedException, ExecutionException;
+    V get(long time, TimeUnit unit) throws InterruptedException, ExecutionException, TimeoutException;
+}

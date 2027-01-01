@@ -1,0 +1,77 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+
+# petrel-dex
+
+Runs Android apps without Android: no image of it, no container and no emulator. It reads an `.apk` from memory, runs its DEX code, and returns a list of things to draw. The classes of Java and Android that apps use are our own, written in Java from their documented behaviour. Apps can extend them, look at them by reflection and override what they do, as on Android.
+
+It has no unsafe code, and it cannot open files, start programs or use the network by itself. On the phone it also runs inside a locked process: see `crates/petrel-android`.
+
+## What works
+
+Tried with real apps from F-Droid, on a PC. Nothing of this was tried on the phone yet.
+
+| App | |
+|:--|:--|
+| BobBall 1.17 | Menus, options, help, and the game itself |
+| Crossword 1.26, Gridle 1.25 | Work |
+| Currency 1.58 | Works with the rates that it brings along: apps have no network yet |
+| Diary 1.106, Editor 1.98, Notes 1.42 | Write, show and keep texts |
+| Notepad 3.0.6 | Opens (Jetpack Compose) |
+| Dicer 2.0.0, GameMaster Dice 1.2 | Work. Some button texts of GameMaster Dice are hard to read |
+| Chibe 1.2.2, CEToolbox 1.6.1, Acrylic Paint 2.4.1, Dodge 1.5.1 | Work (AppCompat and Android's own controls) |
+| Signal Generator 1.37 | Opens, in landscape. There is no sound |
+| Tuner 1.58, Scope 1.40 | Open, and hear nothing: there is no microphone |
+| Tri Peaks 1.2.1, NightLight light 1.0.0 | Open, and the cards are dealt. The game was not played to its end |
+| Location Share 1.4.2, Shorty 1.16 | Open. What they are for, a place and shortcuts on Android's home screen, does not exist here |
+
+Apps with native code (`.so` files), Google services, accounts, video, a camera or web pages with scripts do not work, and neither do most large apps. An app that asks whether there is sound, a sensor, a place, a camera or a network is told that there is none.
+
+## What there is
+
+- **The machine** (`src/vm`): DEX files, classes that are linked when they are first used, threads that take turns on one real thread, a garbage collector, and limits for steps and memory. There is no `invoke-custom`; `d8` makes classes of lambdas.
+- **Java** (`runtime/src/java` and others): language, collections, streams, threads and pools, texts and regular expressions, numbers of any size, dates, files, buffers, packing, JSON and XML.
+- **Android** (`runtime/src/android`): activities, fragments, views, layouts, lists, texts with styles and selection, menus, dialogs, preferences, animations, drawables, services inside the app, databases, and a `WebView` that shows simple pages. It says that it is Android 6 (`SDK_INT` 23).
+- **Looks** (`src/system.rs`): the styles and themes of Android, with PetrelOS's own look.
+- **Drawing** (`src/vm/canvas.rs`, `raster.rs`): plain shapes, text and pictures go to the GPU as they are. Everything else is drawn here once and kept for as long as it stays the same, wherever it is on the screen and however faint.
+- **Landscape**: an app that wants it gets a wide screen, and the frame says that it is turned (`App::frame_turned`).
+
+## Speed
+
+An app has 8.3 ms for a frame at 120 Hz. Scrolling and playing in nine of the apps above, on a PC, 95 of 100 frames took at most 4.4 ms in seven of them. Crossword needed 10 ms while it loads its words, and Notepad 50 ms when a screen opens. In others, too, the first frame of a screen can take 30 ms. Threads in the background get about 3 ms in each frame, and go on while it is on its way to the screen.
+
+## Limits
+
+An app gets 64 MiB of memory, 64 threads, and a number of steps for each event that the host sets (`App::set_step_budget`). Signatures of `.apk` files are not checked.
+
+Known differences: the last digit of `Random.nextGaussian`, no time zones with summer time, no sockets, a clipboard for the app alone, and notifications that are kept but not shown.
+
+## Use
+
+```rust
+let apk = Apk::read(bytes)?;
+let mut app = App::start(apk, screen, store, measure)?;
+app.touch(Touch::Down, x, y);
+app.tick(milliseconds);
+for draw in app.frame() { /* .. */ }
+```
+
+All places are in points, 160 to the inch; colours are ARGB. `next_wake` says when the app wants its next `tick`. `store` has everything the app saved.
+
+## The classes
+
+`runtime/runtime.dex` is made from `runtime/src` and is part of the repository, so that nobody needs a JDK to build PetrelOS. After a change:
+
+```sh
+python3 crates/petrel-dex/runtime/rebuild.py
+```
+
+It needs a JDK (21 was used) and `d8`. The compiler gets no other classes, so it finds everything that is missing. `--check` tells whether the file belongs to the code.
+
+## Tests
+
+```sh
+cargo test --offline -p petrel-dex
+cargo run --offline --release -p petrel-dex --example apk -- run some.apk 120 72 --out frame.png
+```
+
+`tests/interactions.rs` uses small apps as a person does. `tests/programs.rs` runs programs: `Check` and `Library` use a bit of everything from `java.*`, and their text has to be the one that a real JDK gives for the same code. `Shapes` draws and keeps a file. One more test looks for an implementation of every native method. `tests/apps/rebuild.sh` builds the small apps, and needs a JDK, `d8` and Python 3.
