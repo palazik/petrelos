@@ -13,6 +13,9 @@ public enum BlendMode {
         this.number = number;
     }
 
+    /** Not for apps: the old name of the same, or what is there instead. */
+    public PorterDuff.Mode petrelMode() { return mode(); }
+
     PorterDuff.Mode mode() {
         for (PorterDuff.Mode mode : PorterDuff.Mode.values()) {
             if (mode.petrel == (this == MULTIPLY ? 13 : number)) return mode;

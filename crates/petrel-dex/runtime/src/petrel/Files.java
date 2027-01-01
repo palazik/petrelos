@@ -60,7 +60,24 @@ public final class Files {
             || path.equals("/");
     }
 
+    /** Files inside the APK have paths that start with this. They can be read like all others. */
+    public static final String PACKED = "apk:";
+    private static String lastPacked;
+    private static byte[] lastBytes;
+
+    private static synchronized byte[] packed(String path) {
+        if (!path.equals(lastPacked)) {
+            lastBytes = Host.packed(path.substring(PACKED.length()));
+            lastPacked = path;
+        }
+        return lastBytes;
+    }
+
     public static long length(String path) {
+        if (path.startsWith(PACKED)) {
+            byte[] bytes = packed(path);
+            return bytes == null ? -1 : bytes.length;
+        }
         return Host.fileLength(name(path));
     }
 
@@ -110,6 +127,13 @@ public final class Files {
     public static int read(String path, long at, byte[] out, int start, int count) throws IOException {
         check(out.length, start, count);
         if (count == 0) return 0;
+        if (path.startsWith(PACKED)) {
+            byte[] bytes = packed(path);
+            int n = bytes == null ? 0 : (int) Math.min(count, bytes.length - at);
+            if (n <= 0) return -1;
+            System.arraycopy(bytes, (int) at, out, start, n);
+            return n;
+        }
         return Host.fileRead(name(path), at, out, start, count);
     }
 

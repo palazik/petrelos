@@ -52,8 +52,7 @@ fn shapes_are_drawn_and_files_are_kept() {
 }
 
 #[test]
-fn an_app_with_activities_is_told_so() {
-    let apk = include_bytes!("../../petrel-apk/tests/apps/Counter.apk");
-    let said = run(apk).err().unwrap();
-    assert_eq!(said, "android.app.Activity is not supported");
+fn an_app_with_activities_runs() {
+    let app = run(include_bytes!("../../petrel-apk/tests/apps/Counter.apk")).unwrap();
+    assert_eq!(app.problems(), [""; 0]);
 }

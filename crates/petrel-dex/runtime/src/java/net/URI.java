@@ -6,7 +6,7 @@ public final class URI implements Comparable<URI>, java.io.Serializable {
 
     public URI(String text) throws URISyntaxException {
         this.text = text;
-        if (text.indexOf(' ') >= 0) throw new URISyntaxException("Illegal character in " + text);
+        if (text.indexOf(' ') >= 0) throw new URISyntaxException(text, "Illegal character", text.indexOf(' '));
         int hash = text.indexOf('#');
         fragment = hash < 0 ? null : text.substring(hash + 1);
         String all = hash < 0 ? text : text.substring(0, hash);
@@ -14,7 +14,7 @@ public final class URI implements Comparable<URI>, java.io.Serializable {
         boolean named = colon > 0 && (slash < 0 || colon < slash);
         scheme = named ? all.substring(0, colon) : null;
         rest = named ? all.substring(colon + 1) : all;
-        if (rest.isEmpty() && named) throw new URISyntaxException("Expected scheme-specific part: " + text);
+        if (rest.isEmpty() && named) throw new URISyntaxException(text, "Expected scheme-specific part", text.length());
         boolean opaque = named && !rest.startsWith("/");
         int ask = rest.indexOf('?');
         query = ask < 0 || opaque ? null : rest.substring(ask + 1);

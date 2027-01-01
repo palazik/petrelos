@@ -830,35 +830,84 @@ impl Vm {
         Ok(self.text_path(text, at, &paint))
     }
 
-    /// Puts what one canvas has collected on another one.
-    pub(super) fn play(&mut self, id: i64, list: &[Draw]) -> Out<()> {
+    /// Puts what one canvas has collected on another one. False if that is turned, scaled, faint or has
+    /// a shape cut out of it: the list cannot say that, and nothing is drawn.
+    pub(super) fn play(&mut self, id: i64, list: &[Draw]) -> Out<bool> {
         let canvas = self.canvas(id)?;
-        let m = canvas.matrix();
-        let (dx, dy) = (m.0[2] / canvas.density, m.0[5] / canvas.density);
-        // One thing first, so that the cut of now is around all of them.
-        let clip = canvas.state.clip;
-        let [x, y, r, b] = clip.map(|v| v as f32 / canvas.density);
-        if r <= x || b <= y {
-            return Ok(());
+        let [a, b, left, c, d, top] = canvas.state.m.0;
+        let plain = [a, b, c, d] == [1., 0., 0., 1.]
+            && matches!(canvas.target, Target::List)
+            && canvas.state.mask.is_none()
+            && canvas.state.alpha >= 1.;
+        if !plain {
+            return Ok(false);
         }
-        canvas.end_cut();
-        canvas.list.push(Draw::Clip {
-            x,
-            y,
-            w: r - x,
-            h: b - y,
-        });
-        for draw in list {
-            canvas.bytes += 128;
-            if canvas.bytes < MOST {
-                canvas.list.push(shifted(draw.clone(), dx, dy));
-            } else if matches!(draw, Draw::Pop) {
-                canvas.list.push(Draw::Pop);
+        let (dx, dy) = (left / canvas.density, top / canvas.density);
+        let clip = canvas.state.clip;
+        if list.is_empty() || clip[2] <= clip[0] || clip[3] <= clip[1] {
+            return Ok(true);
+        }
+        let seen = clip.map(|v| v as f32 / canvas.density);
+        let [x, y, r, b] = seen;
+        if canvas.cut != Some(clip) {
+            canvas.end_cut();
+            if clip != [0, 0, canvas.size.0, canvas.size.1] {
+                let (w, h) = (r - x, b - y);
+                canvas.list.push(Draw::Clip { x, y, w, h });
+                canvas.cut = Some(clip);
             }
         }
-        canvas.list.push(Draw::Pop);
-        Ok(())
+        // How deep we are in a cut that is out of sight as a whole.
+        let mut hidden = 0;
+        for draw in list {
+            match draw {
+                Draw::Clip { .. } if hidden > 0 => hidden += 1,
+                Draw::Pop if hidden > 0 => hidden -= 1,
+                Draw::Pop => canvas.list.push(Draw::Pop),
+                _ if hidden > 0 => (),
+                _ if !is_seen(draw, dx, dy, seen) => {
+                    hidden += usize::from(matches!(draw, Draw::Clip { .. }));
+                }
+                _ => {
+                    canvas.bytes += 128;
+                    // A cut stays, so that its end still has one.
+                    if canvas.bytes < MOST || matches!(draw, Draw::Clip { .. }) {
+                        canvas.list.push(shifted(draw.clone(), dx, dy));
+                    }
+                }
+            }
+        }
+        Ok(true)
     }
+}
+
+/// Whether a thing that is moved by `dx` and `dy` touches a box. Of a text only the height is known.
+fn is_seen(draw: &Draw, dx: f32, dy: f32, [l, t, r, b]: [f32; 4]) -> bool {
+    let (x, y, right, bottom) = match *draw {
+        Draw::Rect { x, y, w, h, .. }
+        | Draw::Outline { x, y, w, h, .. }
+        | Draw::Picture { x, y, w, h, .. }
+        | Draw::Clip { x, y, w, h } => (x, y, x + w, y + h),
+        Draw::Circle { x, y, radius, .. } => (x - radius, y - radius, x + radius, y + radius),
+        Draw::Line {
+            x,
+            y,
+            x2,
+            y2,
+            width,
+            ..
+        } => (
+            x.min(x2) - width,
+            y.min(y2) - width,
+            x.max(x2) + width,
+            y.max(y2) + width,
+        ),
+        Draw::Text {
+            x, baseline, size, ..
+        } => (x - size, baseline - 2. * size, f32::MAX, baseline + size),
+        Draw::Pop => return true,
+    };
+    right + dx > l && x + dx < r && bottom + dy > t && y + dy < b
 }
 
 /// An ink whose place is counted from another corner.

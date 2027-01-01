@@ -200,6 +200,26 @@ impl App {
         self.vm.budget = steps.max(1) as u64;
     }
 
+    /// Starts to count where the app spends its time.
+    pub fn count_places(&mut self) {
+        self.vm.places = Some(HashMap::new());
+    }
+
+    /// Where the app was found most often: how often, and the methods that were running, the last one first.
+    pub fn places(&self) -> Vec<(u64, Vec<String>)> {
+        let name = |&m: &u32| {
+            let method = &self.vm.methods[m as usize];
+            let class = class::plain(&self.vm.classes[method.class as usize].name);
+            format!("{class}.{}", method.name)
+        };
+        let all = self.vm.places.iter().flatten();
+        let mut all: Vec<_> = all
+            .map(|(path, n)| (*n, path.iter().map(name).collect()))
+            .collect();
+        all.sort_by(|a, b| b.cmp(a));
+        all
+    }
+
     pub fn instructions(&self) -> u64 {
         self.vm.instructions
     }

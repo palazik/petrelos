@@ -13,6 +13,7 @@ public final class Field extends AccessibleObject implements Member {
     }
 
     public Class<?> getDeclaringClass() { return owner; }
+    public int petrelNumber() { return number; }
     public String getName() { return Members.fieldName(owner, number); }
     public int getModifiers() { return Members.fieldFlags(owner, number) & 0xffff; }
     public boolean isSynthetic() { return (getModifiers() & 0x1000) != 0; }

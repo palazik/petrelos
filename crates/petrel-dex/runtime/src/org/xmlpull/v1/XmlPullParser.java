@@ -9,6 +9,8 @@ public interface XmlPullParser {
     String NO_NAMESPACE = "";
     int START_DOCUMENT = 0, END_DOCUMENT = 1, START_TAG = 2, END_TAG = 3, TEXT = 4, CDSECT = 5, ENTITY_REF = 6,
         IGNORABLE_WHITESPACE = 7, PROCESSING_INSTRUCTION = 8, COMMENT = 9, DOCDECL = 10;
+    String[] TYPES = {"START_DOCUMENT", "END_DOCUMENT", "START_TAG", "END_TAG", "TEXT", "CDSECT", "ENTITY_REF", "IGNORABLE_WHITESPACE",
+        "PROCESSING_INSTRUCTION", "COMMENT", "DOCDECL"};
     String FEATURE_PROCESS_NAMESPACES = "http://xmlpull.org/v1/doc/features.html#process-namespaces";
     String FEATURE_VALIDATION = "http://xmlpull.org/v1/doc/features.html#validation";
 

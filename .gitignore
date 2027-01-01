@@ -9,3 +9,4 @@
 *.dtb
 *.cpio
 *.zst
+__pycache__/

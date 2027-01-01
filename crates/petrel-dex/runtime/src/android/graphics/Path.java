@@ -57,8 +57,42 @@ public class Path {
     }
 
     public boolean isEmpty() { return Draw.countPath(petrel) == 0; }
-    public boolean isConvex() { return false; }
-    public boolean isRect(RectF out) { return false; }
+
+    /** One closed line that always turns the same way. */
+    public boolean isConvex() {
+        int[] flat = Draw.flatPath(petrel);
+        if (flat.length == 0) return true;
+        int n = flat[0], way = 0;
+        if (2 + 2 * n < flat.length) return false;
+        float turned = 0;
+        for (int i = 0; i < n; i++) {
+            float ax = point(flat, i, 0), ay = point(flat, i, 1), bx = point(flat, (i + 1) % n, 0), by = point(flat, (i + 1) % n, 1);
+            float cx = point(flat, (i + 2) % n, 0), cy = point(flat, (i + 2) % n, 1);
+            float cross = (bx - ax) * (cy - by) - (by - ay) * (cx - bx), dot = (bx - ax) * (cx - bx) + (by - ay) * (cy - by);
+            turned += Math.atan2(cross, dot);
+            if (Math.abs(cross) < 1e-3f) continue;
+            int now = cross > 0 ? 1 : -1;
+            if (way != 0 && now != way) return false;
+            way = now;
+        }
+        return Math.abs(turned) < 7;
+    }
+
+    private static float point(int[] flat, int i, int side) { return Float.intBitsToFloat(flat[2 + 2 * i + side]); }
+
+    public boolean isRect(RectF out) {
+        int[] flat = Draw.flatPath(petrel);
+        if (flat.length == 0) return false;
+        int n = flat[0];
+        if (2 + 2 * n < flat.length || n < 4 || n > 5 || n == 5 && (point(flat, 0, 0) != point(flat, 4, 0) || point(flat, 0, 1) != point(flat, 4, 1))) return false;
+        for (int i = 0; i < 4; i++) {
+            int next = (i + 1) % 4, side = i % 2;
+            boolean flatX = point(flat, i, 0) == point(flat, next, 0), flatY = point(flat, i, 1) == point(flat, next, 1);
+            if (flatX == flatY || flatX != (point(flat, 0, 0) == point(flat, 1, 0) ? side == 0 : side == 1)) return false;
+        }
+        if (out != null) computeBounds(out, true);
+        return true;
+    }
 
     public void computeBounds(RectF out, boolean exact) {
         float[] box = new float[4];

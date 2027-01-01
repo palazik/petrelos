@@ -20,6 +20,12 @@ public final class Constructor<T> extends Executable {
     @SuppressWarnings("unchecked")
     public T newInstance(Object... args) throws InstantiationException, IllegalAccessException, InvocationTargetException {
         Object made = Members.allocate(getDeclaringClass());
+        petrelRun(made, args);
+        return (T) made;
+    }
+
+    /** Runs it on an object that is there already. */
+    public void petrelRun(Object made, Object... args) throws InvocationTargetException {
         try {
             Members.invoke(number, made, args, shape);
         } catch (Members.Refused refused) {
@@ -27,6 +33,5 @@ public final class Constructor<T> extends Executable {
         } catch (Throwable error) {
             throw new InvocationTargetException(error);
         }
-        return (T) made;
     }
 }

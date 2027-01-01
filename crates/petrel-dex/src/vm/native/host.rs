@@ -49,7 +49,9 @@ fn world(name: &str) -> Option<Native> {
         // Rests until a time or an event.
         "park" => |vm, a| {
             if vm.host.inbox.is_empty() {
-                return Err(Stop::Wait(State::Park(a[0])));
+                // Less than zero is a time that never comes.
+                let at = if a[0] < 0 { i64::MAX } else { a[0] };
+                return Err(Stop::Wait(State::Park(at)));
             }
             Ok(0)
         },
@@ -108,6 +110,8 @@ fn world(name: &str) -> Option<Native> {
             let text = match a[0] {
                 0 => info.package.clone(),
                 1 => info.label.clone(),
+                // Whether there is a way to the internet.
+                3 => u8::from(vm.host.online).to_string(),
                 _ => info.main_activity.clone(),
             };
             vm.string(&text)

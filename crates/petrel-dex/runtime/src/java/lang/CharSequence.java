@@ -17,6 +17,13 @@ public interface CharSequence {
         return java.util.stream.IntStream.of(out);
     }
 
+    default java.util.stream.IntStream codePoints() {
+        String text = toString();
+        int[] out = new int[text.codePointCount(0, text.length())];
+        for (int i = 0, at = 0; i < out.length; at += Character.charCount(out[i++])) out[i] = text.codePointAt(at);
+        return java.util.stream.IntStream.of(out);
+    }
+
     static int compare(CharSequence a, CharSequence b) {
         return a.toString().compareTo(b.toString());
     }

@@ -151,6 +151,8 @@ const NO_BAR: u8 = 8;
 const FULL: u8 = 16;
 const DIALOG: u8 = 32;
 const CLEAR: u8 = 64;
+/// Changes nothing.
+const PLAIN: u8 = 128;
 
 /// The themes by the last part of their number, and what they are like.
 #[rustfmt::skip]
@@ -170,8 +172,8 @@ const THEMES: &[(u32, u8)] = &[
     (0x22d, 8), (0x22e, 8), (0x22f, 24), (0x230, 8), (0x231, 8), (0x232, 72), (0x233, 0),
     (0x234, 8), (0x235, 0), (0x236, 8), (0x237, 2), (0x238, 6), (0x239, 34), (0x23a, 34),
     (0x23b, 34), (0x23c, 42), (0x23d, 42), (0x23e, 34), (0x23f, 2), (0x240, 10), (0x241, 10),
-    (0x242, 26), (0x243, 10), (0x244, 10), (0x245, 74), (0x246, 10), (0x247, 1), (0x248, 1),
-    (0x249, 1), (0x24a, 3), (0x24b, 1), (0x24c, 1), (0x2d0, 0), (0x2d1, 32), (0x2d2, 34),
+    (0x242, 26), (0x243, 10), (0x244, 10), (0x245, 74), (0x246, 10), (0x247, 128), (0x248, 128),
+    (0x249, 128), (0x24a, 3), (0x24b, 1), (0x24c, 1), (0x2d0, 0), (0x2d1, 32), (0x2d2, 34),
     (0x2d5, 2), (0x2d6, 33), (0x2d7, 33), (0x2d8, 6), (0x2e2, 0), (0x2e3, 2), (0x2e4, 3),
 ];
 
@@ -281,6 +283,11 @@ const STYLES: &[(u32, u32)] = &[
     (0x0489, BORDERLESS),
     (0x048a, BORDERLESS),
     (0x048b, BORDERLESS),
+    (0x0048, 0x0258), // buttonStyle
+    (0x0049, 0x025d), // buttonStyleSmall
+    (0x004a, 0x0258), // buttonStyleInset
+    (0x006e, 0x0269), // editTextStyle
+    (0x006b, 0x0269), // autoCompleteTextViewStyle
     (0x0077, 0x0276), // progressBarStyle
     (0x0078, BAR),    // progressBarStyleHorizontal
     (0x0079, 0x0279), // progressBarStyleSmall
@@ -290,16 +297,26 @@ const STYLES: &[(u32, u32)] = &[
 ];
 
 fn theme(flags: u8) -> Bag {
+    if flags & PLAIN != 0 {
+        let items = BTreeMap::new();
+        return Bag { parent: 0, items };
+    }
     let light = flags & LIGHT != 0;
     let mut items = BTreeMap::new();
     let mut set = |id: u32, value| items.insert(0x0101_0000 | id, value);
     for &(id, in_light, in_dark) in LOOKS {
+        // What goes over a theme leaves the colours of the app as they are.
+        if flags & OVERLAY != 0 && matches!(id, 0x0433..=0x0435 | 0x042a | 0x0451 | 0x0452 | 0x04ce)
+        {
+            continue;
+        }
         set(id, color(if light { in_light } else { in_dark }));
     }
     if flags & DARK_BAR != 0 {
         set(0x0433, color(0xff23272e));
         set(0x0434, color(0xff15171b));
-        set(0x0361, color(0xffe8eaee));
+        set(0x0431, style(0x024c)); // actionBarTheme
+        set(0x048d, style(0x024a)); // actionBarPopupTheme
     }
     set(0x0590, truth(light));
     for &(id, name) in PICTURES {
@@ -355,6 +372,16 @@ const FAINT: &[u32] = &[
 ];
 const INVERSE: &[u32] = &[0x1fa, 0x1fc, 0x207, 0x1f8, 0x20e, 0x210];
 
+/// The styles `Widget_…_Button`, the small ones, and `Widget_…_EditText`.
+const BUTTONS: &[u32] = &[
+    0x14, 0x15, 0x8b, 0x8d, 0xb6, 0xb8, 0x141, 0x143, 0x175, 0x177, 0x258, 0x25c, 0x299, 0x29d,
+    0x2d3, 0x2e0,
+];
+const SMALL_BUTTONS: &[u32] = &[0x16, 0x8c, 0xb7, 0x142, 0x176, 0x25d, 0x29e];
+const FIELDS: &[u32] = &[
+    0x23, 0x27, 0x90, 0x93, 0xbb, 0xbe, 0x147, 0x14a, 0x17b, 0x17e, 0x257, 0x269, 0x298, 0x2aa,
+];
+
 /// A style or a theme of Android's own.
 pub(crate) fn bag(id: u32) -> Option<&'static Bag> {
     static BAGS: OnceLock<HashMap<u32, Bag>> = OnceLock::new();
@@ -397,6 +424,35 @@ pub(crate) fn bag(id: u32) -> Option<&'static Bag> {
                     items: items.into(),
                 },
             );
+        }
+        for (ids, small) in [(BUTTONS, false), (SMALL_BUTTONS, true)] {
+            for &id in ids {
+                let items = [
+                    (0x0101_00d4, text("@petrel/button")),
+                    (0x0101_0034, style(0x0215)),
+                    (0x0101_0098, attribute(0x0036)),
+                    (0x0101_00af, Value::new(NUMBER, 0x11)),
+                    (0x0101_0140, points(if small { 36 } else { 48 })),
+                    (0x0101_013f, points(if small { 48 } else { 88 })),
+                    (0x0101_00e5, truth(true)),
+                    (0x0101_00da, truth(true)),
+                ];
+                let items = items.into();
+                map.insert(id, Bag { parent: 0, items });
+            }
+        }
+        for &id in FIELDS {
+            let items = [
+                (0x0101_00d4, text("@petrel/edit")),
+                (0x0101_0034, style(0x0218)),
+                (0x0101_0098, attribute(0x0351)),
+                (0x0101_00af, Value::new(NUMBER, 0x10)),
+                (0x0101_00e5, truth(true)),
+                (0x0101_00da, truth(true)),
+                (0x0101_00db, truth(true)),
+            ];
+            let items = items.into();
+            map.insert(id, Bag { parent: 0, items });
         }
         for id in [0x1f, 0x9a, 0xc5, 0x151, 0x185, 0x277, 0x2b8] {
             let items = [

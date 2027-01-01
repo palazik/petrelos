@@ -82,10 +82,13 @@ def build(keep):
         if keep:
             shutil.copytree(work / "classes", keep)
         shutil.rmtree(work / "classes/java/lang/invoke")
+        # The numbers of Android's resources are in the code that uses them.
+        for path in (work / "classes/android").glob("R*.class"):
+            path.unlink()
         classes = sorted(str(path) for path in (work / "classes").rglob("*.class"))
         (work / "classes.txt").write_text("\n".join(classes))
         subprocess.run(
-            ["d8", "--release", "--min-api", "26", "--lib", str(java), "--output", folder, f"@{work / 'classes.txt'}"],
+            ["d8", "--release", "--min-api", "34", "--lib", str(java), "--output", folder, f"@{work / 'classes.txt'}"],
             check=True,
         )
         shutil.copyfile(work / "classes.dex", HERE / "runtime.dex")

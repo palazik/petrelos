@@ -81,6 +81,22 @@ public final class Math {
         return (Float.floatToRawIntBits(v) >> 23 & 0xff) - 127;
     }
 
+    public static double nextAfter(double from, double to) { return to > from ? nextUp(from) : to < from ? -nextUp(-from) : from == to ? to : Double.NaN; }
+    public static float nextAfter(float from, double to) { return to > from ? nextUp(from) : to < from ? -nextUp(-from) : from == to ? (float) to : Float.NaN; }
+
+    /** What is left after dividing by the nearest whole number of times; of two as near, the even one. */
+    public static double IEEEremainder(double a, double b) {
+        if (a != a || b != b || Double.isInfinite(a) || b == 0) return Double.NaN;
+        if (Double.isInfinite(b)) return a;
+        double by = abs(b), rest = abs(a) % (by + by);
+        if (Double.isInfinite(by + by)) rest = abs(a);
+        if (rest > by / 2) {
+            rest -= by;
+            if (rest >= by / 2) rest -= by;
+        }
+        return a < 0 || 1 / a < 0 ? -rest : rest;
+    }
+
     public static double nextUp(double v) {
         if (v != v || v == Double.POSITIVE_INFINITY) return v;
         long bits = Double.doubleToRawLongBits(v + 0.0);

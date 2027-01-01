@@ -38,6 +38,8 @@ public final class Host {
     public static native void finish();
     public static native void problem(String text);
     public static native String describe(Throwable error);
+    /** For `info`: "1" if there is a way to the internet. */
+    public static final int INFO_ONLINE = 3;
     public static native String info(int what);
 
     /** Settings: `kind` is -1 for none, 0 for an old number, 1 text, 2 many texts, 3 to 6 typed numbers. */

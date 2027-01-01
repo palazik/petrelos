@@ -8,6 +8,7 @@ mod host;
 mod lang;
 mod reflect;
 pub(super) mod resources;
+mod secret;
 mod text;
 
 /// The native for a method of ours that has no code.
@@ -19,6 +20,7 @@ pub(super) fn find(class: &str, name: &str, shape: &str) -> Option<Native> {
         "java/lang/Class" | "petrel/Members" => reflect::find(name),
         "petrel/Host" => host::find(name),
         "petrel/Draw" => draw::find(name),
+        "petrel/Secret" => secret::find(name),
         _ => lang::find(class, name, shape),
     }
 }

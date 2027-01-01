@@ -139,7 +139,9 @@ impl Vm {
             }
             self.current = i;
             let before = self.spent;
-            let ended = self.run(if main { 20 * TURN } else { TURN });
+            let long = main && self.places.is_none();
+            let ended = self.run(if long { 20 * TURN } else { TURN });
+            self.look(i);
             let thread = self.threads[i].as_mut().ok_or(BAD)?;
             match ended {
                 Ok(Ended::Turn) => thread.state = State::Ready,
@@ -149,19 +151,42 @@ impl Vm {
                     thread.permit &= !permit;
                 }
                 Ok(Ended::Over) => self.end(i),
-                Err(stop) => return Err(self.describe(stop)),
+                Err(stop) => {
+                    let text = self.describe(stop);
+                    return Err(text + &self.trail(i));
+                }
             }
             if main && self.threads[0].is_none() {
                 return Err("its main thread ended".into());
             }
             if main {
                 if self.spent - behind > self.budget {
-                    return Err("step limit".into());
+                    return Err("step limit".to_owned() + &self.trail(i));
                 }
             } else {
                 behind += self.spent - before;
             }
         }
+    }
+
+    fn look(&mut self, i: usize) {
+        if let (Some(places), Some(thread)) = (&mut self.places, &self.threads[i]) {
+            let path = thread.frames.iter().rev().take(40);
+            *places.entry(path.map(|f| f.method).collect()).or_default() += 1;
+        }
+    }
+
+    /// Where a thread is, for the lists of problems.
+    fn trail(&self, i: usize) -> String {
+        let frames = self.threads.get(i).into_iter().flatten();
+        let places = frames.flat_map(|t| t.frames.iter().rev().take(24));
+        let mut out = String::new();
+        for frame in places {
+            let method = &self.methods[frame.method as usize];
+            let class = class::plain(&self.classes[method.class as usize].name);
+            out += &format!("\n\tat {class}.{}", method.name);
+        }
+        out
     }
 
     fn end(&mut self, i: usize) {

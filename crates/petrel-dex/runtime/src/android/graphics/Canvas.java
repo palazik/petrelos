@@ -10,6 +10,7 @@ public class Canvas {
         FULL_COLOR_LAYER_SAVE_FLAG = 8, CLIP_TO_LAYER_SAVE_FLAG = 16, ALL_SAVE_FLAG = 31;
 
     public enum EdgeType { BW, AA }
+    public enum VertexMode { TRIANGLES, TRIANGLE_STRIP, TRIANGLE_FAN }
 
     /** Not for apps: what the machine gets. */
     public Peer petrel;
@@ -33,6 +34,16 @@ public class Canvas {
         out.height = height;
         return out;
     }
+
+    /** Begins to remember something of this size. */
+    public void petrelStart(int width, int height) {
+        petrel = Draw.onScreen(width, height);
+        this.width = width;
+        this.height = height;
+    }
+
+    /** Draws what was remembered on another canvas. False if that is turned or faint, and nothing was drawn. */
+    public boolean petrelPlay(Canvas on) { return Draw.play(on.petrel, petrel); }
 
     public void setBitmap(Bitmap bitmap) {
         if (bitmap == null) {
@@ -172,6 +183,8 @@ public class Canvas {
     public boolean quickReject(RectF box, EdgeType type) { return quickReject(box); }
     public boolean quickReject(RectF box) { return quickReject(box.left, box.top, box.right, box.bottom); }
 
+    public boolean quickReject(Path path) { return quickReject(path, EdgeType.AA); }
+
     public boolean quickReject(Path path, EdgeType type) {
         RectF box = new RectF();
         path.computeBounds(box, false);
@@ -249,6 +262,13 @@ public class Canvas {
         if (wedge) path.moveTo((l + r) / 2, (t + b) / 2);
         Draw.addArc(path.petrel, l, t, r, b, start, sweep, wedge);
         if (wedge) path.close();
+        drawPath(path, paint);
+    }
+
+    public void drawDoubleRoundRect(RectF outer, float[] radii, RectF inner, float[] innerRadii, Paint paint) {
+        Path path = new Path();
+        path.addRoundRect(outer, radii, Path.Direction.CW);
+        path.addRoundRect(inner, innerRadii, Path.Direction.CCW);
         drawPath(path, paint);
     }
 
@@ -353,6 +373,35 @@ public class Canvas {
     public void drawText(CharSequence text, int start, int end, float x, float y, Paint paint) { text(Paint.plain(text, start, end), 0, end - start, x, y, paint); }
     public void drawTextRun(CharSequence text, int start, int end, int from, int to, float x, float y, boolean rtl, Paint paint) { drawText(text, start, end, x, y, paint); }
     public void drawTextRun(char[] text, int start, int count, int from, int all, float x, float y, boolean rtl, Paint paint) { drawText(text, start, count, x, y, paint); }
+
+    /** Each triangle in one colour, the middle of those at its corners; pictures are not bent. */
+    public void drawVertices(VertexMode mode, int count, float[] places, int at, float[] texture, int textureAt, int[] colors, int colorAt, short[] order, int orderAt, int orderCount, Paint paint) {
+        int n = order != null ? orderCount : count / 2;
+        Path path = new Path();
+        Paint how = colors == null ? paint : new Paint(paint);
+        for (int i = 0; i + 2 < n; i += mode == VertexMode.TRIANGLES ? 3 : 1) {
+            int a = mode == VertexMode.TRIANGLE_FAN ? 0 : i, b = i + 1, c = i + 2;
+            if (order != null) {
+                a = order[orderAt + a] & 0xffff;
+                b = order[orderAt + b] & 0xffff;
+                c = order[orderAt + c] & 0xffff;
+            }
+            path.rewind();
+            path.moveTo(places[at + 2 * a], places[at + 2 * a + 1]);
+            path.lineTo(places[at + 2 * b], places[at + 2 * b + 1]);
+            path.lineTo(places[at + 2 * c], places[at + 2 * c + 1]);
+            path.close();
+            if (colors != null) {
+                int x = colors[colorAt + a], y = colors[colorAt + b], z = colors[colorAt + c], mixed = 0;
+                for (int shift = 0; shift < 32; shift += 8) mixed |= ((x >>> shift & 255) + (y >>> shift & 255) + (z >>> shift & 255)) / 3 << shift;
+                how.setColor(mixed);
+            }
+            drawPath(path, how);
+        }
+    }
+
+    public void drawPosText(char[] text, int start, int count, float[] places, Paint paint) { drawPosText(new String(text, start, count), places, paint); }
+    public void drawPatch(NinePatch patch, RectF to, Paint paint) { patch.draw(this, new Rect((int) to.left, (int) to.top, (int) to.right, (int) to.bottom), paint); }
 
     public void drawPosText(String text, float[] places, Paint paint) {
         for (int i = 0; i < text.length(); i++) drawText(text, i, i + 1, places[2 * i], places[2 * i + 1], paint);

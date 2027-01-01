@@ -37,6 +37,8 @@ pub(super) struct Host {
     pub toast: Option<String>,
     pub vibrator: Option<Box<dyn FnMut(u64) + Send>>,
     pub keyboard: bool,
+    /// Whether there is a way to the internet for apps.
+    pub online: bool,
     pub finished: bool,
     /// The last time that was given out in nanoseconds. Each one is later than that before.
     pub nanos: i64,
@@ -78,6 +80,7 @@ impl Host {
             toast: None,
             vibrator: None,
             keyboard: false,
+            online: false,
             finished: false,
             nanos: 0,
         })

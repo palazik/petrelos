@@ -78,6 +78,42 @@ public final class Long extends Number implements Comparable<Long> {
         return minus ? value : -value;
     }
 
+    public static long parseUnsignedLong(String text) { return parseUnsignedLong(text, 10); }
+
+    public static long parseUnsignedLong(String text, int radix) {
+        if (text == null) throw new NumberFormatException("s == null");
+        int i = text.startsWith("+") ? 1 : 0, end = text.length();
+        if (i == end) throw wrong(text);
+        long value = 0, most = divideUnsigned(-1, radix);
+        for (; i < end; i++) {
+            int digit = Character.digit(text.charAt(i), radix);
+            if (digit < 0 || compareUnsigned(value, most) > 0) throw wrong(text);
+            value *= radix;
+            if (compareUnsigned(value, -1 - digit) > 0) throw wrong(text);
+            value += digit;
+        }
+        return value;
+    }
+
+    public static String toUnsignedString(long value) { return toUnsignedString(value, 10); }
+
+    public static String toUnsignedString(long value, int radix) {
+        if (value >= 0) return toString(value, radix);
+        return toString(divideUnsigned(value, radix), radix) + Character.forDigit((int) remainderUnsigned(value, radix), radix);
+    }
+
+    public static Long getLong(String name) { return getLong(name, null); }
+    public static Long getLong(String name, long or) { return getLong(name, Long.valueOf(or)); }
+    public static Long getLong(String name, Long or) {
+        String text = name == null || name.isEmpty() ? null : System.getProperty(name);
+        if (text == null) return or;
+        try {
+            return decode(text);
+        } catch (NumberFormatException e) {
+            return or;
+        }
+    }
+
     public static Long decode(String text) {
         boolean minus = text.startsWith("-");
         String rest = minus || text.startsWith("+") ? text.substring(1) : text;

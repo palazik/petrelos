@@ -167,8 +167,13 @@ public final class Character implements java.io.Serializable, Comparable<Charact
         return 0x10000 + (high - 0xd800 << 10) + low - 0xdc00;
     }
 
+    public static boolean isIdentifierIgnorable(char c) { return isIdentifierIgnorable((int) c); }
+    public static boolean isIdentifierIgnorable(int c) { return c <= 8 || c >= 0xe && c <= 0x1b || c >= 0x7f && c <= 0x9f || getType(c) == 16; }
+
     public static char[] toChars(int point) {
-        return toString(point).toCharArray();
+        if (!isValidCodePoint(point)) throw new IllegalArgumentException("Not a valid Unicode code point: 0x" + Integer.toHexString(point));
+        if (point < 0x10000) return new char[] {(char) point};
+        return new char[] {(char) (0xd800 + (point - 0x10000 >> 10)), (char) (0xdc00 + (point - 0x10000 & 0x3ff))};
     }
 
     public static int toChars(int point, char[] out, int at) {

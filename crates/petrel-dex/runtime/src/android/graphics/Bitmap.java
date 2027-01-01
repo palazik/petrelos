@@ -32,6 +32,10 @@ public final class Bitmap implements android.os.Parcelable {
         alpha = config != Config.RGB_565;
     }
 
+    /** What a picture with parts to stretch says about them, or null. */
+    public byte[] petrelChunk;
+    public byte[] getNinePatchChunk() { return petrelChunk; }
+
     /** A picture from a file, or null if there was none. */
     public static Bitmap petrelOf(Peer peer, boolean mutable, int density) {
         if (peer == null) return null;

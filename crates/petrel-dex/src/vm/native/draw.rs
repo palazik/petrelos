@@ -60,7 +60,8 @@ fn canvas_native(name: &str) -> Option<Native> {
         },
         "save" => |vm, a| Ok(vm.canvas(a[0])?.save()),
         "restore" => |vm, a| Ok(vm.canvas(a[0])?.restore().into()),
-        "depth" => |vm, a| Ok(vm.canvas(a[0])?.depth() as i64),
+        // A canvas on which nothing was saved has one already.
+        "depth" => |vm, a| Ok(vm.canvas(a[0])?.depth() as i64 + 1),
         "fade" => |vm, a| {
             vm.canvas(a[0])?.fade(f(a, 1));
             Ok(0)
@@ -128,7 +129,7 @@ fn canvas_native(name: &str) -> Option<Native> {
             let list = std::mem::take(&mut canvas.list);
             let played = vm.play(a[0], &list);
             vm.canvas(a[1])?.list = list;
-            played.map(|()| 0)
+            played.map(i64::from)
         },
         // Shows what a canvas has collected.
         "show" => |vm, a| {

@@ -7,7 +7,8 @@ import petrel.Draw;
 public class Paint {
     public static final int ANTI_ALIAS_FLAG = 1, FILTER_BITMAP_FLAG = 2, DITHER_FLAG = 4, UNDERLINE_TEXT_FLAG = 8,
         STRIKE_THRU_TEXT_FLAG = 16, FAKE_BOLD_TEXT_FLAG = 32, LINEAR_TEXT_FLAG = 64, SUBPIXEL_TEXT_FLAG = 128,
-        EMBEDDED_BITMAP_TEXT_FLAG = 1024, HINTING_OFF = 0, HINTING_ON = 1, CURSOR_BEFORE = 1, CURSOR_AFTER = 0;
+        EMBEDDED_BITMAP_TEXT_FLAG = 1024, HINTING_OFF = 0, HINTING_ON = 1, CURSOR_AFTER = 0, CURSOR_AT_OR_AFTER = 1, CURSOR_BEFORE = 2,
+        CURSOR_AT_OR_BEFORE = 3, CURSOR_AT = 4, DIRECTION_LTR = 0, DIRECTION_RTL = 1, START_HYPHEN_EDIT_NO_EDIT = 0, END_HYPHEN_EDIT_NO_EDIT = 0;
 
     public enum Style { FILL, STROKE, FILL_AND_STROKE }
     public enum Cap { BUTT, ROUND, SQUARE }
@@ -222,6 +223,11 @@ public class Paint {
     }
 
     public void clearShadowLayer() { shadow = 0; }
+    public boolean hasShadowLayer() { return shadow != 0; }
+    public float getShadowLayerRadius() { return shadowRadius; }
+    public float getShadowLayerDx() { return shadowX; }
+    public float getShadowLayerDy() { return shadowY; }
+    public int getShadowLayerColor() { return shadow; }
     int shadow() { return shadow; }
     float shadowX() { return shadowX; }
     float shadowY() { return shadowY; }
@@ -247,6 +253,15 @@ public class Paint {
     public Locale getTextLocale() { return locale; }
     public void setTextLocale(Locale locale) { this.locale = locale; }
     public void setTextLocales(android.os.LocaleList list) { locale = list.get(0); }
+    public android.os.LocaleList getTextLocales() { return new android.os.LocaleList(locale); }
+    public float getWordSpacing() { return 0; }
+    public void setWordSpacing(float spacing) {}
+    public int getStartHyphenEdit() { return 0; }
+    public int getEndHyphenEdit() { return 0; }
+    public void setStartHyphenEdit(int edit) {}
+    public void setEndHyphenEdit(int edit) {}
+    public Rasterizer getRasterizer() { return null; }
+    public Rasterizer setRasterizer(Rasterizer rasterizer) { return rasterizer; }
     public String getFontFeatureSettings() { return features; }
     public void setFontFeatureSettings(String settings) { features = settings; }
     public String getFontVariationSettings() { return null; }
@@ -262,6 +277,8 @@ public class Paint {
     public float getFontSpacing() { return descent() - ascent(); }
     public float getUnderlinePosition() { return getTextSize() * 0.1f; }
     public float getUnderlineThickness() { return getTextSize() * 0.05f; }
+    public float getStrikeThruPosition() { return getTextSize() * -0.28f; }
+    public float getStrikeThruThickness() { return getTextSize() * 0.05f; }
 
     public FontMetrics getFontMetrics() {
         FontMetrics out = new FontMetrics();
@@ -310,6 +327,39 @@ public class Paint {
     }
 
     public float getRunAdvance(CharSequence text, int start, int end, int from, int to, boolean rtl, int offset) { return measureText(text, start, offset); }
+    public float getRunAdvance(char[] text, int start, int end, int from, int to, boolean rtl, int offset) { return measureText(text, start, offset - start); }
+    public int getOffsetForAdvance(char[] text, int start, int end, int from, int to, boolean rtl, float advance) { return start + breakText(text, start, end - start, advance, null); }
+
+    /** The place between two letters that is nearest to a width. */
+    public int getOffsetForAdvance(CharSequence text, int start, int end, int from, int to, boolean rtl, float advance) {
+        int at = start + breakText(text, start, end, true, advance, null);
+        if (at >= end) return end;
+        int next = at + Character.charCount(Character.codePointAt(text, at));
+        return advance - measureText(text, start, at) > measureText(text, start, next) - advance ? next : at;
+    }
+
+    public float getTextRunAdvances(char[] text, int start, int count, int from, int all, boolean rtl, float[] out, int at) {
+        if (out != null) {
+            float[] widths = new float[count];
+            getTextWidths(text, start, count, widths);
+            System.arraycopy(widths, 0, out, at, count);
+        }
+        return measureText(text, start, count);
+    }
+
+    public int getTextRunCursor(char[] text, int start, int count, boolean rtl, int offset, int where) {
+        return start + getTextRunCursor(new String(text, start, count), 0, count, rtl, offset - start, where);
+    }
+
+    /** The next or the last place where a cursor may be, or whether it may be here. */
+    public int getTextRunCursor(CharSequence text, int start, int end, boolean rtl, int offset, int where) {
+        boolean here = offset == start || offset == end || android.text.Clusters.borders(text, offset);
+        if (where == CURSOR_AT) return here ? offset : -1;
+        if (here && (where == CURSOR_AT_OR_AFTER || where == CURSOR_AT_OR_BEFORE)) return offset;
+        return where < CURSOR_BEFORE ? Math.min(end, android.text.Clusters.after(text, offset)) : Math.max(start, android.text.Clusters.before(text, offset));
+    }
+
+    public int getTextRunCursor(String text, int start, int end, boolean rtl, int offset, int where) { return getTextRunCursor((CharSequence) text, start, end, rtl, offset, where); }
 
     public int getTextWidths(String text, float[] out) { return getTextWidths(text, 0, text.length(), out); }
     public int getTextWidths(char[] text, int start, int count, float[] out) { return getTextWidths(new String(text, start, count), out); }

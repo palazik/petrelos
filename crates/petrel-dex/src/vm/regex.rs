@@ -98,6 +98,35 @@ enum Node {
     Whole(Box<Node>),
 }
 
+impl Node {
+    /// How many units it takes at least and at most.
+    fn width(&self) -> (usize, usize) {
+        match self {
+            Node::Unit(..) => (1, 1),
+            Node::Set(..) => (1, 2),
+            Node::Back(..) => (0, usize::MAX),
+            Node::Group(_, node) | Node::Whole(node) => node.width(),
+            Node::Row(all) => all.iter().map(Node::width).fold((0, 0), |a, b| {
+                (a.0.saturating_add(b.0), a.1.saturating_add(b.1))
+            }),
+            Node::Either(all) => all
+                .iter()
+                .map(Node::width)
+                .reduce(|a, b| (a.0.min(b.0), a.1.max(b.1)))
+                .unwrap_or_default(),
+            Node::Repeat(node, from, to, _) => {
+                let (least, most) = node.width();
+                let to = to.map_or(usize::MAX, |to| to as usize);
+                (
+                    least.saturating_mul(*from as usize),
+                    most.saturating_mul(to),
+                )
+            }
+            _ => (0, 0),
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Greed {
     Most,
@@ -130,7 +159,8 @@ enum Step {
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Kind {
     Ahead(bool),
-    Behind(bool),
+    /// Whether it must not match, and how many units it can take.
+    Behind(bool, usize, usize),
     Whole,
 }
 
@@ -745,7 +775,10 @@ impl Pattern {
             }
             Node::Look(node, behind, not) => {
                 let kind = if *behind {
-                    Kind::Behind(*not)
+                    {
+                        let (least, most) = node.width();
+                        Kind::Behind(*not, least, most)
+                    }
                 } else {
                     Kind::Ahead(*not)
                 };
@@ -992,9 +1025,11 @@ impl Run<'_> {
         let (found, not) = match kind {
             Kind::Whole => return self.go(pc, at, depth + 1),
             Kind::Ahead(not) => (self.go(pc, at, depth + 1)?.is_some(), not),
-            Kind::Behind(not) => {
+            Kind::Behind(not, least, most) => {
                 let mut found = false;
-                for from in (self.start..=at).rev() {
+                let first = self.start.max(at.saturating_sub(most));
+                let last = at.checked_sub(least).map_or(0, |last| last + 1);
+                for from in (first..last).rev() {
                     if self.go(pc, from, depth + 1)? == Some(at) {
                         found = true;
                         break;
@@ -1035,6 +1070,23 @@ mod tests {
             _ => "-".into(),
         };
         Some(found.chunks(2).map(part).collect())
+    }
+
+    #[test]
+    fn what_is_behind_is_found_quickly() {
+        let text = "[a](b) ".repeat(20_000);
+        let units: Vec<u16> = text.encode_utf16().collect();
+        let pattern: Vec<u16> = r"(?<!`)\[(.+?)\]\(date: ?(\d+)\)(?!`)"
+            .encode_utf16()
+            .collect();
+        let pattern = Pattern::new(&pattern, 0).unwrap();
+        let mut steps = 0;
+        let found = pattern.search(&units[..700], 0, 0..700, 0, &mut steps);
+        assert!(found.unwrap().is_none());
+        assert!(steps < 1_000_000, "{steps}");
+        assert_eq!(find("(?<=ab?c*)x", 0, "zx abccx").unwrap(), ["x"]);
+        assert_eq!(find("(?<!ab|c)x", 0, "abx cx dx").unwrap(), ["x"]);
+        assert!(find("(?<=aaa)x", 0, "aax").is_none());
     }
 
     #[test]

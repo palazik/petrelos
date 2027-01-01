@@ -79,8 +79,12 @@ public final class Integer extends Number implements Comparable<Integer> {
         return valueOf((int) Long.decode(text).longValue());
     }
 
-    public static Integer getInteger(String name) { return null; }
-    public static Integer getInteger(String name, int or) { return or; }
+    public static Integer getInteger(String name) { return getInteger(name, null); }
+    public static Integer getInteger(String name, int or) { return getInteger(name, Integer.valueOf(or)); }
+    public static Integer getInteger(String name, Integer or) {
+        Long value = Long.getLong(name, (Long) null);
+        return value == null ? or : valueOf(value.intValue());
+    }
 
     public static String toString(int value, int radix) { return Long.toString(value, radix); }
     public static String toHexString(int value) { return Long.power(value & 0xffffffffL, 4); }

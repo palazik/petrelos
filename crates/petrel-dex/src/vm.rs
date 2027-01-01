@@ -100,6 +100,8 @@ struct Links {
 const EASY: atomic::Ordering = atomic::Ordering::Relaxed;
 
 pub struct Vm {
+    /// Where the first thread was found at the end of its turns, if somebody counts.
+    places: Option<HashMap<Vec<u32>, u64>>,
     apk: Apk,
     program: Program,
     /// The number of the first method of each file.
@@ -193,6 +195,7 @@ impl Vm {
             frames: vec![],
             instructions: 0,
             spent: 0,
+            places: None,
             budget: 400_000_000,
             now: 0,
             ticking: false,

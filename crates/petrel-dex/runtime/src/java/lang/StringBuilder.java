@@ -101,6 +101,8 @@ public final class StringBuilder implements java.io.Serializable, Appendable, Ch
     public StringBuilder insert(int at, Object value) { return insert(at, String.valueOf(value)); }
     public StringBuilder insert(int at, CharSequence text) { return insert(at, String.valueOf(text)); }
     public StringBuilder insert(int at, char[] units) { return insert(at, String.valueOf(units)); }
+    public StringBuilder insert(int at, CharSequence text, int from, int to) { return insert(at, String.valueOf(text).substring(from, to)); }
+    public StringBuilder insert(int at, char[] units, int from, int count) { return insert(at, new String(units, from, count)); }
     public StringBuilder insert(int at, char value) { return insert(at, String.valueOf(value)); }
     public StringBuilder insert(int at, boolean value) { return insert(at, String.valueOf(value)); }
     public StringBuilder insert(int at, int value) { return insert(at, String.valueOf(value)); }

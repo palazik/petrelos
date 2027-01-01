@@ -30,8 +30,8 @@ public final class Draw {
     public static native void text(Peer canvas, Object text, int from, int to, float x, float y, int[] paint, Object[] more);
     public static native float textWidth(Object text, int from, int to, int[] paint);
     public static native Peer textPath(Object text, int from, int to, float x, float y, int[] paint);
-    /** Puts what one canvas has collected on another one. */
-    public static native void play(Peer canvas, Peer from);
+    /** Puts what one canvas has collected on another one. False if that is turned or faint. */
+    public static native boolean play(Peer canvas, Peer from);
     public static native void show(Peer canvas);
 
     public static native Peer newPath();
