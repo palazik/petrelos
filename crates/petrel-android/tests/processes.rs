@@ -134,11 +134,33 @@ fn an_app_runs_saves_and_goes_on() {
     text(&mut android, "Count 1");
     android.pass(tap(button));
     text(&mut android, "Count 2");
-    // Its card is thrown away, and it is opened again.
-    android.pass(vec![AndroidCommand::Stop(2)]);
-    std::thread::sleep(Duration::from_millis(400));
+    // Its card is thrown away, and it is opened again at once.
+    for count in 3..8 {
+        android.pass(tap(button));
+        android.pass(vec![AndroidCommand::Stop(2)]);
+        android.pass(start("Counter.apk"));
+        text(&mut android, &format!("Count {count}"));
+    }
+}
+
+#[test]
+fn an_app_that_is_left_before_it_has_started_starts() {
+    let place = Place::new("left");
+    place.put("Counter.apk");
+    let mut android = place.android();
+    let show = |seen| AndroidCommand::Show { slot: 2, seen };
     android.pass(start("Counter.apk"));
-    text(&mut android, "Count 2");
+    android.pass(vec![show(false)]);
+    text(&mut android, "Count 0");
+    android.pass(vec![show(true)]);
+    let button = text_of_button(&mut android, &place);
+    android.pass(tap(button));
+    text(&mut android, "Count 1");
+    // And one that is closed before it has started does no harm.
+    android.pass(start("Counter.apk"));
+    android.pass(vec![AndroidCommand::Stop(2)]);
+    android.pass(start("Counter.apk"));
+    text(&mut android, "Count 1");
 }
 
 #[test]
@@ -181,12 +203,14 @@ fn an_installed_app_does_not_need_its_file_and_leaves_nothing() {
     let apps = place.0.join("root/apps");
     assert_eq!(apps.read_dir().unwrap().count(), 1);
 
+    // It is closed, and has not saved everything yet when it is uninstalled.
+    android.pass(tap(button));
+    android.pass(vec![AndroidCommand::Stop(2)]);
     android.pass(vec![AndroidCommand::Uninstall {
         slot: 2,
         package: package.clone(),
     }]);
     assert_eq!(apps.read_dir().unwrap().count(), 0);
-    std::thread::sleep(Duration::from_millis(400));
     place.put("Counter.apk");
     assert_eq!(
         installed(&mut android, "/home/Counter.apk", &package).unwrap(),

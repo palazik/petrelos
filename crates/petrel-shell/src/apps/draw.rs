@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Drawing with as many fingers as there are. A drawing can be saved to Files as a picture.
+//! Drawing with as many fingers as there are. A drawing can be saved to Files as a picture, and it
+//! outlives a restart of the interface.
+
+use std::fmt::Write;
 
 use petrel_motion::Spring;
 use petrel_render::{Align, Color, Look, Rect, rgb};
@@ -36,6 +39,52 @@ struct Stroke {
     /// How much of it is there. Taken back, it runs backwards to its beginning.
     shown: Spring,
     finger: Option<usize>,
+    /// The same in words, made once it is done.
+    words: String,
+}
+
+impl Stroke {
+    /// Its colour and the points in tenths: where, and how wide.
+    fn write(&mut self) {
+        let tenths = |value: f32| (value * 10.0).round() as i32;
+        self.words = self.color.to_string();
+        for p in &self.points {
+            let (x, y, wide) = (tenths(p.x), tenths(p.y), tenths(p.wide));
+            let _ = write!(self.words, " {x} {y} {wide}");
+        }
+        self.words.push('\n');
+    }
+
+    /// None if it is not one.
+    fn read(words: &str) -> Option<Self> {
+        let mut numbers = words.split(' ').map(|word| word.parse::<i32>().ok());
+        let color = usize::try_from(numbers.next()??).ok()?;
+        let numbers: Vec<i32> = numbers.collect::<Option<_>>()?;
+        let (points, rest) = numbers.as_chunks::<3>();
+        let fine =
+            |p: &[i32; 3]| p[0].abs() < 9000 && p[1].abs() < 9000 && (1..400).contains(&p[2]);
+        if color >= COLORS.len()
+            || points.is_empty()
+            || !rest.is_empty()
+            || !points.iter().all(fine)
+        {
+            return None;
+        }
+        let points = points.iter().map(|p| {
+            let [x, y, wide] = p.map(|value| value as f32 / 10.0);
+            Point { x, y, wide }
+        });
+        let mut stroke = Self {
+            points: points.collect(),
+            color,
+            wide: 0.0,
+            shown: Spring::new(1.0, 0.5, 1.0),
+            finger: None,
+            words: String::new(),
+        };
+        stroke.write();
+        Some(stroke)
+    }
 }
 
 pub(crate) struct Draw {
@@ -194,6 +243,23 @@ fn color(ui: &Ui, i: usize) -> Color {
 }
 
 impl App for Draw {
+    fn keep(&self) -> String {
+        let all = self.strokes.iter();
+        let there = all.filter(|stroke| stroke.shown.target() > 0.0);
+        there.map(|stroke| stroke.words.as_str()).collect()
+    }
+
+    fn restore(&mut self, kept: &str) {
+        let mut room = MOST;
+        for stroke in kept.lines().filter_map(Stroke::read) {
+            let Some(left) = room.checked_sub(stroke.points.len()) else {
+                break;
+            };
+            room = left;
+            self.strokes.push(stroke);
+        }
+    }
+
     fn show(&mut self, ui: &mut Ui) {
         self.listen(ui);
         let t = ui.theme;
@@ -212,6 +278,7 @@ impl App for Draw {
                         wide: WIDTHS[self.wide],
                         shown: Spring::new(1.0, 0.5, 1.0),
                         finger: Some(s.finger),
+                        words: String::new(),
                     };
                     Self::add(&mut stroke, s.x, s.y);
                     self.strokes.push(stroke);
@@ -225,6 +292,7 @@ impl App for Draw {
                 Phase::Up | Phase::Cancel => {
                     if let Some(stroke) = self.strokes.iter_mut().find(own) {
                         stroke.finger = None;
+                        stroke.write();
                     }
                 }
                 _ => {}
@@ -356,6 +424,7 @@ impl App for Draw {
                 wide,
                 shown: Spring::new(1.0, 0.5, 1.0),
                 finger: None,
+                words: String::new(),
             };
             for step in 0..60 {
                 let t = step as f32 / 59.0;
@@ -379,6 +448,7 @@ mod tests {
             wide: 7.0,
             shown: Spring::new(1.0, 0.5, 1.0),
             finger: None,
+            words: String::new(),
         };
         for (x, y) in [(10.0, 10.0), (50.0, 12.0), (80.0, 60.0), (81.0, 60.2)] {
             Draw::add(&mut stroke, x, y);
@@ -388,5 +458,29 @@ mod tests {
         }
         let last = stroke.points.last().unwrap();
         assert_eq!((last.x, last.y), (80.0, 60.0));
+    }
+
+    #[test]
+    fn a_drawing_comes_back() {
+        let mut stroke = Stroke::read("2 10 20 30 -15 8000 5").unwrap();
+        assert_eq!((stroke.color, stroke.points.len()), (2, 2));
+        assert_eq!((stroke.points[1].x, stroke.points[1].wide), (-1.5, 0.5));
+        stroke.write();
+        assert_eq!(stroke.words, "2 10 20 30 -15 8000 5\n");
+        for bad in [
+            "",
+            "1",
+            "9 1 1 10",
+            "1 2 3",
+            "1 a 2 3",
+            "-1 1 1 10",
+            "1 1 1 0",
+            "1 99999 1 9",
+        ] {
+            assert!(Stroke::read(bad).is_none(), "{bad}");
+        }
+        let mut draw = Draw::new();
+        draw.restore("1 1 1 10\nrubbish\n3 5 5 20 9 9 20\n");
+        assert_eq!(draw.keep(), "1 1 1 10\n3 5 5 20 9 9 20\n");
     }
 }

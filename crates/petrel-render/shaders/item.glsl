@@ -31,4 +31,5 @@ layout(push_constant) uniform Screen {
     vec4 hole;   // left, top, right, bottom: what rings leave out, because something covers it
     float first; // the level that the picture behind begins with
     float zoom;  // how much larger than the screen it is shown
+    mat3 tone;   // what the whole screen does to all colours. It works on each item, because blending is linear
 } screen;

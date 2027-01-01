@@ -45,7 +45,7 @@ cargo run --release -p petrel-image -- build \
 - **Such an image contains the phone's firmware. Never publish it.**
 - With Wi-Fi or the battery it needs more room than test-102's `Image` has: see `kernel/README.md`. Their drivers are in `boot/modules-wifi.txt` and `boot/modules-battery.txt`, and the start file gets `extra battery` and `extra wifi` at its end. Folders in `--system` stay folders: the Wi-Fi firmware belongs in `peach/` and `wlan/`.
 - PID 1 starts a program again when it ends. After five failures in a minute it gives up, and restarts the phone twenty seconds later, unless a PC is connected. It does the same if a driver group fails.
-- If the interface shows no sign of life for 20 seconds, PID 1 stops it and starts it again.
+- If the interface shows no sign of life for 20 seconds, PID 1 stops it and starts it again. The first sign after a start may take 40 seconds. After five times in a row without two minutes of work in between it gives up, as above.
 - The phone's clock cannot be set and counts from an unknown start. `petrel.clock` is how far it is behind the real time. It was the same in four starts, to within a second. To find it, compare `setting system clock to` in PetrelOS' kernel log with the PC's time.
 - `petrel.zone` is the local time's distance from UTC.
 

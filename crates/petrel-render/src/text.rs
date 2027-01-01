@@ -68,7 +68,8 @@ pub struct Text {
     base: Font,
     outlines: FontRef<'static>,
     styles: HashMap<Face, Style>,
-    runs: HashMap<(Face, String), Run>,
+    /// In two steps, because a pair could only be looked up with a copy of the text, in every frame.
+    runs: HashMap<Face, HashMap<String, Run>>,
     slots: HashMap<Key, Option<Slot>>,
     pub(crate) pixels: Vec<u8>,
     /// Rows that changed since the atlas was last sent to the GPU.
@@ -117,7 +118,7 @@ impl Text {
             self.rows.clear();
             self.full = false;
         }
-        if self.runs.len() > 2000 {
+        if self.runs.values().map(HashMap::len).sum::<usize>() > 2000 {
             self.runs.clear();
         }
     }
@@ -133,12 +134,13 @@ impl Text {
     }
 
     pub(crate) fn run(&mut self, face: Face, text: &str) -> &Run {
-        let key = (face, text.to_owned());
-        if !self.runs.contains_key(&key) {
+        let known = self.runs.get(&face);
+        if !known.is_some_and(|runs| runs.contains_key(text)) {
             let run = shape_line(&self.style(face).font, text);
-            self.runs.insert(key.clone(), run);
+            let runs = self.runs.entry(face).or_default();
+            runs.insert(text.to_owned(), run);
         }
-        &self.runs[&key]
+        &self.runs[&face][text]
     }
 
     /// The width of a line at a font size.

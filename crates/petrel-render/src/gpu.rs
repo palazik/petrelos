@@ -4,12 +4,13 @@
 use std::mem::size_of;
 use std::ops::Range;
 use std::slice;
+use std::sync::Arc;
 
 use ash::{Device, Instance, prelude::VkResult, vk};
 
 use crate::paper::{Land, Paper};
 use crate::plan::{HALF, Planner, QUARTER, Source};
-use crate::scene::{Item, PLATE, Photo, Scene};
+use crate::scene::{Item, PLATE, Photo, Scene, Tone};
 use crate::sheet::{HIGH, WIDE};
 use crate::text::{ATLAS, TALL, Text};
 
@@ -80,6 +81,25 @@ struct Screen {
     hole: [f32; 4],
     first: f32,
     zoom: f32,
+    /// The shader's next numbers come in fours.
+    room: [f32; 2],
+    tone: [[f32; 4]; 3],
+}
+
+/// The part of a photo that is the wallpaper, as in photo.frag.
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct Crop {
+    from: [f32; 2],
+    size: [f32; 2],
+    most: [f32; 2],
+}
+
+/// What the wallpaper shows.
+#[derive(Clone, Copy, PartialEq)]
+enum Ground {
+    Paper(Paper),
+    Photo(u64),
 }
 
 pub struct Renderer {
@@ -114,12 +134,17 @@ pub struct Renderer {
     shrink: vk::Pipeline,
     soften: vk::Pipeline,
     paint_wallpaper: vk::Pipeline,
+    paint_photo: vk::Pipeline,
+    /// Reads the photo, to make a wallpaper of it.
+    photo_set: vk::DescriptorSet,
     clock: vk::QueryPool,
     clock_period: f32,
     clock_used: [bool; SLOTS],
     started: bool,
+    /// How often the wallpaper was painted.
+    grounds: u64,
     /// What the wallpaper shows now.
-    paper: Option<Paper>,
+    ground: Option<Ground>,
 }
 
 impl Renderer {
@@ -229,6 +254,7 @@ impl Renderer {
             let shrink_frag = make.shader(include_bytes!("../shaders/shrink.frag.spv"))?;
             let soften_frag = make.shader(include_bytes!("../shaders/soften.frag.spv"))?;
             let paper_frag = make.shader(include_bytes!("../shaders/wallpaper.frag.spv"))?;
+            let photo_frag = make.shader(include_bytes!("../shaders/photo.frag.spv"))?;
             let strip = vk::PrimitiveTopology::TRIANGLE_STRIP;
             let list = vk::PrimitiveTopology::TRIANGLE_LIST;
             let items_out = make.pipeline(item_layout, item_vert, item_frag, format, strip)?;
@@ -236,7 +262,9 @@ impl Renderer {
             let shrink = make.pipeline(full_layout, full_vert, shrink_frag, DEEP, list)?;
             let soften = make.pipeline(full_layout, full_vert, soften_frag, DEEP, list)?;
             let paint_wallpaper = make.pipeline(full_layout, full_vert, paper_frag, DEEP, list)?;
+            let paint_photo = make.pipeline(full_layout, full_vert, photo_frag, DEEP, list)?;
             for shader in [
+                photo_frag,
                 item_vert,
                 item_frag,
                 full_vert,
@@ -252,7 +280,7 @@ impl Renderer {
             let per_layer = 4 * SLOTS as u32;
             let pool = device.create_descriptor_pool(
                 &vk::DescriptorPoolCreateInfo::default()
-                    .max_sets(per_layer + shrinks + 1)
+                    .max_sets(per_layer + shrinks + 2)
                     .pool_sizes(&[
                         vk::DescriptorPoolSize {
                             ty: storage,
@@ -260,7 +288,7 @@ impl Renderer {
                         },
                         vk::DescriptorPoolSize {
                             ty: sampled,
-                            descriptor_count: per_layer * 3 + shrinks + 1,
+                            descriptor_count: per_layer * 3 + shrinks + 2,
                         },
                     ]),
                 None,
@@ -343,6 +371,8 @@ impl Renderer {
             }
             let soften_set = set(shrink_set)?;
             show(soften_set, 0, small.all);
+            let photo_set = set(shrink_set)?;
+            show(photo_set, 0, plate.all);
             let clock = device.create_query_pool(
                 &vk::QueryPoolCreateInfo::default()
                     .query_type(vk::QueryType::TIMESTAMP)
@@ -375,11 +405,14 @@ impl Renderer {
                 shrink,
                 soften,
                 paint_wallpaper,
+                paint_photo,
+                photo_set,
                 clock,
                 clock_period: limits.timestamp_period,
                 clock_used: [false; SLOTS],
                 started: false,
-                paper: None,
+                grounds: 0,
+                ground: None,
             })
         }
     }
@@ -440,37 +473,18 @@ impl Renderer {
                 self.turn(commands, self.sheet.image, 0, 1, old, read);
             }
 
-            if let Some(photo) = &scene.photo {
+            // The photo for the wallpaper goes first. It is needed only once.
+            let backdrop = scene.backdrop.as_ref();
+            let missing = backdrop.filter(|photo| self.ground != Some(Ground::Photo(photo.id)));
+            if let Some(photo) = missing.or(scene.photo.as_ref()) {
                 self.send(commands, slot, photo);
             }
-            let whole = self.whole_photo();
+            self.paint_ground(commands, scene);
+            self.planner.ground = self.grounds;
+            let whole = self.shown_photo(scene);
             let most = self.small.levels.len() as u32;
             let plan = self.planner.plan_up_to(scene, whole, most);
 
-            let paper = scene
-                .paper
-                .unwrap_or_else(|| Paper::at(19.2, Land::Swells, 0.0));
-            if self.paper != Some(paper) {
-                self.paper = Some(paper);
-                self.turn(commands, self.wallpaper.image, 0, 1, L::UNDEFINED, draw);
-                self.pass(commands, self.wallpaper.levels[0], self.size, || {
-                    device.cmd_bind_pipeline(
-                        commands,
-                        vk::PipelineBindPoint::GRAPHICS,
-                        self.paint_wallpaper,
-                    );
-                    device.cmd_push_constants(
-                        commands,
-                        self.full_layout,
-                        vk::ShaderStageFlags::FRAGMENT,
-                        0,
-                        bytemuck::bytes_of(&paper),
-                    );
-                    device.cmd_draw(commands, 3, 1, 0, 0);
-                });
-                self.turn(commands, self.wallpaper.image, 0, 1, draw, read);
-                self.shrink(commands, 0, 0..self.wallpaper.levels.len() - 1);
-            }
             if !self.started {
                 self.started = true;
                 // What the shaders could read must have a valid layout, also in frames without blur.
@@ -749,6 +763,62 @@ impl Renderer {
         (self.photo.1 == u32::MAX).then_some(self.photo.0)
     }
 
+    /// The photo that the scene shows, once all of it is there.
+    fn shown_photo(&self, scene: &Scene) -> Option<u64> {
+        let wanted = scene.photo.as_ref().map(|photo| photo.id);
+        self.whole_photo().filter(|there| Some(*there) == wanted)
+    }
+
+    /// Paints the wallpaper if it shall show something else.
+    fn paint_ground(&mut self, commands: vk::CommandBuffer, scene: &Scene) {
+        use vk::ImageLayout as L;
+        let there = |photo: &&Arc<Photo>| self.whole_photo() == Some(photo.id);
+        let photo = scene.backdrop.as_ref();
+        let wanted = match (photo, photo.filter(there), self.ground) {
+            (Some(_), Some(photo), _) => Ground::Photo(photo.id),
+            (Some(_), None, Some(_)) => return, // still on its way, or painted already
+            _ => Ground::Paper(
+                scene
+                    .paper
+                    .unwrap_or_else(|| Paper::at(19.2, Land::Swells, 0.0)),
+            ),
+        };
+        if self.ground == Some(wanted) {
+            return;
+        }
+        self.ground = Some(wanted);
+        self.grounds += 1;
+        let (read, draw) = (L::SHADER_READ_ONLY_OPTIMAL, L::COLOR_ATTACHMENT_OPTIMAL);
+        let device = &self.device;
+        let graphics = vk::PipelineBindPoint::GRAPHICS;
+        let push = |bytes: &[u8]| {
+            let stage = vk::ShaderStageFlags::FRAGMENT;
+            // SAFETY: the command buffer is being recorded, and the layout has room for a `Paper`.
+            unsafe { device.cmd_push_constants(commands, self.full_layout, stage, 0, bytes) };
+        };
+        self.turn(commands, self.wallpaper.image, 0, 1, L::UNDEFINED, draw);
+        self.pass(commands, self.wallpaper.levels[0], self.size, || {
+            match (wanted, photo) {
+                (Ground::Photo(_), Some(photo)) => {
+                    let size = (self.size.width as f32, self.size.height as f32);
+                    push(bytemuck::bytes_of(&Crop::of(photo.size, size)));
+                    self.full(commands, self.paint_photo, self.photo_set);
+                }
+                (Ground::Paper(paper), _) => {
+                    push(bytemuck::bytes_of(&paper));
+                    // SAFETY: called within a pass, with a pipeline of the same layout.
+                    unsafe {
+                        device.cmd_bind_pipeline(commands, graphics, self.paint_wallpaper);
+                        device.cmd_draw(commands, 3, 1, 0, 0);
+                    }
+                }
+                _ => {}
+            }
+        });
+        self.turn(commands, self.wallpaper.image, 0, 1, draw, read);
+        self.shrink(commands, 0, 0..self.wallpaper.levels.len() - 1);
+    }
+
     /// Draws some of the items, but not the wallpaper and the first veil where the hole is.
     fn items(
         &self,
@@ -760,6 +830,9 @@ impl Renderer {
     ) {
         let (w, h) = (self.size.width as f32, self.size.height as f32);
         let zoom = scene.ground.map_or(1.0, |i| scene.items[i].more[0]);
+        // What is drawn small is read again, and must not change twice.
+        let out = pipeline == self.items_out;
+        let tone = scene.tone.filter(|_| out).unwrap_or(Tone::PLAIN);
         let none = [w / 2.0, h / 2.0, w / 2.0, h / 2.0];
         let graphics = vk::PipelineBindPoint::GRAPHICS;
         let stages = vk::ShaderStageFlags::VERTEX | vk::ShaderStageFlags::FRAGMENT;
@@ -768,7 +841,7 @@ impl Renderer {
             self.device.cmd_bind_pipeline(commands, graphics, pipeline);
             let mut bound = None;
             for run in scene.runs(range) {
-                if run.source == Source::Photo && self.whole_photo().is_none() {
+                if run.source == Source::Photo && self.shown_photo(scene).is_none() {
                     continue;
                 }
                 let set = match run.source {
@@ -785,6 +858,8 @@ impl Renderer {
                         hole: hole.filter(|_| !run.front).unwrap_or(none),
                         first: if run.front { HALF as f32 } else { 0.0 },
                         zoom: if run.front { 1.0 } else { zoom },
+                        room: [0.0; 2],
+                        tone: tone.columns(),
                     };
                     self.device.cmd_bind_descriptor_sets(
                         commands,
@@ -844,6 +919,21 @@ impl Renderer {
     }
 }
 
+impl Crop {
+    /// The middle of a photo that fills a screen of this size.
+    fn of((w, h): (u32, u32), screen: (f32, f32)) -> Self {
+        let (w, h) = (w as f32, h as f32);
+        let by = (screen.0 / w).max(screen.1 / h);
+        let size = (screen.0 / by, screen.1 / by);
+        let plate = PLATE as f32;
+        Self {
+            from: [(w - size.0) / 2.0 / plate, (h - size.1) / 2.0 / plate],
+            size: [size.0 / plate, size.1 / plate],
+            most: [(w - 0.5) / plate, (h - 0.5) / plate],
+        }
+    }
+}
+
 impl Picture {
     /// How large a level is.
     fn sized(&self, level: u32) -> vk::Extent2D {
@@ -888,6 +978,7 @@ impl std::ops::Drop for Renderer {
                 self.shrink,
                 self.soften,
                 self.paint_wallpaper,
+                self.paint_photo,
             ] {
                 device.destroy_pipeline(pipeline, None);
             }

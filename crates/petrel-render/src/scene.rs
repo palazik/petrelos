@@ -152,6 +152,34 @@ impl Look {
     }
 }
 
+/// How much red, green and blue of the picture go into the red, the green and the blue of the screen.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Tone(pub [[f32; 3]; 3]);
+
+impl Tone {
+    pub const PLAIN: Self = Self([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]);
+
+    /// More or less colour: 0 is grey, 1 as it is.
+    pub fn colourful(much: f32) -> Self {
+        const SEEN: [f32; 3] = [0.2126, 0.7152, 0.0722];
+        Self(std::array::from_fn(|to| {
+            std::array::from_fn(|from| {
+                SEEN[from] * (1.0 - much) + if to == from { much } else { 0.0 }
+            })
+        }))
+    }
+
+    /// Then each colour only this strong.
+    pub fn times(self, by: [f32; 3]) -> Self {
+        Self(std::array::from_fn(|to| self.0[to].map(|v| v * by[to])))
+    }
+
+    /// As the shader wants it: column by column, with four numbers in each.
+    pub(crate) fn columns(self) -> [[f32; 4]; 3] {
+        std::array::from_fn(|from| [self.0[0][from], self.0[1][from], self.0[2][from], 0.0])
+    }
+}
+
 /// A picture from a file.
 #[derive(Debug)]
 pub struct Photo {
@@ -175,6 +203,11 @@ impl Photo {
             size,
             pixels,
         })
+    }
+
+    /// Every photo has a number of its own, above 0.
+    pub fn id(&self) -> u64 {
+        self.id
     }
 
     pub fn size(&self) -> (u32, u32) {
@@ -237,6 +270,10 @@ pub struct Scene {
     pub(crate) hole: Option<[f32; 4]>,
     pub(crate) paper: Option<Paper>,
     pub(crate) photo: Option<Arc<Photo>>,
+    /// Is the wallpaper instead of the paper.
+    pub(crate) backdrop: Option<Arc<Photo>>,
+    /// What the screen does to all colours, or nothing.
+    pub(crate) tone: Option<Tone>,
     /// How often the sheet had begun again when this was made.
     pub(crate) sheet: u64,
 }
@@ -251,6 +288,16 @@ impl Scene {
     /// not drawn before.
     pub fn set_photo(&mut self, photo: Option<Arc<Photo>>) {
         self.photo = photo;
+    }
+
+    /// A photo as the wallpaper. Until it has arrived on the GPU, the last wallpaper stays.
+    pub fn set_backdrop(&mut self, photo: Option<Arc<Photo>>) {
+        self.backdrop = photo;
+    }
+
+    /// Changes the colours of the whole screen.
+    pub fn set_tone(&mut self, tone: Option<Tone>) {
+        self.tone = tone;
     }
 
     pub fn clear(&mut self) {

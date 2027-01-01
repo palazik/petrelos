@@ -17,8 +17,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let (mut reports, mut most, mut printed) = (0, 0, Instant::now());
     let start = Instant::now();
     while start.elapsed() < Duration::from_secs(seconds) {
-        if touch.update()? {
-            reports += 1;
+        let new = touch.reports()?.len();
+        if new > 0 {
+            reports += new;
             let fingers: Vec<_> = touch.fingers().collect();
             if fingers.len() > most || printed.elapsed() > Duration::from_secs(1) {
                 println!("{:.1} s: {fingers:.2?}", start.elapsed().as_secs_f32());
@@ -28,6 +29,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         sleep(Duration::from_millis(1));
     }
-    println!("{reports} updates, at most {most} finger(s)");
+    println!("{reports} reports, at most {most} finger(s)");
     Ok(())
 }

@@ -2,8 +2,9 @@
 //! Turns fingers into touches for the shell, or plays a fixed round of gestures.
 
 use std::collections::BTreeMap;
+use std::time::Instant;
 
-use petrel_input::Finger;
+use petrel_input::Report;
 use petrel_shell::{HEIGHT, Phase, Shell, WIDTH};
 
 type Places = BTreeMap<usize, (f32, f32)>;
@@ -83,21 +84,31 @@ impl Hand {
         }
     }
 
-    /// Tells the shell what changed. True if anything did.
+    /// Tells the shell what the fingers did, one report after the other. `began` is when the shell's
+    /// time began, and `now` is what it is now. True if anything changed.
     pub fn guide(
         &mut self,
         shell: &mut Shell,
-        fingers: impl Iterator<Item = Finger>,
+        reports: impl IntoIterator<Item = Report>,
+        began: Instant,
         now: f64,
     ) -> bool {
-        let places: Places = if let Some(round) = self.play {
+        if let Some(round) = self.play {
             let start = *self.start.get_or_insert(now);
-            played(round, now - start).into_iter().collect()
-        } else {
-            fingers
-                .map(|finger| (finger.slot, (finger.x * WIDTH, finger.y * HEIGHT)))
-                .collect()
-        };
+            let places = played(round, now - start).into_iter().collect();
+            return self.follow(shell, places, now);
+        }
+        let mut changed = false;
+        for report in reports {
+            let fingers = report.fingers.iter();
+            let places = fingers.map(|finger| (finger.slot, (finger.x * WIDTH, finger.y * HEIGHT)));
+            let time = report.time.saturating_duration_since(began).as_secs_f64();
+            changed |= self.follow(shell, places.collect(), time.min(now));
+        }
+        changed
+    }
+
+    fn follow(&mut self, shell: &mut Shell, places: Places, now: f64) -> bool {
         if places == self.last {
             return false;
         }
@@ -146,6 +157,9 @@ fn played(round: Round, now: f64) -> Option<(usize, (f32, f32))> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::Duration;
+
+    use petrel_input::Finger;
     use petrel_render::{Scene, Text};
 
     const FRAME: f64 = 1.0 / 120.0;
@@ -154,10 +168,10 @@ mod tests {
     fn a_round_visits_everything_and_ends_where_it_can_start_again() {
         let (mut shell, mut hand) = (Shell::new(), Hand::new(Some(TOUR)));
         let (mut scene, mut text) = (Scene::default(), Text::new());
-        let mut seen = Vec::new();
+        let (mut seen, began) = (Vec::new(), Instant::now());
         for frame in 0..(TOUR.time / FRAME) as usize {
             let now = frame as f64 * FRAME;
-            hand.guide(&mut shell, std::iter::empty(), now);
+            hand.guide(&mut shell, [], began, now);
             shell.set_time(now, Some(1_798_744_500));
             shell.frame(FRAME, &mut scene, &mut text, (1440, 3168));
             let state = shell.showing();
@@ -173,10 +187,10 @@ mod tests {
     fn a_rush_opens_every_app_it_taps() {
         let (mut shell, mut hand) = (Shell::new(), Hand::new(Some(RUSH)));
         let (mut scene, mut text) = (Scene::default(), Text::new());
-        let mut seen = Vec::new();
+        let (mut seen, began) = (Vec::new(), Instant::now());
         for frame in 0..(RUSH.time / FRAME) as usize {
             let now = frame as f64 * FRAME;
-            hand.guide(&mut shell, std::iter::empty(), now);
+            hand.guide(&mut shell, [], began, now);
             shell.set_time(now, Some(1_798_744_500));
             shell.frame(FRAME, &mut scene, &mut text, (1440, 3168));
             let state = shell.showing();
@@ -189,23 +203,67 @@ mod tests {
         assert_eq!(seen.join(" "), format!("lock home {way} home"));
     }
 
+    /// A time in seconds, and where fingers are then, in points.
+    type Moment<'a> = (f64, &'a [(usize, f32, f32)]);
+
+    fn reports(began: Instant, all: &[Moment]) -> Vec<Report> {
+        let report = |&(time, fingers): &Moment| Report {
+            time: began + Duration::from_secs_f64(time),
+            fingers: fingers
+                .iter()
+                .map(|&(slot, x, y)| Finger {
+                    slot,
+                    x: x / WIDTH,
+                    y: y / HEIGHT,
+                })
+                .collect(),
+        };
+        all.iter().map(report).collect()
+    }
+
     #[test]
     fn every_finger_counts() {
-        let finger = |slot, x| Finger { slot, x, y: 0.5 };
-        let (mut shell, mut hand) = (Shell::new(), Hand::new(None));
-        assert!(hand.guide(&mut shell, [finger(1, 0.5)].into_iter(), 0.0));
-        assert!(hand.guide(
-            &mut shell,
-            [finger(0, 0.1), finger(1, 0.5)].into_iter(),
-            0.1
-        ));
-        assert!(!hand.guide(
-            &mut shell,
-            [finger(0, 0.1), finger(1, 0.5)].into_iter(),
-            0.2
-        ));
-        assert!(hand.guide(&mut shell, [finger(0, 0.1)].into_iter(), 0.3));
-        assert!(hand.guide(&mut shell, std::iter::empty(), 0.4));
-        assert!(!hand.guide(&mut shell, std::iter::empty(), 0.5));
+        let (mut shell, mut hand, began) = (Shell::new(), Hand::new(None), Instant::now());
+        let (one, two) = ((1, 200.0, 400.0), (0, 40.0, 400.0));
+        let mut changes = |time: f64, fingers: &[(usize, f32, f32)]| {
+            hand.guide(&mut shell, reports(began, &[(time, fingers)]), began, time)
+        };
+        assert!(changes(0.0, &[one]));
+        assert!(changes(0.1, &[two, one]));
+        assert!(!changes(0.2, &[two, one]));
+        assert!(changes(0.3, &[two]));
+        assert!(changes(0.4, &[]));
+        assert!(!changes(0.5, &[]));
+    }
+
+    #[test]
+    fn what_happens_between_two_pictures_counts() {
+        let (mut shell, mut hand, began) = (Shell::new(), Hand::new(None), Instant::now());
+        let (mut scene, mut text) = (Scene::default(), Text::new());
+        let mut now = 0.0;
+        // Everything in the list comes late, in one piece, as after a picture that took long.
+        let mut after = |list: &[Moment]| {
+            let start = now;
+            now += 0.3;
+            let list: Vec<_> = list.iter().map(|&(at, f)| (start + at, f)).collect();
+            hand.guide(&mut shell, reports(began, &list), began, now);
+            for _ in 0..120 {
+                shell.set_time(now, Some(1_798_744_500));
+                shell.frame(FRAME, &mut scene, &mut text, (1440, 3168));
+                now += FRAME;
+            }
+            shell.showing()
+        };
+        assert_eq!(after(&[]), "lock");
+        // Fast enough to unlock only with the times of the reports.
+        let flick: [Moment; 4] = [
+            (0.10, &[(0, 200.0, 700.0)]),
+            (0.12, &[(0, 200.0, 660.0)]),
+            (0.14, &[(0, 200.0, 620.0)]),
+            (0.15, &[]),
+        ];
+        assert_eq!(after(&flick), "home");
+        let tap: [Moment; 2] = [(0.10, &[(3, 153.5, 656.0)]), (0.13, &[])];
+        assert_eq!(after(&tap), "Calculator");
     }
 }

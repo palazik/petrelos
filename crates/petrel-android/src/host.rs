@@ -2,12 +2,12 @@
 //! The shell's side: starts the processes, passes on what the shell says, and checks what comes back.
 
 use std::collections::HashMap;
-use std::io::{self, Read};
+use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdout, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::mpsc::{Receiver, Sender, channel};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -37,11 +37,30 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// What apps keep, by their package names. It is gone when the phone restarts, like all files.
+#[derive(Default)]
+struct Saved {
+    bytes: HashMap<String, Vec<u8>>,
+    /// The processes that may still save something: a package, and the process of it.
+    writers: Vec<(String, Arc<State>)>,
+}
+
+impl Saved {
+    fn writers<'a>(&'a self, package: &'a str) -> impl Iterator<Item = &'a State> {
+        let same = self
+            .writers
+            .iter()
+            .filter(move |writer| writer.0 == package);
+        same.map(|writer| &*writer.1)
+    }
+}
+
 struct Shared {
     /// What is new, and which process it comes from.
     news: Mutex<Vec<(u64, AndroidNews)>>,
-    /// What apps saved, by their package names. It is gone when the phone restarts, like all files.
-    saved: Mutex<HashMap<String, Vec<u8>>>,
+    saved: Mutex<Saved>,
+    /// A process is not among the writers any more.
+    written: Condvar,
     wake: Box<dyn Fn() + Send + Sync>,
     root: PathBuf,
     empty: PathBuf,
@@ -59,7 +78,8 @@ struct State {
     seen: AtomicBool,
     /// It was told to end, and nothing that it says matters any more, except for what it saves.
     ends: AtomicBool,
-    /// It is uninstalled, so what it saves does not matter either.
+    /// It is uninstalled, or another process has gone on from what it saved. What it saves now does not
+    /// matter either.
     gone: AtomicBool,
 }
 
@@ -105,7 +125,8 @@ impl Android {
         Self {
             shared: Arc::new(Shared {
                 news: Mutex::new(Vec::new()),
-                saved: Mutex::new(HashMap::new()),
+                saved: Mutex::default(),
+                written: Condvar::new(),
                 wake: Box::new(wake),
                 root,
                 empty,
@@ -177,7 +198,11 @@ impl Android {
                 if let Some(running) = &running {
                     running.state.gone.store(true, Relaxed);
                 }
-                saved.remove(&package);
+                // One that was stopped just now can still be on its way.
+                for writer in saved.writers(&package) {
+                    writer.gone.store(true, Relaxed);
+                }
+                saved.bytes.remove(&package);
                 // If there is no copy, there is nothing to remove.
                 if let Ok(copy) = copy_of(&package) {
                     let _ = std::fs::remove_file(below(&self.shared.root, &copy));
@@ -289,14 +314,10 @@ impl Teller {
         thread::spawn(move || self.listen(child, answers));
         let package = Message::new(to::PACKAGE).raw(&bytes);
         drop(bytes);
-        // It ends when the process is gone, or nobody has anything to say to it any more.
-        let mut next = Some(package);
-        while let Some(message) = next {
-            if message.send(&mut line).is_err() {
-                break;
-            }
-            next = said.recv().ok();
-        }
+        // It fails when the process is gone.
+        let _ = package
+            .send(&mut line)
+            .and_then(|()| pass_on(&said, &mut line));
         None
     }
 
@@ -328,6 +349,12 @@ impl Teller {
     /// Hears what the process says until it is gone, and ends it if it does not answer.
     fn listen(mut self, mut child: Child, mut answers: ChildStdout) {
         let why = self.hear(&mut answers);
+        // All that it saved has arrived.
+        let same = |state: &Arc<State>| Arc::ptr_eq(state, &self.state);
+        lock(&self.shared.saved)
+            .writers
+            .retain(|writer| !same(&writer.1));
+        self.shared.written.notify_all();
         // It may have ended by itself already. Otherwise it has no right to go on.
         let _ = child.kill();
         let _ = child.wait();
@@ -422,7 +449,7 @@ impl Teller {
                         let _ = self.say.send(Message::new(to::QUIT));
                     }
                     Aim::Run { dark, .. } => {
-                        let saved = lock(&self.shared.saved).get(&self.package).cloned();
+                        let saved = self.take_over();
                         let message = Message::new(to::START)
                             .numbers(&[ANDROID_SIZE.0, ANDROID_SIZE.1, DENSITY])
                             .byte(u8::from(dark))
@@ -461,7 +488,7 @@ impl Teller {
                 let bytes = parts.bytes()?.to_vec();
                 let mut saved = lock(&self.shared.saved);
                 if !self.state.gone.load(Relaxed) {
-                    saved.insert(self.package.clone(), bytes);
+                    saved.bytes.insert(self.package.clone(), bytes);
                 }
             }
             from::PONG => {}
@@ -472,6 +499,21 @@ impl Teller {
             _ => return None,
         }
         parts.is_empty().then_some(())
+    }
+
+    /// What the app saved last. Its process before this one gets the time to do that.
+    fn take_over(&self) -> Option<Vec<u8>> {
+        let ends = |state: &&State| state.ends.load(Relaxed);
+        let saved = lock(&self.shared.saved);
+        let busy = |saved: &mut Saved| saved.writers(&self.package).any(|state| ends(&state));
+        let waited = self.shared.written.wait_timeout_while(saved, ENDS, busy);
+        let (mut saved, _) = waited.unwrap_or_else(PoisonError::into_inner);
+        for late in saved.writers(&self.package).filter(ends) {
+            late.gone.store(true, Relaxed);
+        }
+        let writer = (self.package.clone(), Arc::clone(&self.state));
+        saved.writers.push(writer);
+        saved.bytes.get(&self.package).cloned()
     }
 
     fn frame(&self, parts: &mut Parts) -> Option<AndroidFrame> {
@@ -565,6 +607,25 @@ impl Teller {
             _ => return None,
         })
     }
+}
+
+/// Passes on what is said, until nobody has anything to say any more. A process listens only once it
+/// has started, and everything before that waits. Only the end does not.
+fn pass_on(said: &Receiver<Message>, line: &mut impl Write) -> io::Result<()> {
+    let mut early = Vec::new();
+    for message in said {
+        let kind = message.kind();
+        if kind != to::START && kind != to::QUIT {
+            early.push(message);
+            continue;
+        }
+        message.send(line)?;
+        break;
+    }
+    early
+        .into_iter()
+        .chain(said)
+        .try_for_each(|message| message.send(line))
 }
 
 /// Android's colours have the opacity in front.

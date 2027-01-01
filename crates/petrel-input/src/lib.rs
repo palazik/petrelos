@@ -9,6 +9,7 @@ pub use keys::{Key, KeyEvent, Keys, PowerKey};
 
 use std::io;
 use std::os::fd::{AsFd, BorrowedFd};
+use std::time::{Duration, Instant, SystemTime};
 
 use evdev::{AbsoluteAxisCode, Device, EventSummary, SynchronizationCode};
 
@@ -19,6 +20,17 @@ pub struct Finger {
     pub x: f32,
     pub y: f32,
 }
+
+/// All fingers that are on the panel at one moment.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Report {
+    /// When the kernel got it.
+    pub time: Instant,
+    pub fingers: Vec<Finger>,
+}
+
+/// Movements closer together than this become one. A finger that comes or goes never does.
+const TOGETHER: Duration = Duration::from_millis(8);
 
 pub struct Touch {
     device: Device,
@@ -45,28 +57,65 @@ impl Touch {
         self.device.name().unwrap_or("unnamed")
     }
 
-    /// Takes in what happened since the last call, without waiting. True if anything did.
-    pub fn update(&mut self) -> io::Result<bool> {
-        let mut changed = false;
+    /// What happened since the last call, in order. Does not wait.
+    pub fn reports(&mut self) -> io::Result<Vec<Report>> {
+        let mut reports = Reports::default();
+        let (wall, now) = (SystemTime::now(), Instant::now());
         loop {
             match self.device.fetch_events() {
                 Ok(events) => {
                     for event in events {
-                        changed |= self.tracker.take(event.destructure());
+                        if self.tracker.take(event.destructure()) {
+                            let time = moment(event.timestamp(), wall, now);
+                            reports.add(&self.tracker, time);
+                        }
                     }
                 }
-                Err(error) if error.kind() == io::ErrorKind::WouldBlock => return Ok(changed),
+                Err(error) if error.kind() == io::ErrorKind::WouldBlock => return Ok(reports.all),
                 Err(error) => return Err(error),
             }
         }
     }
 
+    /// The fingers after the last report.
     pub fn fingers(&self) -> impl Iterator<Item = Finger> {
         self.tracker.fingers()
     }
 }
 
-/// Readable when `update` has something to take in.
+/// The kernel's times are wall clock times, which can jump later on. `wall` and `now` are the same
+/// moment.
+fn moment(time: SystemTime, wall: SystemTime, now: Instant) -> Instant {
+    let age = wall.duration_since(time).unwrap_or_default();
+    now.checked_sub(age).unwrap_or(now)
+}
+
+#[derive(Default)]
+struct Reports {
+    all: Vec<Report>,
+    /// When the movements began that the last report stands for, if they are all that is in it.
+    moves: Option<Instant>,
+}
+
+impl Reports {
+    /// Adds what the tracker has just completed.
+    fn add(&mut self, tracker: &Tracker, time: Instant) {
+        let fingers = tracker.fingers().collect();
+        let report = Report { time, fingers };
+        let together = |since: Instant| time.saturating_duration_since(since) < TOGETHER;
+        if tracker.moved
+            && self.moves.is_some_and(together)
+            && let Some(last) = self.all.last_mut()
+        {
+            *last = report;
+            return;
+        }
+        self.moves = tracker.moved.then_some(time);
+        self.all.push(report);
+    }
+}
+
+/// Readable when `reports` has something to take in.
 impl AsFd for Touch {
     fn as_fd(&self) -> BorrowedFd<'_> {
         self.device.as_fd()
@@ -88,6 +137,8 @@ struct Tracker {
     slots: Vec<Slot>,
     /// `slots` at the last report.
     reported: Vec<Slot>,
+    /// In the last report no finger came or went.
+    moved: bool,
 }
 
 impl Tracker {
@@ -118,6 +169,7 @@ impl Tracker {
             slot: 0,
             slots: vec![Slot::default(); slots],
             reported: vec![Slot::default(); slots],
+            moved: true,
         }
     }
 
@@ -141,6 +193,8 @@ impl Tracker {
                 }
             }
             EventSummary::Synchronization(_, SynchronizationCode::SYN_REPORT, _) => {
+                let mut pairs = self.slots.iter().zip(&self.reported);
+                self.moved = pairs.all(|(now, before)| now.down == before.down);
                 self.reported.clone_from(&self.slots);
                 return true;
             }
@@ -191,6 +245,66 @@ mod tests {
         send(&mut tracker, AbsoluteAxisCode::ABS_MT_TRACKING_ID, -1);
         report(&mut tracker);
         assert_eq!(tracker.fingers().count(), 0);
+    }
+
+    /// The reports after these: milliseconds, and where the finger is, if it is down.
+    fn reports(steps: &[(u64, Option<i32>)]) -> Vec<(u64, Vec<f32>)> {
+        let mut tracker = Tracker::with((0, 100), (0, 100), 2);
+        let (start, mut reports) = (Instant::now(), Reports::default());
+        for &(time, x) in steps {
+            match x {
+                Some(x) => send(&mut tracker, AbsoluteAxisCode::ABS_MT_POSITION_X, x),
+                None => send(&mut tracker, AbsoluteAxisCode::ABS_MT_TRACKING_ID, -1),
+            }
+            report(&mut tracker);
+            reports.add(&tracker, start + Duration::from_millis(time));
+        }
+        let all = reports.all.into_iter().map(|report| {
+            let time = (report.time - start).as_millis() as u64;
+            (
+                time,
+                report
+                    .fingers
+                    .iter()
+                    .map(|f| (f.x * 100.0).round())
+                    .collect(),
+            )
+        });
+        all.collect()
+    }
+
+    #[test]
+    fn a_quick_tap_is_two_reports() {
+        let tap = [(0, Some(50)), (3, None), (5, Some(20)), (7, None)];
+        let all = reports(&tap);
+        assert_eq!(
+            all,
+            [(0, vec![50.0]), (3, vec![]), (5, vec![20.0]), (7, vec![])]
+        );
+    }
+
+    #[test]
+    fn only_movements_become_one() {
+        let mut steps = vec![(0, Some(10)), (4, Some(11)), (8, Some(12)), (11, Some(13))];
+        steps.extend([(12, Some(14)), (16, Some(15)), (17, None), (18, None)]);
+        // Where the finger came down and where it was last stay, and so does the newest movement.
+        let all = reports(&steps);
+        let expected = [
+            (0, vec![10.0]),
+            (11, vec![13.0]),
+            (16, vec![15.0]),
+            (17, vec![]),
+            (18, vec![]),
+        ];
+        assert_eq!(all, expected);
+    }
+
+    #[test]
+    fn times_of_the_wall_clock() {
+        let (wall, now) = (SystemTime::now(), Instant::now());
+        let before = Duration::from_millis(30);
+        assert_eq!(moment(wall - before, wall, now), now - before);
+        assert_eq!(moment(wall + before, wall, now), now, "the clock was set");
     }
 
     #[test]

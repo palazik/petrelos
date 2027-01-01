@@ -60,8 +60,15 @@ fn without_a_radio_there_is_no_bluetooth() {
         assert!(told.shell.bluetooth_commands().is_empty());
         told.shell.set_bluetooth(radio(Vec::new()));
         told.rest();
-        let more = told.scene.len() > without.scene.len();
-        assert_eq!(more, pose != "home", "{pose}");
+        if pose == "settings" {
+            // The list is longer than the screen, so it is the first row that tells.
+            told.tap((200.0, 177.0));
+            told.rest();
+            assert!(told.shell.system.blue.watched);
+        } else {
+            let more = told.scene.len() > without.scene.len();
+            assert_eq!(more, pose != "home", "{pose}");
+        }
     }
 }
 

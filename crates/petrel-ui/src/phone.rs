@@ -4,7 +4,7 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, TryRecvError, channel};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
@@ -43,7 +43,12 @@ pub struct Phone {
     readings: Receiver<Readings>,
     health: Receiver<Health>,
     charge: Receiver<Option<Charge>>,
+    lit: Sender<bool>,
 }
+
+/// How often the battery's gauge is asked while the screen is on, and while it is off.
+const LIT: Duration = Duration::from_secs(10);
+const DARK: Duration = Duration::from_secs(60);
 
 impl Phone {
     pub fn new(screen: String) -> Self {
@@ -51,15 +56,17 @@ impl Phone {
         let (answers, readings) = channel();
         let (measured, health) = channel();
         let (levels, charge) = channel();
+        let (lit, light) = channel();
         let battery = Arc::new(Mutex::new(Battery::default()));
         let shared = Arc::clone(&battery);
         thread::spawn(move || work(&todo, &answers, &measured, &screen, &shared));
-        thread::spawn(move || watch(&levels, &battery));
+        thread::spawn(move || watch(&levels, &battery, &light));
         Self {
             tasks,
             readings,
             health,
             charge,
+            lit,
         }
     }
 
@@ -71,6 +78,11 @@ impl Phone {
 
     pub fn set_speed(&self, speed: Speed) {
         let _ = self.tasks.send(Task::Speed(speed));
+    }
+
+    /// Whether the screen is on. When it comes on, the battery is asked at once.
+    pub fn set_lit(&self, lit: bool) {
+        let _ = self.lit.send(lit);
     }
 
     pub fn ask_readings(&self) {
@@ -97,9 +109,9 @@ impl Phone {
 
 /// Asks the battery's gauge now and then. It has a thread of its own, because the firmware behind it
 /// can be slow. Without that firmware this only looks whether it has come.
-fn watch(levels: &Sender<Option<Charge>>, shared: &Mutex<Battery>) {
+fn watch(levels: &Sender<Option<Charge>>, shared: &Mutex<Battery>, lit: &Receiver<bool>) {
     let mut gauge = None;
-    let mut last = None;
+    let (mut last, mut pause) = (None, LIT);
     loop {
         if gauge.is_none() {
             gauge = Gauge::open().unwrap_or_else(|error| {
@@ -127,7 +139,23 @@ fn watch(levels: &Sender<Option<Charge>>, shared: &Mutex<Battery>) {
             return;
         }
         last = charge;
-        thread::sleep(Duration::from_secs(10));
+        pause = match next_pause(pause, lit) {
+            Some(pause) => pause,
+            None => return,
+        };
+    }
+}
+
+/// Waits until the battery is to be asked again, and returns how long the next wait may be. `None`:
+/// nobody is interested any more.
+fn next_pause(mut pause: Duration, lit: &Receiver<bool>) -> Option<Duration> {
+    loop {
+        match lit.recv_timeout(pause) {
+            Ok(true) => return Some(LIT),
+            Ok(false) => pause = DARK,
+            Err(RecvTimeoutError::Timeout) => return Some(pause),
+            Err(RecvTimeoutError::Disconnected) => return None,
+        }
     }
 }
 
@@ -332,6 +360,18 @@ mod tests {
         assert_eq!(duration(75), "1 min 15 s");
         assert_eq!(duration(7300), "2 h 1 min");
         assert_eq!(short("6.18.70-palaziks".to_owned()), "Linux 6.18.70");
+    }
+
+    #[test]
+    fn the_battery_is_asked_when_the_screen_comes_on() {
+        let (tell, lit) = channel();
+        tell.send(false).unwrap();
+        tell.send(true).unwrap();
+        assert_eq!(next_pause(LIT, &lit), Some(LIT));
+        let soon = Duration::from_millis(1);
+        assert_eq!(next_pause(soon, &lit), Some(soon));
+        drop(tell);
+        assert_eq!(next_pause(DARK, &lit), None);
     }
 
     #[test]

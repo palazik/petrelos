@@ -48,7 +48,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut times = Times::new(screen.refresh_rate());
     let mut fingers = Vec::new();
     let mut most_fingers = 0;
-    let mut reports = 0_u32;
+    let mut reports = 0;
     let limit = Duration::from_secs(seconds.into());
     while began.elapsed() < limit {
         let (flipped, touched) = wait(&screen, touch.as_ref())?;
@@ -67,7 +67,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             }
         }
         if touched && let Some(touch) = &mut touch {
-            reports += u32::from(touch.update()?);
+            reports += touch.reports()?.len();
             fingers.clear();
             fingers.extend(touch.fingers());
             if fingers.len() > most_fingers {

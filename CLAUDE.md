@@ -28,12 +28,12 @@ cargo build --release -p petrel-init --target aarch64-unknown-linux-musl --featu
 - `crates/petrel-image`: puts PetrelOS into a prebuilt kernel `Image` and packs a boot image. `mine` does it with the firmware of the phone on the cable.
 - `crates/petrel-motion`: springs, finger speed and soft edges. No clock, no drawing.
 - `crates/petrel-render`: draws with Vulkan. After changing a shader, run `tools/shaders.sh` and commit the `.spv` files. `plan.rs` decides what is blurred and what is kept, and needs no GPU.
-- `crates/petrel-shell`: lock screen, home, recent apps, controls and all apps. `stage.rs` has the gestures, `ui.rs` the toolkit, `apps/` one file for each app.
+- `crates/petrel-shell`: lock screen, home, recent apps, controls and all apps. `stage.rs` has the gestures, `ui.rs` the toolkit, `apps/` one file for each app, `flow.rs` lists that move, `keep.rs` what outlives a restart of the interface (add new settings there).
 - `crates/petrel-files`: does what the shell asks for with files, on threads of its own. Only `/home` can be changed, and the kernel checks that (`disk.rs`).
 - `crates/petrel-apk`: runs simple Android apps: DEX interpreter, layout and controls. No unsafe code, no I/O. Its README says what works.
 - `crates/petrel-dex`: the next machine for Android apps, with Java classes of our own. Unfinished: no app runs on it and nothing uses it yet.
 - `crates/petrel-android`: a locked process for each Android app, and the messages between it and the shell. Whatever starts apps calls `run_if_asked` first in `main`.
-- `crates/petrel-window`: the shell in a PC window. `cargo run --release -p petrel-window`, or `-- shot <dir> [state]..` for pictures at the phone's resolution, also of a movement on its way (`opening@0.3`) and of an Android app (`apk:FILE:open:200,300`).
+- `crates/petrel-window`: the shell in a PC window. `cargo run --release -p petrel-window`, or `-- shot <dir> [state]..` for pictures at the phone's resolution, also of a movement on its way (`opening@0.3`, or after taps: `calendar+305,360@8`) and of an Android app (`apk:FILE:open:200,300`).
 - `crates/petrel-display`: the screen, through KMS. Shows memory drawn by the CPU, or the GPU's pictures.
 - `crates/petrel-gpu`: opens Vulkan, and shares pictures and fences with the display.
 - `crates/petrel-ui`: the shell on the phone's screen, with touch, keys, motor and light. `play` moves it by itself and measures.
@@ -59,4 +59,5 @@ Milestone 3, the system core. There is a toolkit, and PID 1 keeps programs runni
 - Only show what works. No made-up values, no buttons without a function.
 - A page is described anew in each frame, and asks for its taps while it draws. What is seen is what can be touched.
 - Everything that moves has its own spring, so all of it can move at once and be caught at any time.
+- A list that changes uses `Flow`, so nothing jumps.
 - An app closes only from the bottom edge.

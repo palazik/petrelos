@@ -12,7 +12,7 @@ use crate::system::System;
 use crate::{BOLD, HEIGHT, Phase, REGULAR, WIDTH};
 
 /// How many Android apps the home screen has room for.
-pub(crate) const GUESTS: usize = 6;
+pub(crate) const GUESTS: usize = 24;
 /// What the shell keeps of each app: the status bar, and the way back.
 pub(crate) const HEAD: f32 = 92.0;
 const FOOT: f32 = 30.0;
@@ -205,8 +205,10 @@ pub(crate) struct Guests {
     pub leaves: Option<usize>,
     /// The app whose page in the files shall be shown.
     pub about: Option<usize>,
+    /// What an earlier shell had installed: places and files.
+    pub returns: Vec<(usize, PathBuf)>,
     /// The app in front has ended by itself.
-    pub over: bool,
+    pub over: Vec<usize>,
 }
 
 impl Guests {
@@ -216,7 +218,16 @@ impl Guests {
         self.can_run = true;
         for news in news {
             match news {
-                AndroidNews::Looked { path, info } => self.looked = Some((path, info)),
+                AndroidNews::Looked { path, info } => {
+                    let returns = self.returns.iter().position(|own| own.1 == path);
+                    match (returns.map(|at| self.returns.remove(at)), info) {
+                        (Some((slot, path)), Ok(info)) => {
+                            self.all[slot].get_or_insert(Guest { path, info });
+                        }
+                        (Some(_), Err(_)) => {}
+                        (None, info) => self.looked = Some((path, info)),
+                    }
+                }
                 AndroidNews::Installed(result) => {
                     if let Some((slot, guest)) = self.installs.take() {
                         match result {

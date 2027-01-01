@@ -67,6 +67,15 @@ impl Connection {
         })
     }
 
+    /// One that does nothing.
+    #[cfg(test)]
+    pub fn idle() -> Self {
+        Self {
+            stop: Arc::new(crate::event().unwrap()),
+            thread: None,
+        }
+    }
+
     /// It ends soon, and says so.
     pub fn stop(&self) {
         crate::signal(&self.stop);

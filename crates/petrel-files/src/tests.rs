@@ -416,6 +416,52 @@ fn copying_can_be_stopped_and_leaves_nothing_behind() {
     assert_eq!(said, Ok(Some("Stopped. Nothing was moved".to_owned())));
 }
 
+/// Gives a name at home to something new, as somebody could while the slow thread works.
+fn replace(place: &Place, path: &str) {
+    look::rename(&place.disk, Path::new(path), OsStr::new("old")).unwrap();
+    fs::create_dir(place.real(path)).unwrap();
+    place.write(&format!("{path}/other"), "other");
+}
+
+#[test]
+fn a_stopped_copy_takes_back_only_itself() {
+    let place = Place::new();
+    fs::create_dir(place.real("home/a")).unwrap();
+    for name in ["one", "two", "three"] {
+        place.write(&format!("home/a/{name}"), name);
+    }
+    let said = place.carry_and(Verb::Copy, &["/home/a"], "/home/Documents", |_| {
+        if !place.stop.swap(true, Ordering::Relaxed) {
+            replace(&place, "/home/Documents/a");
+        }
+    });
+    assert_eq!(said, Ok(Some("Stopped. Nothing was copied".to_owned())));
+    assert_eq!(place.names("/home/Documents"), ["a"]);
+    assert_eq!(place.read("home/Documents/a/other"), "other");
+    assert_eq!(place.names("/home/a").len(), 3);
+}
+
+#[test]
+fn only_what_was_chosen_is_deleted_or_moved() {
+    for verb in [Verb::Delete, Verb::Move] {
+        let place = Place::new();
+        place.write("home/first", "first");
+        place.write("home/second", "second");
+        let done = std::cell::Cell::new(false);
+        let paths = ["/home/first", "/home/second"];
+        let said = place.carry_and(verb, &paths, "/home/Documents", |_| {
+            if !done.replace(true) {
+                replace(&place, "/home/second");
+            }
+        });
+        let why = said.unwrap_err();
+        assert!(why.contains("not there any more"), "{why}");
+        assert_eq!(place.read("home/second/other"), "other");
+        assert_eq!(place.read("home/old"), "second");
+        assert!(!place.real("home/first").exists());
+    }
+}
+
 #[test]
 fn a_full_disk_is_told_in_plain_words() {
     let full = Trouble::from(Errno::NOSPC);

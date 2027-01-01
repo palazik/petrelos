@@ -94,13 +94,15 @@ impl Gadget {
                 return;
             }
             last = state;
-            // Somebody who pulled the cable does not need it ten times a minute.
-            if tick % if tick < 600 { 100 } else { 3000 } == 0 {
+            // Somebody who pulled the cable does not need it ten times a minute. After the first
+            // minute it looks less often, too, because that wakes the phone up.
+            let (pause, again) = if tick < 600 { (100, 100) } else { (1000, 300) };
+            if tick % again == 0 {
                 set_role(Path::new(DRIVER), "none");
                 thread::sleep(Duration::from_millis(500));
                 set_role(Path::new(DRIVER), "peripheral");
             }
-            thread::sleep(Duration::from_millis(100));
+            thread::sleep(Duration::from_millis(pause));
         }
     }
 }

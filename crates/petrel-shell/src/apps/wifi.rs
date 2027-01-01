@@ -219,11 +219,13 @@ impl WifiPages {
             ui.system.ask_wifi(WifiCommand::Leave);
             return false;
         };
-        let networks = &ui.system.wifi.networks;
-        let open = networks
-            .iter()
-            .any(|network| network.name == name && network.security == Security::Open);
-        if open {
+        // Another one may call itself the same. It must not be joined instead without a password.
+        let networks = ui.system.wifi.networks.iter();
+        let mut same = networks
+            .filter(|network| network.name == name)
+            .map(|network| network.security == Security::Open)
+            .peekable();
+        if same.peek().is_some() && same.all(|open| open) {
             ui.system.join_wifi(name, None);
             return false;
         }
@@ -281,6 +283,8 @@ impl WifiPages {
             ui.system.join_wifi(row.name, None);
             return false;
         }
+        // What the last one answers does not matter any more.
+        self.sent = None;
         self.ask(&row.name);
         true
     }
@@ -471,7 +475,7 @@ fn network(ui: &mut Ui, key: Id, r: Rect, network: &Network, line: bool) -> bool
 }
 
 /// The colour of the row that leads here.
-pub(super) const COLOR: u32 = 0x1F7A8C;
+pub(crate) const COLOR: u32 = 0x1F7A8C;
 
 #[cfg(test)]
 mod tests {

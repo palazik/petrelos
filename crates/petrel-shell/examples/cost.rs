@@ -75,6 +75,12 @@ fn main() {
         "unlocking@0.3",
         "unlocking@0.8",
         "alert",
+        "told-lock",
+        "told-home",
+        "told-controls",
+        "search@0.3",
+        "search",
+        "styled-home",
     ] {
         for name in [pose.to_owned(), format!("plain-{pose}")] {
             let mut shell = Shell::new();

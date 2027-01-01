@@ -10,24 +10,30 @@ mod clock;
 mod draw;
 mod files;
 mod glide;
+pub(crate) mod line;
 mod monitor;
-mod notes;
+pub(crate) mod notes;
 mod package;
 mod settings;
 mod sheet;
+mod style;
 mod viewer;
+mod wheel;
 mod wifi;
 
 use std::sync::Arc;
 
-use petrel_render::{Icon, Look, Painter, Rect, Stamp, rgb};
+use petrel_render::{Color, Glass, Icon, Look, Painter, Rect, Stamp, mix, rgb};
 
 use crate::android::GUESTS;
 use crate::system::System;
+use crate::taste::{GLASS, Paint};
 use crate::ui::Ui;
 use crate::{FOAM, faded, icons};
 
+pub(crate) use bluetooth::COLOR as BLUETOOTH_COLOR;
 pub(crate) use clock::left as time_left;
+pub(crate) use wifi::COLOR as WIFI_COLOR;
 
 pub(crate) trait App {
     /// Draws the app and answers touches. The page is `WIDTH` by `HEIGHT` points; the top 48 belong to
@@ -46,6 +52,18 @@ pub(crate) trait App {
 
     /// Goes to one of its pages, because something outside of it leads there.
     fn visit(&mut self, _page: &str) {}
+
+    /// What in it has these words: a title, a detail, and how `visit` knows it.
+    fn find(&self, _words: &str) -> Vec<(String, String, String)> {
+        Vec::new()
+    }
+
+    /// What was written in it, in lines, for the same app after the interface began anew.
+    fn keep(&self) -> String {
+        String::new()
+    }
+
+    fn restore(&mut self, _kept: &str) {}
 
     /// Goes to a state for pictures.
     fn pose(&mut self, _name: &str) {}
@@ -114,18 +132,43 @@ pub(crate) fn face(system: &System, app: usize) -> Option<Face> {
     })
 }
 
-/// Draws an app's sign on its tile.
-pub(crate) fn tile(p: &mut Painter, face: &Face, r: Rect, radius: f32, opacity: f32) {
-    let (x, y) = r.center();
-    if let Some(stamp) = &face.stamp {
+/// What an app's tile is made of, where it is not see-through.
+pub(crate) fn color(system: &System, face: &Face) -> Color {
+    if face.stamp.is_some() {
         // Android's icons bring their own shape. A light tile makes them all alike.
-        p.shape(r, Look::paint(faded(FOAM, opacity), radius));
+        return FOAM;
+    }
+    match system.taste.paint() {
+        Paint::Own => rgb(face.color, 1.0),
+        Paint::One => system.accent(),
+        Paint::Glass => mix(rgb(0x0B2C38, 1.0), system.accent(), 0.25),
+    }
+}
+
+/// The tile of an app. On the home screen it may be see-through.
+pub(crate) fn skin(system: &System, face: &Face, wide: f32, home: bool) -> Look {
+    let radius = system.taste.radius(wide);
+    if home && system.taste.paint() == Paint::Glass && face.stamp.is_none() {
+        return Look::glass(GLASS, radius, Glass::Own(4.0));
+    }
+    Look::paint(color(system, face), radius)
+}
+
+/// Draws an app's sign on its tile.
+pub(crate) fn tile(p: &mut Painter, face: &Face, r: Rect, skin: Look, opacity: f32) {
+    let (x, y) = r.center();
+    let skin = Look {
+        fill: faded(skin.fill, opacity),
+        ..skin
+    };
+    if let Some(stamp) = &face.stamp {
+        p.shape(r, skin);
         let before = p.enter((0.0, 0.0), 1.0, (0.0, 0.0), opacity);
         p.stamped(r.grow(-r.w * 0.13), r.w * 0.1, stamp);
         p.leave(before);
         return;
     }
-    p.shape(r, Look::paint(rgb(face.color, opacity), radius));
+    p.shape(r, skin);
     p.icon(x, y, face.icon, r.w / 2.0, faded(FOAM, opacity));
 }
 
@@ -133,7 +176,11 @@ pub(crate) const CLOCK: usize = 0;
 pub(crate) const NOTES: usize = 1;
 pub(crate) const DRAW: usize = 2;
 pub(crate) const SETTINGS: usize = 3;
+pub(crate) const CALENDAR: usize = 4;
+pub(crate) const CALCULATOR: usize = 5;
 pub(crate) const FILES: usize = 9;
+
+pub(crate) use calculator::calculate;
 
 pub(crate) fn all() -> Vec<Box<dyn App>> {
     let mut all: Vec<Box<dyn App>> = vec![

@@ -72,6 +72,8 @@ struct Made {
     from: usize,
     items: Vec<Item>,
     paper: Option<Paper>,
+    /// How often the wallpaper had been painted.
+    ground: u64,
     /// Its item looks the same while its pixels are still on their way.
     photo: Option<u64>,
     /// The same for places on the sheet.
@@ -87,6 +89,8 @@ pub struct Planner {
     made: [Made; 2],
     /// The shrunk picture is shared. Whose it is, and its first and last level.
     small: Option<(usize, u32, u32)>,
+    /// How often the wallpaper was painted.
+    pub(crate) ground: u64,
 }
 
 impl Planner {
@@ -139,6 +143,7 @@ impl Planner {
             let made = &mut self.made[which];
             let same = made.from == from
                 && made.paper == scene.paper
+                && made.ground == self.ground
                 && made.photo == photo
                 && made.sheet == scene.sheet
                 && made.hole == hole
@@ -163,6 +168,7 @@ impl Planner {
                 made.items.clear();
                 made.items.extend_from_slice(behind);
                 made.paper = scene.paper;
+                made.ground = self.ground;
                 made.photo = photo;
                 made.sheet = scene.sheet;
                 made.hole = hole;

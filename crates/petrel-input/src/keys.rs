@@ -8,6 +8,7 @@ use std::time::{Instant, SystemTime};
 use evdev::{Device, EventSummary, KeyCode};
 
 use crate::desk::is_outside;
+use crate::moment;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Key {
@@ -80,9 +81,7 @@ impl Keys {
                 match device.fetch_events() {
                     Ok(events) => {
                         for event in events {
-                            // The kernel's times are wall clock times, which can jump later on.
-                            let age = wall.duration_since(event.timestamp()).unwrap_or_default();
-                            let time = now.checked_sub(age).unwrap_or(now);
+                            let time = moment(event.timestamp(), wall, now);
                             found.extend(held.take(event.destructure(), time));
                         }
                     }

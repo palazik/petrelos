@@ -10,6 +10,26 @@ It is not finished. Java itself and the graphics classes work, views and activit
 
 Tested on the PC only: a program that uses a bit of everything from `java.*` gives the same text as a real JDK 21. The last digits of `Random.nextGaussian` can differ.
 
+## 2027-01-01: What the user set up outlives a restart of the interface
+
+The interface can be replaced and can fail while the phone goes on. So it writes settings, the passcode, alarms, events, timers, notes, drawings, icon places and installed apps to `/run/petrel/kept`, and the next one reads them (`keep.rs`). That file is in memory and only root can read it. Restarting the phone still forgets all of it, because nothing may be written to its storage.
+
+What rings goes on ringing. Times are kept by the wall clock, because the clock that never jumps begins anew. Everything read is checked: a damaged file costs what is damaged, and nothing else.
+
+## 2027-01-01: Alarms, reminders and notices, without sound
+
+An alarm or a reminder lights up the screen and vibrates. There is no sound yet, and the app says so. The phone has to stay on: nothing wakes it from being switched off. Notices come only from things that happened: the battery, a lost network, a device that connected, a missed alarm, a saved screenshot, files that were copied, an app that was installed, an event.
+
+Notices and the next event on the lock screen have one switch. Five wrong passcodes lock the keypad for 30 seconds, and every further one for twice as long. The passcode keeps other people out of the interface. It encrypts nothing.
+
+## 2027-01-01: Lists move
+
+A list that changes keeps its rows apart by a key (`flow.rs`). New rows make room, those that leave close the gap, and the others slide when the order changes. A row that leaves cannot be touched any more. Folders with many files do the same with one spring for all lines, and draw only what is seen.
+
+## 2027-01-01: The keyboard's languages are those the font can write
+
+Ten layouts with Latin letters. The font has no Cyrillic or Greek, so these are missing. A held key offers its accents, those of the chosen language first, with the likeliest one right above the key. There are no word suggestions: that would need a dictionary for each language.
+
 ## 2027-01-01: Screenshots are files in Pictures
 
 The power key together with volume down saves what was drawn last, read back from the GPU, and not what the display shows: the kernel's display driver would have to be stopped for that. Packing it as PNG happens on a thread of its own. The screen flashes, and a small print of the picture waits in the corner for a few seconds. A tap opens the file, but not past the lock. Like all files it is in memory, and gone after a restart. Seen working in a virtual machine, with virtual keys. Not tested on the phone.

@@ -9,6 +9,7 @@ use petrel_render::{Align, Color, Glass, Icon, Light, Look, Painter, Rect, rgb};
 
 use crate::bluetooth::{self, BluetoothCommand};
 use crate::system::{Link, System, WifiCommand};
+use crate::taste::{TONES, When};
 use crate::ui::{Feel, Id, Kind, Ui, id, nth};
 use crate::{
     ALERT, BOLD, FOAM, HEIGHT, INK, MARGIN, MEDIUM, Request, WIDTH, ease, faded, icons, lerp, part,
@@ -32,7 +33,7 @@ pub(crate) const DARK_APPS: usize = 0;
 pub(crate) const STAY_ON: usize = 1;
 const FAST: usize = 2;
 const FRAMES: usize = 3;
-const LOCK: usize = 4;
+pub(crate) const LOCK: usize = 4;
 pub(crate) const SCREEN_OFF: usize = 5;
 pub(crate) const RESTART: usize = 6;
 pub(crate) const POWER_OFF: usize = 7;
@@ -40,8 +41,19 @@ pub(crate) const POWER_OFF: usize = 7;
 pub(crate) const WIFI: usize = 8;
 /// Shares that row, if there are both.
 pub(crate) const BLUETOOTH: usize = 9;
-/// The first four stay on or off. The others do something once.
-const TILES: [(&str, Icon); 8] = [
+/// The torch's place has the frame rate if there is no light.
+const COUNTED: usize = 10;
+const QUIET: usize = 11;
+const WARM: usize = 12;
+const GREY: usize = 13;
+/// How many tiles are on the screen, in two rows.
+pub(crate) const SLOTS: usize = 8;
+/// What a tile can be. The ones of the radios are not among them.
+pub(crate) const KINDS: [usize; 12] = [
+    DARK_APPS, STAY_ON, FAST, FRAMES, LOCK, SCREEN_OFF, RESTART, POWER_OFF, COUNTED, QUIET, WARM,
+    GREY,
+];
+const TILES: [(&str, Icon); 14] = [
     ("Dark apps", icons::MOON),
     ("Stay on", icons::EYE),
     ("120 Hz", icons::WAVE),
@@ -50,7 +62,32 @@ const TILES: [(&str, Icon); 8] = [
     ("Screen off", icons::SCREEN),
     ("Restart", icons::RESTART),
     ("Power off", icons::POWER),
+    ("Wi-Fi", icons::WIFI),
+    ("Bluetooth", icons::BLUETOOTH),
+    ("Frame rate", icons::PULSE),
+    ("Silence", icons::SILENCE),
+    ("Warm light", icons::SUN),
+    ("Grey", icons::EYE),
 ];
+
+/// The name and the sign of a tile.
+pub(crate) fn face(i: usize, lights: bool) -> (&'static str, Icon) {
+    if i == FRAMES && lights {
+        ("Torch", icons::TORCH)
+    } else {
+        TILES[i]
+    }
+}
+
+/// Whether there is use for it on this phone: without a light, two would be the same.
+pub(crate) fn is_useful(i: usize, lights: bool) -> bool {
+    lights || i != COUNTED
+}
+
+/// Whether it does something once, and does not stay on.
+fn is_once(i: usize) -> bool {
+    matches!(i, LOCK | SCREEN_OFF | RESTART | POWER_OFF)
+}
 
 /// Whether a tile that stays on is on.
 fn is_on(system: &System, i: usize) -> bool {
@@ -60,10 +97,16 @@ fn is_on(system: &System, i: usize) -> bool {
         FAST => system.hertz > 60,
         WIFI => system.wifi.on,
         BLUETOOTH => system.blue.state.is_on(),
+        COUNTED => system.frames,
+        QUIET => system.taste.quiet,
+        WARM => system.taste.warm.now(system.wall),
+        GREY => system.taste.tone == TONES.len() - 1,
         _ if system.can_light => system.torch,
         _ => system.frames,
     }
 }
+/// What is in each place at first.
+pub(crate) const DEFAULT: [usize; SLOTS] = [0, 1, 2, 3, 4, 5, 6, 7];
 /// How long a tile that needs a second tap waits for it, in seconds.
 const PATIENCE: f64 = 3.0;
 
@@ -73,6 +116,7 @@ pub(crate) enum Part {
     Brightness,
 }
 
+/// Where a place for a tile is, and where those of the radios are.
 pub(crate) fn tile(i: usize) -> Rect {
     if i == WIFI || i == BLUETOOTH {
         return Rect::new(MARGIN, WIFI_Y, WIDTH - MARGIN * 2.0, WIFI_H);
@@ -91,8 +135,8 @@ pub(crate) const TRACK: Rect = Rect::new(MARGIN, SLIDER_Y, WIDTH - MARGIN * 2.0,
 struct Toggle {
     light: Spring,
     press: Spring,
-    /// Where the light comes from.
-    from: (f32, f32),
+    /// Where the light comes from, if not from the middle.
+    from: Option<(f32, f32)>,
 }
 
 struct Slider {
@@ -104,6 +148,8 @@ struct Slider {
 
 pub(crate) struct Controls {
     toggles: Vec<Toggle>,
+    /// What is in each place.
+    slots: [usize; SLOTS],
     brightness: Slider,
     /// The tile that waits for a second tap, and for how long.
     asking: Option<(usize, f64)>,
@@ -117,13 +163,14 @@ pub(crate) struct Controls {
 
 impl Controls {
     pub fn new() -> Self {
-        let toggles = (0..=BLUETOOTH).map(|i| Toggle {
+        let toggles = TILES.iter().map(|_| Toggle {
             light: Spring::new(0.0, 0.34, 0.9),
             press: Spring::new(0.0, 0.16, 1.0),
-            from: tile(i).center(),
+            from: None,
         });
         Self {
             toggles: toggles.collect(),
+            slots: DEFAULT,
             brightness: Slider {
                 level: Spring::new(0.6, 0.2, 1.0),
                 held: Spring::new(0.0, 0.24, 0.9),
@@ -138,6 +185,7 @@ impl Controls {
 
     pub fn advance(&mut self, dt: f64, system: &System) -> bool {
         self.lights = system.can_light;
+        self.slots = system.taste.tiles;
         self.wifi = system.wifi.present.then(|| {
             let bars = match system.wifi.link {
                 Link::Joined { bars, .. } if system.wifi.on => Some(bars),
@@ -148,7 +196,7 @@ impl Controls {
         let blue = &system.blue.state;
         self.bluetooth = blue.present.then(|| bluetooth::state(blue));
         for (i, toggle) in self.toggles.iter_mut().enumerate() {
-            if i > FRAMES && i < WIFI {
+            if is_once(i) {
                 continue;
             }
             toggle
@@ -186,7 +234,7 @@ impl Controls {
         match name {
             "lighting" => {
                 self.toggles[STAY_ON].light.jump(0.62);
-                self.toggles[STAY_ON].from = (tile(1).x + 20.0, tile(1).y + 60.0);
+                self.toggles[STAY_ON].from = Some((tile(1).x + 20.0, tile(1).y + 60.0));
                 self.asking = Some((RESTART, PATIENCE));
                 self.toggles[RESTART].light.jump(1.0);
             }
@@ -222,9 +270,9 @@ impl Controls {
                 return Some(Part::Toggle(i));
             }
         }
-        (0..TILES.len())
-            .find(|&i| tile(i).grow(GAP / 2.0).contains(x, y))
-            .map(Part::Toggle)
+        (0..SLOTS)
+            .find(|&slot| tile(slot).grow(GAP / 2.0).contains(x, y))
+            .map(|slot| Part::Toggle(self.slots[slot]))
     }
 
     pub fn set_brightness(&mut self, level: f64) {
@@ -255,7 +303,7 @@ impl Controls {
             self.toggles[waiting].light.set_target(0.0);
         }
         let toggle = &mut self.toggles[i];
-        toggle.from = (x, y);
+        toggle.from = Some((x, y));
         if request.is_some() {
             self.asking = Some((i, PATIENCE));
             toggle.light.set_target(1.0);
@@ -269,6 +317,16 @@ impl Controls {
                     system.ask_bluetooth(BluetoothCommand::On(!on));
                 }
                 FAST => system.hertz = if system.hertz > 60 { 60 } else { 120 },
+                COUNTED => system.frames = !system.frames,
+                QUIET => system.taste.quiet = !system.taste.quiet,
+                WARM => {
+                    let on = system.taste.warm.now(system.wall);
+                    system.taste.warm = if on { When::Never } else { When::Always };
+                }
+                GREY => {
+                    let grey = TONES.len() - 1;
+                    system.taste.tone = if system.taste.tone == grey { 0 } else { grey };
+                }
                 _ if system.can_light => system.torch = !system.torch,
                 _ => system.frames = !system.frames,
             }
@@ -409,7 +467,7 @@ impl Controls {
         let r = base.scaled(size, base.center());
         p.shape(r, Look::glass(DARK, RADIUS, Glass::OfVeil));
         let t = (toggle.light.value() as f32).clamp(0.0, 1.0);
-        let lit = r.scaled(t, toggle.from);
+        let lit = r.scaled(t, toggle.from.unwrap_or(base.center()));
         if t > 0.01 {
             let radius = lerp(36.0, RADIUS, t).min(lit.w.min(lit.h) / 2.0);
             p.shape(lit, Look::paint(LIT, radius));
@@ -441,24 +499,22 @@ impl Controls {
     }
 
     fn tiles(&self, p: &mut Painter, row: usize) {
-        for (i, toggle) in self.toggles.iter().enumerate().skip(row * 4).take(4) {
-            let (name, icon) = if i == FRAMES && self.lights {
-                ("Torch", icons::TORCH)
-            } else {
-                TILES[i]
-            };
+        for slot in row * 4..row * 4 + 4 {
+            let i = self.slots[slot];
+            let toggle = &self.toggles[i];
+            let (name, icon) = face(i, self.lights);
             let asking = self.asking.is_some_and(|(waiting, _)| waiting == i);
             let name = if asking { "Tap again" } else { name };
-            let base = tile(i);
+            let base = tile(slot);
             let size = 1.0 - toggle.press.value() as f32 * 0.05;
             let r = base.scaled(size, base.center());
             p.shape(r, Look::glass(DARK, RADIUS, Glass::OfVeil));
             // The light starts at the finger and fills the tile, never more than that.
             let t = (toggle.light.value() as f32).clamp(0.0, 1.0);
-            let lit = r.scaled(t, toggle.from);
+            let lit = r.scaled(t, toggle.from.unwrap_or(base.center()));
             if t > 0.01 {
                 // Restarting and switching off glow in the colour of a warning, also while it fades.
-                let color = if i >= RESTART { ALERT } else { LIT };
+                let color = if is_once(i) { ALERT } else { LIT };
                 let radius = lerp(40.0, RADIUS, t).min(lit.w / 2.0);
                 p.shape(lit, Look::paint(color, radius));
             }
@@ -495,10 +551,10 @@ pub(crate) fn dots(ui: &mut Ui, key: Id, (x, y): (f32, f32), count: usize, color
     }
 }
 
-/// Keys for a passcode, from `top` on. '<' takes the last one back.
-pub(crate) fn pad(ui: &mut Ui, key: Id, top: f32, fill: Color, ink: Color) -> Option<char> {
+/// Keys for a passcode, from `top` on. '<' takes the last one back. Returns what was pressed, in order.
+pub(crate) fn pad(ui: &mut Ui, key: Id, top: f32, fill: Color, ink: Color) -> Vec<char> {
     const SIZE: f32 = 82.0;
-    let mut pressed = None;
+    let mut keys = Vec::new();
     for (i, c) in "123456789 0<".chars().enumerate() {
         if c == ' ' {
             continue;
@@ -508,10 +564,7 @@ pub(crate) fn pad(ui: &mut Ui, key: Id, top: f32, fill: Color, ink: Color) -> Op
         let r = Rect::new(x - SIZE / 2.0, y - SIZE / 2.0, SIZE, SIZE);
         let key = nth(key, i);
         ui.hot(key, r.grow(6.0), Kind::Key);
-        if ui.tapped(key).is_some() {
-            pressed = Some(c);
-            ui.feel(Feel::Tick);
-        }
+        keys.push((key, c));
         let down = ui.pressed(key);
         ui.group((0.0, 0.0), 1.0 - down * 0.06, (x, y), 1.0, |ui| {
             if c == '<' {
@@ -532,6 +585,8 @@ pub(crate) fn pad(ui: &mut Ui, key: Id, top: f32, fill: Color, ink: Color) -> Op
             );
         });
     }
+    let pressed = ui.pressed_keys(&keys);
+    pressed.iter().for_each(|_| ui.feel(Feel::Tick));
     pressed
 }
 

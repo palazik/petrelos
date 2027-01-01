@@ -70,6 +70,37 @@ struct Target {
     /// It has worked, so the password is right and it is worth trying on.
     joined: bool,
     failures: u32,
+    /// How often in a row it looked like a wrong password.
+    refusals: u32,
+}
+
+/// What to do after a failure.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Next {
+    /// Without a word to the user.
+    Again,
+    TellAndAgain,
+    GiveUp,
+}
+
+impl Target {
+    fn failed(&mut self, problem: &Problem) -> Next {
+        self.failures += 1;
+        let wrong = *problem == Problem::WrongPassword;
+        self.refusals = if wrong { self.refusals + 1 } else { 0 };
+        let enough = self.failures >= TRIES;
+        let hopeless = match problem {
+            // Bad reception can look like it, so a password that was right gets more chances.
+            Problem::WrongPassword => !self.joined || self.refusals >= TRIES,
+            Problem::NoAddress => !self.joined,
+            _ => enough && !self.joined,
+        };
+        match (hopeless, enough) {
+            (true, _) => Next::GiveUp,
+            (false, true) => Next::TellAndAgain,
+            (false, false) => Next::Again,
+        }
+    }
 }
 
 enum Phase {
@@ -290,6 +321,7 @@ impl Worker {
             key,
             joined: false,
             failures: 0,
+            refusals: 0,
         });
         if self.up {
             self.phase = Phase::Pause(now());
@@ -733,11 +765,15 @@ impl Worker {
                     Ok(())
                 }
                 dhcp::Event::Leased(lease) => {
+                    // Known first: if only a part of it works, that is taken back with it.
+                    connection.address = Some(lease.address);
                     let applied = self
                         .routes
                         .apply(self.interface, &lease, now())
-                        .and_then(|()| connection.bind(lease.address));
-                    if let Err(error) = self.resolver.apply(&lease.servers) {
+                        .and_then(|()| connection.bind());
+                    if applied.is_ok()
+                        && let Err(error) = self.resolver.apply(&lease.servers)
+                    {
                         eprintln!("wifi: name servers: {error}");
                     }
                     if applied.is_ok() && connection.stage != Stage::Online {
@@ -745,7 +781,7 @@ impl Worker {
                         connection.until = now() + SIGNAL_PAUSE;
                         if let Some(target) = &mut self.target {
                             target.joined = true;
-                            target.failures = 0;
+                            (target.failures, target.refusals) = (0, 0);
                         }
                     }
                     applied
@@ -864,26 +900,18 @@ impl Worker {
         let Some(target) = &mut self.target else {
             return;
         };
-        target.failures += 1;
+        let next = target.failed(&problem);
         let name = target.name.clone();
-        let enough = target.failures >= TRIES;
-        let hopeless = match problem {
-            // Bad reception can look like it, so a password that was right gets more chances.
-            Problem::WrongPassword | Problem::NoAddress => !target.joined,
-            _ => enough && !target.joined,
-        } || problem == Problem::WrongPassword && enough;
-        self.phase = if hopeless {
-            Phase::Idle
-        } else {
-            Phase::Pause(now() + pause(target.failures - 1))
-        };
-        if hopeless {
+        if next == Next::GiveUp {
+            self.phase = Phase::Idle;
             self.target = None;
-        }
-        self.link = if hopeless || enough {
-            Link::Problem { name, problem }
         } else {
+            self.phase = Phase::Pause(now() + pause(target.failures - 1));
+        }
+        self.link = if next == Next::Again {
             Link::Joining(name)
+        } else {
+            Link::Problem { name, problem }
         };
     }
 }
@@ -905,8 +933,7 @@ impl Connection {
     }
 
     /// From now on DHCP goes through a normal socket.
-    fn bind(&mut self, address: Ipv4Addr) -> io::Result<()> {
-        self.address = Some(address);
+    fn bind(&mut self) -> io::Result<()> {
         if self.udp.is_none() {
             let udp = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 68))?;
             let name = [INTERFACE.as_bytes(), &[0]].concat();
@@ -963,6 +990,48 @@ mod tests {
         for address in addresses {
             assert_eq!(address[0] & 0b11, 0b10, "{address:x?}");
         }
+    }
+
+    fn target(joined: bool) -> Target {
+        Target {
+            ssid: b"a".to_vec(),
+            name: "a".into(),
+            key: None,
+            joined,
+            failures: 0,
+            refusals: 0,
+        }
+    }
+
+    #[test]
+    fn a_network_out_of_reach_does_not_make_its_password_wrong() {
+        let mut known = target(true);
+        for problem in [
+            Problem::NoAnswer,
+            Problem::NoAnswer,
+            Problem::WrongPassword,
+            Problem::WrongPassword,
+            Problem::NoAnswer,
+            Problem::NoAddress,
+            Problem::WrongPassword,
+            Problem::WrongPassword,
+        ] {
+            assert_ne!(known.failed(&problem), Next::GiveUp);
+        }
+        assert_eq!(known.failed(&Problem::WrongPassword), Next::GiveUp);
+    }
+
+    #[test]
+    fn a_network_that_never_worked_is_given_up_soon() {
+        for problem in [Problem::WrongPassword, Problem::NoAddress] {
+            assert_eq!(target(false).failed(&problem), Next::GiveUp);
+        }
+        let mut new = target(false);
+        let tries = [(); 3].map(|()| new.failed(&Problem::NoAnswer));
+        assert_eq!(tries, [Next::Again, Next::Again, Next::GiveUp]);
+        let mut known = target(true);
+        let tries = [(); 3].map(|()| known.failed(&Problem::NoAnswer));
+        assert_eq!(tries, [Next::Again, Next::Again, Next::TellAndAgain]);
     }
 
     #[test]

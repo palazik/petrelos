@@ -57,6 +57,10 @@ impl Message {
         Self(vec![0, 0, 0, 0, kind])
     }
 
+    pub fn kind(&self) -> u8 {
+        self.0[4]
+    }
+
     pub fn byte(mut self, value: u8) -> Self {
         self.0.push(value);
         self

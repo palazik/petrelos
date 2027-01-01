@@ -55,6 +55,7 @@ pub mod command {
 pub struct Status(pub u8);
 
 impl Status {
+    pub const FAILED: Self = Self(0x03);
     pub const CONNECT_FAILED: Self = Self(0x04);
     pub const AUTHENTICATION_FAILED: Self = Self(0x05);
     pub const TIMEOUT: Self = Self(0x08);
@@ -305,6 +306,19 @@ impl Manager {
             early: VecDeque::new(),
             buffer: Zeroizing::new(vec![0; 1 << 16]),
         })
+    }
+
+    /// One that nobody listens to, so it takes no command.
+    #[cfg(test)]
+    pub fn deaf() -> Self {
+        let (ours, _) = std::os::unix::net::UnixDatagram::pair().unwrap();
+        ours.set_nonblocking(true).unwrap();
+        Self {
+            fd: ours.into(),
+            index: 0,
+            early: VecDeque::new(),
+            buffer: Zeroizing::new(vec![0; 64]),
+        }
     }
 
     /// Without waiting for the answer, which comes as an event.

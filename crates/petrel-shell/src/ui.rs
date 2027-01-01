@@ -30,7 +30,10 @@ pub(crate) const fn id(name: &str) -> Id {
 
 /// One of several things with the same name.
 pub(crate) const fn nth(id: Id, n: usize) -> Id {
-    (id ^ (n as u64 + 1).wrapping_mul(0x9E37_79B9_7F4A_7C15)).wrapping_mul(0x0100_0000_01B3)
+    (id ^ (n as u64)
+        .wrapping_add(1)
+        .wrapping_mul(0x9E37_79B9_7F4A_7C15))
+    .wrapping_mul(0x0100_0000_01B3)
 }
 
 /// What a finger can do with a place on the screen.
@@ -45,6 +48,8 @@ pub(crate) enum Kind {
     Slide,
     /// A key: it counts when the next finger comes down, too, and a finger can slide to another one.
     Key,
+    /// A key that offers more when it is held. The finger then drags.
+    More,
     /// A key that repeats while it is held.
     Repeat,
     /// Everything on it moves up and down.
@@ -53,6 +58,12 @@ pub(crate) enum Kind {
     Swipe,
     /// Nothing behind it can be touched.
     Wall,
+}
+
+impl Kind {
+    fn is_key(self) -> bool {
+        matches!(self, Self::Key | Self::More)
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -324,6 +335,15 @@ impl Memory {
                         self.samples.push((target.id, sample));
                     }
                 }
+                (State::Waiting, Kind::More) => {
+                    self.moving = true;
+                    if now - finger.repeated > LONG {
+                        finger.state = State::Dragging;
+                        finger.drags = target.id;
+                        self.longs.push(target.id);
+                        self.feels.push(Feel::Click);
+                    }
+                }
                 (State::Waiting, Kind::Repeat) => {
                     self.moving = true;
                     if now - finger.since > 0.42 && now - finger.repeated > 0.055 {
@@ -381,7 +401,7 @@ impl Memory {
         for finger in &mut self.fingers {
             if finger.state == State::Waiting
                 && let Some(target) = finger.target
-                && target.kind == Kind::Key
+                && target.kind.is_key()
             {
                 self.taps.push((target.id, finger.x, finger.y));
                 finger.state = State::Done;
@@ -464,14 +484,19 @@ impl Memory {
         let (dx, dy) = (x - finger.x0, y - finger.y0);
         if finger.state == State::Waiting {
             let kind = finger.target.map(|target| target.kind);
-            if matches!(kind, Some(Kind::Key | Kind::Repeat)) {
+            if kind.is_some_and(|kind| kind.is_key() || kind == Kind::Repeat) {
                 // The finger may slide to the next key.
                 let under = self.hits.iter().rev();
                 let key = under
-                    .filter(|hit| hit.kind == Kind::Key)
+                    .filter(|hit| hit.kind.is_key())
                     .find(|hit| hit.contains(x, y, 0.0));
-                if kind == Some(Kind::Key) && key.is_some() {
-                    finger.target = key.copied();
+                if kind != Some(Kind::Repeat)
+                    && let Some(key) = key
+                {
+                    if finger.target.is_none_or(|old| old.id != key.id) {
+                        finger.repeated = time; // it is held from now on
+                    }
+                    finger.target = Some(*key);
                 }
             } else if dx.hypot(dy) > SLOP {
                 let aside = dx.abs() > dy.abs();
@@ -548,6 +573,16 @@ impl Memory {
     /// Another frame is needed.
     pub fn wake(&mut self) {
         self.moving = true;
+    }
+
+    /// Takes a finger away that has gone somewhere and is still not for anything. True if it was one.
+    pub fn give_up(&mut self, slot: usize, x: f32, y: f32) -> bool {
+        let far = |finger: &Finger| {
+            let waits = matches!(finger.state, State::Waiting | State::Done);
+            finger.slot == slot && waits && (x - finger.x0).hypot(y - finger.y0) > SLOP
+        };
+        let at = self.fingers.iter().position(far);
+        at.map(|at| self.fingers.remove(at)).is_some()
     }
 
     /// Takes everything away from the fingers, because something came in front.
@@ -695,6 +730,11 @@ impl<'a, 'p> Ui<'a, 'p> {
         self.memory.dt
     }
 
+    /// Counts the frames.
+    pub fn frame(&self) -> u64 {
+        self.memory.frame
+    }
+
     /// Asks for another frame after this one.
     pub fn keep_moving(&mut self) {
         self.memory.moving = true;
@@ -813,6 +853,20 @@ impl<'a, 'p> Ui<'a, 'p> {
         // Removed, so that it counts only once. What it changes needs another frame.
         self.memory.moving = true;
         Some(self.p.local((x, y)))
+    }
+
+    /// Which of some keys were tapped. Two can be within one frame, and the first one comes first.
+    pub fn pressed_keys<T: Copy>(&mut self, keys: &[(Id, T)]) -> Vec<T> {
+        let scope = self.scope;
+        let means = |id: Id| keys.iter().find(|key| key.0 ^ scope == id);
+        let mut pressed = Vec::new();
+        self.memory.taps.retain(|tap| {
+            let key = means(tap.0);
+            pressed.extend(key.map(|key| key.1));
+            key.is_none()
+        });
+        self.memory.moving |= !pressed.is_empty();
+        pressed
     }
 
     pub fn tap(&mut self, id: Id, rect: Rect) -> bool {
@@ -965,16 +1019,15 @@ impl<'a, 'p> Ui<'a, 'p> {
 
     /// Moves just far enough that a part of the page can be seen, above the keyboard.
     pub fn scroll_into_view(&mut self, id: Id, top: f32, bottom: f32) {
-        let own = self.own(id);
         let end = HEIGHT - crate::keyboard::TALL;
+        let (least, most) = (bottom - end + 12.0, top - 100.0);
+        let own = self.own(id);
         if let Some(scroll) = self.memory.scrolls.get_mut(&own)
             && !scroll.held
         {
             let now = scroll.offset as f32;
-            let wanted = now.clamp(
-                (bottom - end + 12.0).max(0.0),
-                (top - 100.0).max(0.0).max(bottom - end + 12.0),
-            );
+            let least = least.max(0.0);
+            let wanted = now.clamp(least, most.max(least));
             if wanted != now {
                 scroll.most = scroll.most.max(f64::from(wanted));
                 scroll.edge.jump(scroll.offset);
@@ -984,6 +1037,24 @@ impl<'a, 'p> Ui<'a, 'p> {
                 self.memory.moving = true;
             }
         }
+    }
+
+    /// Goes down with what grows at the end of a part that scrolls. False if a finger wants to go
+    /// somewhere else.
+    pub fn scroll_along(&mut self, id: Id, bottom: f32) -> bool {
+        let own = self.own(id);
+        let Some(scroll) = self.memory.scrolls.get_mut(&own).filter(|own| !own.held) else {
+            return false;
+        };
+        scroll.offset = scroll.offset.max(f64::from(bottom) - scroll.view);
+        scroll.velocity = 0.0;
+        true
+    }
+
+    /// Forgets how far a page that is gone was scrolled.
+    pub fn forget_scroll(&mut self, id: Id) {
+        let own = self.own(id);
+        self.memory.scrolls.remove(&own);
     }
 
     /// Back to the top.

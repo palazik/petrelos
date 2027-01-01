@@ -35,7 +35,7 @@ float grain() { return (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.067
 
 float letter(vec2 uv) { return textureLod(atlas, uv / vec2(textureSize(atlas, 0)), 0.0).r; }
 
-void main() {
+void draw() {
     Item item = items[index];
     int kind = int(item.look.y) & 7;
     float opacity = item.look.w;
@@ -141,4 +141,9 @@ void main() {
     }
     a *= cover * opacity;
     color = vec4((c + grain()) * a, a);
+}
+
+void main() {
+    draw();
+    color.rgb = max(screen.tone * color.rgb, 0.0);
 }

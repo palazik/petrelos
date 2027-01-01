@@ -5,6 +5,8 @@ use std::collections::HashSet;
 use std::ffi::OsString;
 use std::io;
 use std::os::fd::{AsFd, BorrowedFd};
+use std::os::unix::fs::DirEntryExt;
+use std::path::Path;
 
 use evdev::{BusType, Device, EventSummary, KeyCode, LedCode, RelativeAxisCode};
 
@@ -42,12 +44,16 @@ pub enum DeskEvent {
 #[derive(Default)]
 pub struct Desk {
     tools: Vec<Tool>,
-    /// What was there at the last look, also what is neither.
-    seen: HashSet<OsString>,
+    /// What was there at the last look and could be opened, also what is neither.
+    seen: HashSet<Node>,
 }
 
+/// A file in /dev/input. Names are used again for other devices, but then the file is a new one, and
+/// so is its number.
+type Node = (OsString, u64);
+
 struct Tool {
-    name: OsString,
+    node: Node,
     device: Device,
     writer: Writer,
     /// Its left button is down.
@@ -57,19 +63,13 @@ struct Tool {
 impl Desk {
     /// Looks for new ones. Cheap, as long as there are none: call it about once a second.
     pub fn look(&mut self) {
-        let Ok(folder) = std::fs::read_dir("/dev/input") else {
-            return;
-        };
-        let names = folder.flatten().map(|entry| entry.file_name());
-        let now: HashSet<_> = names
-            .filter(|name| name.to_string_lossy().starts_with("event"))
-            .collect();
-        self.tools.retain(|tool| now.contains(&tool.name));
-        for name in now.difference(&self.seen) {
-            let path = std::path::Path::new("/dev/input").join(name);
-            let Ok(device) = Device::open(path) else {
+        const FOLDER: &str = "/dev/input";
+        for node in self.new_nodes(Path::new(FOLDER)) {
+            // Without an answer it is not seen yet, and is tried again at the next look.
+            let Ok(device) = Device::open(Path::new(FOLDER).join(&node.0)) else {
                 continue;
             };
+            self.seen.insert(node.clone());
             let writes = device.supported_keys().is_some_and(|keys| {
                 keys.contains(KeyCode::KEY_A) && keys.contains(KeyCode::KEY_ENTER)
             });
@@ -82,14 +82,29 @@ impl Desk {
                     if writes { "keyboard" } else { "mouse" }
                 );
                 self.tools.push(Tool {
-                    name: name.clone(),
+                    node,
                     device,
                     writer: Writer::default(),
                     button: false,
                 });
             }
         }
-        self.seen = now;
+    }
+
+    /// Forgets what is gone, and returns what was not seen before. Tools that are gone end in
+    /// `events`, which also lets go of their buttons.
+    fn new_nodes(&mut self, folder: &Path) -> Vec<Node> {
+        let Ok(folder) = std::fs::read_dir(folder) else {
+            return Vec::new();
+        };
+        let nodes = folder
+            .flatten()
+            .map(|entry| (entry.file_name(), entry.ino()));
+        let now: HashSet<Node> = nodes
+            .filter(|(name, _)| name.as_encoded_bytes().starts_with(b"event"))
+            .collect();
+        self.seen.retain(|node| now.contains(node));
+        now.difference(&self.seen).cloned().collect()
     }
 
     /// What happened since the last call. Does not wait.
@@ -109,7 +124,9 @@ impl Desk {
                     }
                     Err(error) if error.kind() == io::ErrorKind::WouldBlock => return true,
                     Err(_) => {
-                        // It is gone, and its button must not stay down.
+                        // It is gone. The next one can have its name, so that is new again.
+                        self.seen.remove(&tool.node);
+                        // And its button must not stay down.
                         found.extend(tool.button.then_some(DeskEvent::Button(false)));
                         return false;
                     }
@@ -228,6 +245,34 @@ impl Writer {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_name_that_is_used_again_is_new() {
+        let folder = std::env::temp_dir().join(format!("petrel-desk-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let (place, other) = (folder.join("event5"), folder.join("other"));
+        std::fs::write(&place, "").unwrap();
+        std::fs::write(folder.join("mouse0"), "").unwrap();
+        let mut desk = Desk::default();
+        let names = |nodes: &[Node]| nodes.iter().map(|node| node.0.clone()).collect::<Vec<_>>();
+        let first = desk.new_nodes(&folder);
+        assert_eq!(names(&first), ["event5"]);
+        assert_eq!(desk.new_nodes(&folder), first, "it could not be opened yet");
+        desk.seen.extend(first.clone());
+        assert_eq!(desk.new_nodes(&folder), []);
+        // Another device comes between two looks. Both files are there at once, so that the second
+        // cannot get the number of the first.
+        std::fs::write(&other, "").unwrap();
+        std::fs::rename(&other, &place).unwrap();
+        let second = desk.new_nodes(&folder);
+        assert_eq!(names(&second), ["event5"]);
+        assert_ne!(second, first);
+        desk.seen.extend(second);
+        std::fs::remove_file(&place).unwrap();
+        assert_eq!(desk.new_nodes(&folder), []);
+        assert!(desk.seen.is_empty());
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
 
     fn press(writer: &mut Writer, key: KeyCode, value: i32) -> Option<DeskEvent> {
         writer.take(EventSummary::Key(

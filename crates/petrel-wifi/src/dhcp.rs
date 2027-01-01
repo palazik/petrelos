@@ -15,8 +15,9 @@ const ACK: u8 = 5;
 const NAK: u8 = 6;
 const RELEASE: u8 = 7;
 
-/// Shorter leases would keep the phone busy.
-const SHORTEST: u32 = 60;
+/// Shorter leases are not taken: they would keep the phone busy, and staying longer than is allowed
+/// could mean two devices with one address.
+const SHORTEST: u32 = 10;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Lease {
@@ -135,6 +136,9 @@ impl Client {
         let Some(answer) = Answer::read(packet, self.transaction, self.hardware) else {
             return Vec::new();
         };
+        if answer.kind != NAK && answer.seconds.is_some_and(|seconds| seconds < SHORTEST) {
+            return Vec::new();
+        }
         match (&self.phase, answer.kind) {
             (Phase::Searching, OFFER) => {
                 let (Some(server), true) = (answer.server, usable(answer.address)) else {
@@ -154,7 +158,13 @@ impl Client {
             {
                 self.bind(answer, offer.server, now)
             }
-            // While it is renewed another server may answer, but not with another address.
+            // While it is renewed another server may answer, but only once all were asked, and not
+            // with another address.
+            (Phase::Bound(lease), ACK | NAK)
+                if now < lease.rebind && answer.server.is_some_and(|other| other != lease.from) =>
+            {
+                Vec::new()
+            }
             (Phase::Bound(lease), ACK) if self.tries > 0 && answer.address == lease.address => {
                 let server = answer.server.unwrap_or(lease.from);
                 self.bind(answer, server, now)
@@ -187,7 +197,7 @@ impl Client {
     }
 
     fn bind(&mut self, answer: Answer, server: Ipv4Addr, now: Duration) -> Vec<Event> {
-        let seconds = answer.seconds.unwrap_or(3600).max(SHORTEST);
+        let seconds = answer.seconds.unwrap_or(3600);
         let after = |seconds: u32| now + Duration::from_secs(seconds.into());
         let (mut renew, mut rebind) = (seconds / 2, seconds / 8 * 7);
         if let (Some(first), Some(second)) = (answer.renew, answer.rebind)
@@ -496,6 +506,42 @@ mod tests {
     }
 
     #[test]
+    fn only_its_own_server_renews_until_all_are_asked() {
+        const OTHER: Ipv4Addr = Ipv4Addr::new(10, 0, 0, 2);
+        // The server names itself after the netmask and the router.
+        let from_other = |mut packet: Vec<u8>| {
+            let own = [&[54, 4][..], &SERVER.octets()].concat();
+            let at = packet.windows(6).position(|part| part == own).unwrap();
+            packet[at + 2..at + 6].copy_from_slice(&OTHER.octets());
+            packet
+        };
+        let time = [51, 4, 0, 0, 3, 232];
+        for kind in [ACK, NAK] {
+            let (mut client, _) = bound(1000);
+            let events = client.tick(at(500));
+            let packet = from_other(answer(sent(&events).2, kind, &time));
+            assert_eq!(client.receive(&packet, at(501)), []);
+            assert!(client.is_bound());
+            // Once it asks all servers, any may answer.
+            while sent(&client.tick(client.next())).0.is_some() {}
+            let [event] = &client.receive(&packet, at(900))[..] else {
+                panic!()
+            };
+            assert_eq!(*event == Event::Lost, kind == NAK);
+        }
+    }
+
+    #[test]
+    fn a_lease_that_is_over_at_once_is_not_taken() {
+        let mut client = Client::new(US, 5, at(0));
+        let events = client.tick(at(0));
+        let short = answer(sent(&events).2, OFFER, &[51, 4, 0, 0, 0, 9]);
+        assert_eq!(client.receive(&short, at(0)), []);
+        let fine = answer(sent(&events).2, OFFER, &[51, 4, 0, 0, 0, 10]);
+        assert_eq!(client.receive(&fine, at(0)).len(), 1);
+    }
+
+    #[test]
     fn asks_with_growing_pauses() {
         let mut client = Client::new(US, 5, at(0));
         let mut times = Vec::new();
@@ -509,7 +555,8 @@ mod tests {
 
     #[test]
     fn strange_times_and_endless_leases() {
-        assert_eq!(bound(0).1.end, Some(at(60)));
+        let (client, lease) = bound(20);
+        assert_eq!((lease.end, client.next()), (Some(at(20)), at(10)));
         let (client, lease) = bound(u32::MAX);
         assert_eq!((lease.end, client.next()), (None, Duration::MAX));
     }

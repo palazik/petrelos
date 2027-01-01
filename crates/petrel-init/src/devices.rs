@@ -133,7 +133,7 @@ pub fn follow() -> io::Result<()> {
     let mut message = vec![0; 16 << 10];
     loop {
         match recv(&socket, &mut message[..], RecvFlags::empty()) {
-            Ok((size, _)) => added(&String::from_utf8_lossy(&message[..size])),
+            Ok((size, _)) => changed(&String::from_utf8_lossy(&message[..size])),
             Err(Errno::INTR) => {}
             // Some messages were lost.
             Err(Errno::NOBUFS) => update(),
@@ -142,24 +142,40 @@ pub fn follow() -> io::Result<()> {
     }
 }
 
-/// One kernel message: "add@/devices/...", then KEY=VALUE fields, each ending in a zero byte.
-fn added(message: &str) {
-    let fields = message.replace('\0', "\n");
-    let has = |field: &str| fields.lines().any(|line| line == field);
-    let Some(sysfs) = message
-        .split('\0')
-        .next()
-        .and_then(|m| m.strip_prefix("add@"))
-    else {
-        return;
-    };
-    let Some(device) = Device::parse(&fields) else {
-        return;
-    };
-    if !has("SUBSYSTEM=block") {
-        add_character(&device);
-    } else if !sysfs.contains("/devices/virtual/") {
-        lock_and_log(&device);
+/// What a kernel message says about a device that has a name in /dev.
+#[derive(Debug, PartialEq, Eq)]
+enum Change {
+    Character(Device),
+    /// A block device that is not only in memory.
+    Storage(Device),
+    CharacterGone(Device),
+}
+
+impl Change {
+    /// A message is "add@/devices/...", then KEY=VALUE fields, each ending in a zero byte.
+    fn parse(message: &str) -> Option<Self> {
+        let fields = message.replace('\0', "\n");
+        let (action, sysfs) = fields.lines().next()?.split_once('@')?;
+        let block = fields.lines().any(|line| line == "SUBSYSTEM=block");
+        let device = Device::parse(&fields)?;
+        match action {
+            "add" if !block => Some(Self::Character(device)),
+            "add" if !sysfs.contains("/devices/virtual/") => Some(Self::Storage(device)),
+            "remove" if !block => Some(Self::CharacterGone(device)),
+            _ => None,
+        }
+    }
+}
+
+fn changed(message: &str) {
+    match Change::parse(message) {
+        Some(Change::Character(device)) => add_character(&device),
+        Some(Change::Storage(device)) => lock_and_log(&device),
+        // A node that stays would hide that the next device with this name is another one.
+        Some(Change::CharacterGone(device)) => {
+            let _ = fs::remove_file(Path::new("/dev").join(&device.name));
+        }
+        None => {}
     }
 }
 
@@ -235,6 +251,58 @@ mod tests {
             0o600
         );
         assert_eq!(Device::parse("MAJOR=1\nMINOR=3\n"), None);
+    }
+
+    #[test]
+    fn understands_kernel_messages() {
+        let message = |head: &str, kind: &str, name: &str| {
+            format!("{head}\0SUBSYSTEM={kind}\0MAJOR=13\0MINOR=70\0DEVNAME={name}\0SEQNUM=9\0")
+        };
+        let device = |name: &str| Device {
+            major: 13,
+            minor: 70,
+            name: name.into(),
+            mode: 0o600,
+        };
+        let input = "/devices/virtual/misc/uhid/0005:046D:B342.0001/input/input6/event6";
+        for (head, kind, name, change) in [
+            (
+                format!("add@{input}"),
+                "input",
+                "input/event6",
+                Some(Change::Character(device("input/event6"))),
+            ),
+            (
+                format!("remove@{input}"),
+                "input",
+                "input/event6",
+                Some(Change::CharacterGone(device("input/event6"))),
+            ),
+            (format!("change@{input}"), "input", "input/event6", None),
+            (format!("remove@{input}"), "input", "../init", None),
+            (
+                "add@/devices/platform/soc/ufs/sda".into(),
+                "block",
+                "sda",
+                Some(Change::Storage(device("sda"))),
+            ),
+            (
+                "add@/devices/virtual/block/loop0".into(),
+                "block",
+                "loop0",
+                None,
+            ),
+            (
+                "remove@/devices/platform/soc/ufs/sda".into(),
+                "block",
+                "sda",
+                None,
+            ),
+        ] {
+            assert_eq!(Change::parse(&message(&head, kind, name)), change, "{head}");
+        }
+        assert_eq!(Change::parse("add@/devices/x\0SUBSYSTEM=net\0"), None);
+        assert_eq!(Change::parse(""), None);
     }
 
     #[test]

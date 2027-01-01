@@ -14,8 +14,8 @@ use std::time::{Duration, Instant};
 
 use petrel_shell::{Verb, Work, Zone, label};
 use rustix::fs::{
-    AtFlags, FileType, Mode, OFlags, RenameFlags, Stat, Timespec, Timestamps, futimens, mkdirat,
-    openat, readlinkat, renameat_with, statat, symlinkat, unlinkat,
+    AtFlags, FileType, Mode, OFlags, RenameFlags, Stat, Timespec, Timestamps, fstat, futimens,
+    mkdirat, openat, readlinkat, renameat_with, statat, symlinkat, unlinkat,
 };
 use rustix::io::Errno;
 
@@ -45,6 +45,25 @@ struct Source {
     name: CString,
     stat: Stat,
     path: PathBuf,
+}
+
+/// Which thing it is, whatever it is called: names can be given to others while this works.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Identity(u64, u64);
+
+impl Identity {
+    fn of(stat: &Stat) -> Self {
+        Self(stat.st_dev, stat.st_ino)
+    }
+
+    /// Fails if something else has this name now.
+    fn check(self, folder: BorrowedFd, name: &CString) -> Result<()> {
+        if Self::of(&statat(folder, name, AtFlags::SYMLINK_NOFOLLOW)?) == self {
+            Ok(())
+        } else {
+            Err(Errno::NOENT.into())
+        }
+    }
 }
 
 fn folder_flags() -> OFlags {
@@ -272,6 +291,7 @@ impl<'a, F: Fn(Work)> Carrier<'a, F> {
         self.go_on()?;
         // The folder that something leaves has to be at home, too.
         let (folder, name) = self.disk.own(&source.path)?;
+        Identity::of(&source.stat).check(folder.as_fd(), &name)?;
         loop {
             let new = free_name(target, OsStr::from_bytes(name.to_bytes()))?;
             match renameat_with(&folder, &name, target, &new, RenameFlags::NOREPLACE) {
@@ -288,26 +308,28 @@ impl<'a, F: Fn(Work)> Carrier<'a, F> {
 
     fn copy_one(&self, source: &Source, target: BorrowedFd) -> Result<CString> {
         let new = free_name(target, OsStr::from_bytes(source.name.to_bytes()))?;
-        let mut made = false;
+        let mut made = None;
         let from = (source.folder.as_fd(), &source.name);
         let result = self.copy(from, (target, &new), 0, &mut made);
         if let Err(trouble) = result {
-            if made {
-                // The copy only. Stopping must not stop this.
-                let _ = remove(target, &new, 0, &|| Ok(()));
+            // The copy only, also if it was renamed meanwhile. Stopping must not stop this.
+            if let Some(made) = made
+                && let Some(name) = name_of(target, &new, made)
+            {
+                let _ = remove(target, &name, Some(made), 0, &|| Ok(()));
             }
             return Err(trouble);
         }
         Ok(new)
     }
 
-    /// `made` tells whether there is something new now, whole or not.
+    /// `made` tells what there is now that is new, whole or not.
     fn copy(
         &self,
         (from, name): (BorrowedFd, &CString),
         (to, new): (BorrowedFd, &CString),
         depth: usize,
-        made: &mut bool,
+        made: &mut Option<Identity>,
     ) -> Result<()> {
         self.go_on()?;
         let named = |trouble: Trouble| match trouble {
@@ -325,7 +347,7 @@ impl<'a, F: Fn(Work)> Carrier<'a, F> {
             FileType::Symlink => {
                 let target = readlinkat(from, name, Vec::new())?;
                 symlinkat(&target, to, new)?;
-                *made = true;
+                *made = Some(Identity::of(&statat(to, new, AtFlags::SYMLINK_NOFOLLOW)?));
                 self.done(0, 1, Verb::Copy);
                 Ok(())
             }
@@ -333,12 +355,12 @@ impl<'a, F: Fn(Work)> Carrier<'a, F> {
             FileType::Directory => {
                 let inside = openat(from, name, folder_flags(), Mode::empty())?;
                 mkdirat(to, new, Mode::from_raw_mode(0o755))?;
-                *made = true;
                 let copy = openat(to, new, folder_flags(), Mode::empty())?;
+                *made = Some(Identity::of(&fstat(&copy)?));
                 for entry in names(inside.as_fd())? {
                     let (name, _) = entry?;
                     let from = (inside.as_fd(), &name);
-                    self.copy(from, (copy.as_fd(), &name), depth + 1, &mut false)?;
+                    self.copy(from, (copy.as_fd(), &name), depth + 1, &mut None)?;
                 }
                 let _ = futimens(&copy, &times(&stat));
                 self.done(0, 1, Verb::Copy);
@@ -353,13 +375,13 @@ impl<'a, F: Fn(Work)> Carrier<'a, F> {
         &self,
         (from, name): (BorrowedFd, &CString),
         (to, new): (BorrowedFd, &CString),
-        made: &mut bool,
+        made: &mut Option<Identity>,
     ) -> Result<()> {
         let (source, stat) = read(from, name)?;
         let flags =
             OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW | OFlags::CLOEXEC;
         let copy = openat(to, new, flags, Mode::from_raw_mode(0o644))?;
-        *made = true;
+        *made = Some(Identity::of(&fstat(&copy)?));
         let (mut source, mut copy) = (File::from(source), File::from(copy));
         let mut piece = vec![0; PIECE.min(stat.st_size as usize + 1)];
         loop {
@@ -380,6 +402,16 @@ impl<'a, F: Fn(Work)> Carrier<'a, F> {
 
     /// Deletes things at home for good.
     pub fn delete(&self, paths: &[PathBuf]) -> std::result::Result<Option<String>, String> {
+        // First what they are, because counting can take long.
+        let mut things = Vec::new();
+        for path in paths {
+            let thing = || {
+                let (folder, name) = self.disk.own(path)?;
+                let stat = statat(&folder, &name, AtFlags::SYMLINK_NOFOLLOW)?;
+                Ok(Identity::of(&stat))
+            };
+            things.push(thing().map_err(|trouble| tell(path, &trouble))?);
+        }
         for path in paths {
             let count = || {
                 let (folder, name) = self.disk.own(path)?;
@@ -387,10 +419,10 @@ impl<'a, F: Fn(Work)> Carrier<'a, F> {
             };
             count().map_err(|trouble| tell(path, &trouble))?;
         }
-        for (i, path) in paths.iter().enumerate() {
+        for (i, (path, thing)) in paths.iter().zip(things).enumerate() {
             let delete = || {
                 let (folder, name) = self.disk.own(path)?;
-                remove(folder.as_fd(), &name, 0, &|| {
+                remove(folder.as_fd(), &name, Some(thing), 0, &|| {
                     self.go_on()?;
                     self.done(0, 1, Verb::Delete);
                     Ok(())
@@ -451,15 +483,29 @@ fn ended(
     }
 }
 
-/// Removes something and everything in it. Links are removed, and not followed. `each` is asked
-/// before every single thing.
+/// What this thing in a folder is called now. Most likely it is still `name`.
+fn name_of(folder: BorrowedFd, name: &CString, thing: Identity) -> Option<CString> {
+    if thing.check(folder, name).is_ok() {
+        return Some(name.clone());
+    }
+    let mut names = names(folder).ok()?.flatten().map(|entry| entry.0);
+    names.find(|name| thing.check(folder, name).is_ok())
+}
+
+/// Removes something and everything in it, but only if it is `thing`. Links are removed, and not
+/// followed. `each` is asked before every single thing.
 fn remove(
     folder: BorrowedFd,
     name: &CString,
+    thing: Option<Identity>,
     depth: usize,
     each: &dyn Fn() -> Result<()>,
 ) -> Result<()> {
+    let other = |stat: &Stat| thing.is_some_and(|thing| thing != Identity::of(stat));
     let stat = statat(folder, name, AtFlags::SYMLINK_NOFOLLOW)?;
+    if other(&stat) {
+        return Err(Errno::NOENT.into());
+    }
     if file_type(&stat) != FileType::Directory {
         each()?;
         return Ok(unlinkat(folder, name, AtFlags::empty())?);
@@ -468,14 +514,18 @@ fn remove(
         return Err(Trouble::TooDeep);
     }
     let inside = openat(folder, name, folder_flags(), Mode::empty())?;
+    let stat = fstat(&inside)?;
     // Another file system in here is none of ours.
-    if rustix::fs::fstat(&inside)?.st_dev != rustix::fs::fstat(folder)?.st_dev {
+    if stat.st_dev != fstat(folder)?.st_dev {
         return Err(Trouble::Outside);
+    }
+    if other(&stat) {
+        return Err(Errno::NOENT.into());
     }
     // All names first: a folder that changes while it is read may skip some.
     let entries = names(inside.as_fd())?.collect::<Result<Vec<_>>>()?;
     for (name, _) in entries {
-        remove(inside.as_fd(), &name, depth + 1, each)?;
+        remove(inside.as_fd(), &name, None, depth + 1, each)?;
     }
     each()?;
     Ok(unlinkat(folder, name, AtFlags::REMOVEDIR)?)

@@ -68,6 +68,16 @@ struct Keys {
     identity: Option<IdentityKey>,
 }
 
+/// What became of a device's connection while its link had not ended yet.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+enum Meanwhile {
+    #[default]
+    Nothing,
+    Lost,
+    /// Lost, and then there again. The link that ends knows nothing of that.
+    Back,
+}
+
 struct Known {
     id: DeviceId,
     address: Address,
@@ -85,6 +95,7 @@ struct Known {
     /// Counts the links, because news of an old one can come late.
     links: u64,
     up: bool,
+    meanwhile: Meanwhile,
     /// The first of the two connections that a Classic device makes.
     called: Option<OwnedFd>,
     problem: Option<Problem>,
@@ -105,9 +116,31 @@ impl Known {
             link: None,
             links: 0,
             up: false,
+            meanwhile: Meanwhile::Nothing,
             called: None,
             problem: None,
         }
+    }
+
+    /// The kernel has connected it. True if it needs a link now.
+    fn came(&mut self) -> bool {
+        if self.link.is_some() && self.meanwhile == Meanwhile::Lost {
+            self.meanwhile = Meanwhile::Back;
+        }
+        // Classic devices call by themselves; the kernel connects the others for us.
+        self.address.low_energy() && self.paired && self.wanted && self.link.is_none()
+    }
+
+    fn went(&mut self) {
+        if self.link.is_some() {
+            self.meanwhile = Meanwhile::Lost;
+        }
+    }
+
+    /// Its link has ended. True if it needs another one, because it is there again.
+    fn ended(&mut self) -> bool {
+        self.link = None;
+        std::mem::take(&mut self.meanwhile) == Meanwhile::Back && self.came()
     }
 
     fn usable(&self) -> bool {
@@ -271,12 +304,19 @@ impl Worker<'_> {
 
     /// Tells the kernel something. It says later whether it worked.
     fn tell(&mut self, command: u16, contents: &[u8]) {
+        self.reaches(command, contents);
+    }
+
+    /// The same, for whoever waits for the answer: without this there is none.
+    fn reaches(&mut self, command: u16, contents: &[u8]) -> bool {
         let Some(running) = &self.running else {
-            return;
+            return false;
         };
-        if let Err(error) = running.manager.send(command, contents) {
+        let sent = running.manager.send(command, contents);
+        if let Err(error) = &sent {
             eprintln!("bluetooth: command {command:#x} was not taken: {error}");
         }
+        sent.is_ok()
     }
 
     fn get(&mut self, id: DeviceId) -> Option<&mut Known> {
@@ -461,7 +501,9 @@ impl Worker<'_> {
         let finds = running.finds & EVERYTHING;
         self.known.iter_mut().for_each(|known| known.heard = false);
         self.scanning = true;
-        self.tell(command::DISCOVER, &[finds]);
+        if !self.reaches(command::DISCOVER, &[finds]) {
+            self.scanned();
+        }
     }
 
     fn scanned(&mut self) {
@@ -496,7 +538,9 @@ impl Worker<'_> {
         // Only for as long as this takes: others cannot use the moment, because the questions of any
         // device but this one are answered with no.
         self.tell(command::BONDABLE, &[1]);
-        self.tell(command::PAIR, &[&who[..], &[CAN_SHOW_AND_TYPE]].concat());
+        if !self.reaches(command::PAIR, &[&who[..], &[CAN_SHOW_AND_TYPE]].concat()) {
+            self.paired(Err(Status::FAILED));
+        }
     }
 
     fn paired(&mut self, result: Result<(), Status>) {
@@ -667,6 +711,7 @@ impl Worker<'_> {
         }
         device.links += 1;
         device.up = false;
+        device.meanwhile = Meanwhile::Nothing;
         device.called = None;
         let number = device.links;
         let job = Job {
@@ -701,7 +746,9 @@ impl Worker<'_> {
             }
             News::Over(result) => {
                 let was_up = std::mem::take(&mut device.up);
-                device.link = None;
+                if device.ended() {
+                    return self.start_link(id, Start::Call);
+                }
                 if let Err(error) = result
                     && !was_up
                     && device.wanted
@@ -916,8 +963,7 @@ impl Worker<'_> {
             return;
         };
         device.details.merge(Details::read(details));
-        // Classic devices call by themselves; the kernel has connected this one for us.
-        if address.low_energy() && device.paired && device.wanted && device.link.is_none() {
+        if device.came() {
             let id = device.id;
             self.start_link(id, Start::Call);
         }
@@ -927,6 +973,7 @@ impl Worker<'_> {
         const NO_KEY: u8 = 4;
         if let Some(device) = self.at(address) {
             device.called = None;
+            device.went();
             if reason == NO_KEY && device.paired {
                 device.problem = Some(Problem::Forgotten);
             }
@@ -982,5 +1029,101 @@ fn problem(error: &io::Error) -> Problem {
         Some(libc::EACCES | libc::EPERM | libc::EKEYREJECTED) => Problem::Forgotten,
         _ if error.kind() == io::ErrorKind::TimedOut => Problem::NoAnswer,
         _ => Problem::Failed(error.to_string()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn known(kind: AddressKind) -> Known {
+        let address = Address {
+            bytes: [1, 2, 3, 4, 5, 6],
+            kind,
+        };
+        Known {
+            paired: true,
+            wanted: true,
+            ..Known::new(1, address)
+        }
+    }
+
+    #[test]
+    fn a_device_that_is_back_before_its_link_has_ended_gets_another() {
+        let mut device = known(AddressKind::Public);
+        assert!(device.came());
+        // The link itself connects it, and ends with the connection.
+        device.link = Some(Link::idle());
+        assert!(!device.came());
+        device.went();
+        assert!(!device.ended());
+        // Now it is faster.
+        device.link = Some(Link::idle());
+        device.went();
+        assert!(!device.came());
+        assert!(device.ended());
+        // And gone once more.
+        device.link = Some(Link::idle());
+        device.went();
+        device.came();
+        device.went();
+        assert!(!device.ended());
+        // A link that ends by itself is not started again and again.
+        device.link = Some(Link::idle());
+        device.came();
+        assert!(!device.ended());
+    }
+
+    #[test]
+    fn only_wanted_low_energy_devices_are_connected_by_the_kernel() {
+        assert!(!known(AddressKind::Classic).came());
+        let mut device = known(AddressKind::Public);
+        device.link = Some(Link::idle());
+        device.went();
+        device.came();
+        device.wanted = false;
+        assert!(!device.ended());
+    }
+
+    #[test]
+    fn what_the_kernel_does_not_take_is_over_at_once() {
+        let state = State {
+            power: Power::On,
+            scanning: false,
+            devices: Vec::new(),
+            pairing: None,
+        };
+        let shared = Arc::new(Shared {
+            state: std::sync::Mutex::new((state, false)),
+            changed: crate::event().unwrap(),
+            wake: crate::event().unwrap(),
+        });
+        let mut device = known(AddressKind::Public);
+        device.paired = false;
+        let id = device.id;
+        let mut worker = Worker {
+            shared: &shared,
+            source: Source::Controller(0),
+            name: String::new(),
+            address: [0; 6],
+            power: Power::On,
+            running: Some(Running {
+                own: device.address,
+                manager: Manager::deaf(),
+                listeners: None,
+                finds: EVERYTHING,
+                _chip: None,
+            }),
+            scanning: false,
+            known: vec![device],
+            last_id: 1,
+            pairing: None,
+            notes: mpsc::channel().0,
+        };
+        worker.pair(id);
+        assert!(worker.pairing.is_none());
+        assert!(worker.known[0].problem.is_some());
+        worker.scan();
+        assert!(!worker.scanning);
     }
 }

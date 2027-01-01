@@ -6,7 +6,7 @@ use std::path::Path;
 
 use petrel_render::{Align, Look, Rect};
 
-use super::{APPS, Face, tile};
+use super::{APPS, Face, skin, tile};
 use crate::android::AndroidInfo;
 use crate::ui::{Style, Ui, id};
 use crate::wifi::{fit, readable};
@@ -50,7 +50,8 @@ fn app(ui: &mut Ui, path: &Path, info: &AndroidInfo) {
         stamp: info.icon.clone(),
     };
     let icon = Rect::new(r.x + 18.0, top + 18.0, 64.0, 64.0);
-    tile(ui.p, &face, icon, 21.0, 1.0);
+    let skin = skin(ui.system, &face, icon.w, false);
+    tile(ui.p, &face, icon, skin, 1.0);
     let (x, wide) = (icon.x + 80.0, r.w - 116.0);
     let name = fit(ui.p, &info.name, 21.0, HEAVY, wide);
     ui.p.text(x, top + 45.0, &name, 21.0, HEAVY, ink, Align::Left);

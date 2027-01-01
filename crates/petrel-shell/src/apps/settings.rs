@@ -5,13 +5,15 @@ use petrel_render::{Align, Look, Rect, rgb};
 
 use crate::apps::App;
 use crate::apps::bluetooth::{self, BluetoothPages, Way};
+use crate::apps::notes::Writing;
+use crate::apps::style;
 use crate::apps::wifi::{COLOR, FIELD, WifiPages};
 use crate::bluetooth::BluetoothCommand;
-use crate::system::{ACCENTS, LANDS, LIGHTS, PACES, RATES, Request, TIMES};
+use crate::keyboard::LAYOUTS;
+use crate::system::{LANDS, PACES, RATES, Request, TIMES};
+use crate::taste::SHAPES;
 use crate::ui::{Feel, ROW, Stack, Style, Ui, id, nth};
-use crate::{
-    BOLD, HEAVY, MARGIN, MEDIUM, REGULAR, WIDTH, controls, faded, icons, lerp, time, wifi,
-};
+use crate::{BOLD, MARGIN, MEDIUM, REGULAR, WIDTH, controls, faded, icons, lerp, time, wifi};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Page {
@@ -24,10 +26,13 @@ enum Page {
     Display,
     Wallpaper,
     Look,
+    Home,
+    Tiles,
     Movement,
     Lock,
     Passcode,
     Time,
+    Keyboard,
     Vibration,
     Developer,
     Phone,
@@ -47,6 +52,10 @@ pub(crate) struct Settings {
     tried: bool,
     wifi: WifiPages,
     bluetooth: BluetoothPages,
+    /// The line for the lock screen.
+    message: Writing,
+    /// The place for a tile that is being changed.
+    slot: usize,
 }
 
 enum Step {
@@ -66,6 +75,8 @@ impl Settings {
             tried: false,
             wifi: WifiPages::default(),
             bluetooth: BluetoothPages::default(),
+            message: Writing::default(),
+            slot: 0,
         }
     }
 
@@ -80,10 +91,13 @@ impl Settings {
             Page::Display => ("Display", Self::display),
             Page::Wallpaper => ("Wallpaper", Self::wallpaper),
             Page::Look => ("Look", Self::look),
+            Page::Home => ("Home screen", Self::home),
+            Page::Tiles => ("Controls", Self::tiles),
             Page::Movement => ("Movement", Self::movement),
             Page::Lock => ("Lock screen", Self::lock),
             Page::Passcode => ("Passcode", Self::passcode),
             Page::Time => ("Date and time", Self::time),
+            Page::Keyboard => ("Keyboard", Self::keyboard),
             Page::Vibration => ("Vibration", Self::vibration),
             Page::Developer => ("Developer tools", Self::developer),
             Page::Phone => ("This phone", Self::phone),
@@ -104,8 +118,13 @@ impl Settings {
         let s = &*ui.system;
         let hertz = format!("{} Hz", s.hertz);
         let look = if s.dark { "Dark" } else { "Light" };
-        let land = LANDS[s.land].0;
+        let land = match s.taste.picture {
+            Some(_) => "Yours",
+            None => LANDS[s.land].0,
+        };
         let pace = PACES[s.pace].0;
+        let shape = SHAPES[s.taste.shape].0;
+        let keys = LAYOUTS[s.taste.layout].name;
         let code = if s.passcode.is_some() {
             "Passcode"
         } else {
@@ -124,7 +143,7 @@ impl Settings {
         let mut to = None;
         let radio = ui.system.wifi.present;
         let blue = ui.system.blue.state.present;
-        ui.card(4 + usize::from(radio) + usize::from(blue));
+        ui.card(6 + usize::from(radio) + usize::from(blue));
         if radio {
             let state = wifi::state(&ui.system.wifi);
             let state = wifi::fit(ui.p, &state, 15.5, REGULAR, 196.0);
@@ -155,6 +174,22 @@ impl Settings {
         ));
         to = to.or(link(
             ui,
+            Page::Home,
+            icons::HOME,
+            0x6A5A8C,
+            "Home screen",
+            shape,
+        ));
+        to = to.or(link(
+            ui,
+            Page::Tiles,
+            icons::CONTROLS,
+            0x3F6E9A,
+            "Controls",
+            "",
+        ));
+        to = to.or(link(
+            ui,
             Page::Movement,
             icons::WAVE,
             0x3B7350,
@@ -162,7 +197,7 @@ impl Settings {
             pace,
         ));
         ui.space(14.0);
-        ui.card(if can_vibrate { 3 } else { 2 });
+        ui.card(if can_vibrate { 4 } else { 3 });
         to = to.or(link(
             ui,
             Page::Lock,
@@ -178,6 +213,14 @@ impl Settings {
             0x2F6FA0,
             "Date and time",
             &now,
+        ));
+        to = to.or(link(
+            ui,
+            Page::Keyboard,
+            icons::KEYBOARD,
+            0x5A7340,
+            "Keyboard",
+            keys,
         ));
         if can_vibrate {
             to = to.or(link(
@@ -295,83 +338,54 @@ impl Settings {
         ) {
             ui.system.stay_on = !on;
         }
+        ui.space(14.0);
+        ui.card(1);
+        let on = ui.system.taste.percent;
+        if ui.switch(id("percent"), "Battery in percent", "", on) {
+            ui.system.taste.percent = !on;
+        }
         ui.space(6.0);
         ui.note("120 Hz makes movement smoother. 60 Hz and no blur need less power.");
+        ui.space(14.0);
+        style::colours(ui);
+    }
+
+    fn keyboard(&mut self, ui: &mut Ui) {
+        ui.card_of(72.0 * LAYOUTS.len() as f32);
+        for (i, layout) in LAYOUTS.iter().enumerate() {
+            let on = ui.system.taste.layouts[i];
+            let first: String = layout.rows[0].chars().take(6).collect();
+            let detail = first.to_uppercase();
+            if ui.switch(nth(id("layout"), i), layout.name, &detail, on) {
+                ui.system.taste.switch_layout(i);
+            }
+        }
+        ui.space(6.0);
+        ui.note(
+            "With several, a key with a globe changes between them. Hold a letter for its accents.",
+        );
+        ui.space(14.0);
+        ui.card(1);
+        let on = ui.system.taste.full_stop;
+        if ui.switch(id("full stop"), "Two spaces end a sentence", "", on) {
+            ui.system.taste.full_stop = !on;
+        }
     }
 
     fn look(&mut self, ui: &mut Ui) {
-        ui.card_of(64.0);
-        let dark = usize::from(ui.system.dark);
-        if let Some(i) = ui.choice(id("dark"), "", &["Light", "Dark"], dark) {
-            ui.system.dark = i == 1;
-        }
-        ui.heading("Colour");
-        ui.card_of(188.0);
-        let r = ui.next_row(188.0);
-        for (i, (name, color)) in ACCENTS.into_iter().enumerate() {
-            let step = r.w / 3.0;
-            let x = r.x + ((i % 3) as f32 + 0.5) * step;
-            let y = r.y + 36.0 + (i / 3) as f32 * 88.0;
-            let key = nth(id("accent"), i);
-            let area = Rect::new(x - step / 2.0, y - 34.0, step, 84.0);
-            if ui.tap(key, area) {
-                ui.system.accent = i;
-                ui.feel(Feel::Click);
-            }
-            let chosen = ui.system.accent == i;
-            let on = ui.to(nth(key, 1), f32::from(u8::from(chosen)), 0.32, 0.68);
-            let down = ui.pressed(key);
-            let half = 20.0 + on * 3.0 - down * 2.0;
-            let dot = Rect::new(x - half, y - half, half * 2.0, half * 2.0);
-            let color = rgb(color, 1.0);
-            let ring = dot.grow(4.5 * on.max(0.0));
-            ui.p.shape(ring, Look::paint(faded(color, 0.35), ring.w / 2.0));
-            ui.p.shape(dot, Look::paint(color, half));
-            if on > 0.05 {
-                ui.p.icon(x, y, icons::CHECK, 24.0 * on, rgb(0xFFFFFF, 1.0));
-            }
-            let soft = ui.theme.soft;
-            ui.p.text(x, y + 44.0, name, 13.5, MEDIUM, soft, Align::Center);
-        }
+        style::look(ui);
     }
 
     fn wallpaper(&mut self, ui: &mut Ui) {
-        // What is on the home screen now, as it looks there.
-        let whole = Rect::new(WIDTH / 2.0 - 78.0, ui.y, 156.0, 156.0 * 2.2);
-        ui.p.shadow(whole, 26.0, 16.0, rgb(0x04121A, 0.30));
-        ui.p.picture(whole, 26.0, rgb(0x04121A, 0.0));
-        if let Some(wall) = ui.system.wall {
-            let text = time::minute(wall, ui.system.long_hours);
-            let at = (whole.x + 14.0, whole.y + 84.0);
-            let foam = rgb(0xF3F8F7, 1.0);
-            ui.p.text(at.0, at.1, &text, 46.0, HEAVY, foam, Align::Left);
-        }
-        ui.y += whole.h + 22.0;
-        ui.card_of(64.0);
-        let names = LANDS.map(|land| land.0);
-        if let Some(i) = ui.choice(id("land"), "", &names, ui.system.land) {
-            ui.system.land = i;
-        }
-        ui.space(14.0);
-        let follows = ui.system.light.is_none();
-        let tall = ui.to(id("lights"), if follows { 0.0 } else { 64.0 }, 0.34, 1.0);
-        ui.card_of(72.0 + tall);
-        let detail = "Dawn, noon and night, as it is outside";
-        if ui.switch(id("follow"), "Follow the day", detail, follows) {
-            ui.system.light = follows.then_some(3);
-        }
-        if tall > 1.0 {
-            let r = Rect::new(0.0, ui.y, WIDTH, tall);
-            let before = ui.y;
-            ui.clipped(r, |ui| {
-                let names = LIGHTS.map(|light| light.0);
-                let now = ui.system.light.unwrap_or(3);
-                if let Some(i) = ui.choice(id("light"), "", &names, now) {
-                    ui.system.light = Some(i);
-                }
-            });
-            ui.y = before + tall;
-        }
+        style::wallpaper(ui);
+    }
+
+    fn home(&mut self, ui: &mut Ui) {
+        style::home(ui);
+    }
+
+    fn tiles(&mut self, ui: &mut Ui) {
+        style::tiles(ui, &mut self.slot);
     }
 
     fn movement(&mut self, ui: &mut Ui) {
@@ -415,6 +429,7 @@ impl Settings {
     }
 
     fn lock(&mut self, ui: &mut Ui) {
+        style::lock(ui, &mut self.message);
         let on = ui.system.passcode.is_some();
         ui.card(if on { 2 } else { 1 });
         let detail = "";
@@ -448,7 +463,7 @@ impl Settings {
         let ink = ui.theme.ink;
         controls::dots(ui, id("dots"), (WIDTH / 2.0, 256.0), self.typed.len(), ink);
         let fill = faded(ink, 0.08);
-        if let Some(key) = controls::pad(ui, id("pad"), 310.0, fill, ink) {
+        for key in controls::pad(ui, id("pad"), 310.0, fill, ink) {
             self.differs = false;
             match key {
                 '<' => {
@@ -644,11 +659,7 @@ impl App for Settings {
 
     fn visit(&mut self, page: &str) {
         self.closed();
-        if page == "wifi" {
-            self.pages.jump(&[Page::Main, Page::Wifi]);
-        } else if page == "bluetooth" {
-            self.pages.jump(&[Page::Main, Page::Bluetooth]);
-        }
+        self.pose(page);
     }
 
     fn show(&mut self, ui: &mut Ui) {
@@ -719,11 +730,14 @@ impl App for Settings {
             }
             "display" => Page::Display,
             "look" => Page::Look,
+            "looks" => Page::Home,
+            "tiles" => Page::Tiles,
             "wallpaper" => Page::Wallpaper,
             "movement" => Page::Movement,
             "locking" => Page::Lock,
             "passcode" => Page::Passcode,
             "time" => Page::Time,
+            "keyboard" => Page::Keyboard,
             "developer" => Page::Developer,
             "about" => Page::Phone,
             "power" => Page::System,

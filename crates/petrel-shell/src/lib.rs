@@ -5,18 +5,25 @@
 //! speed. Drawing only reads them, so every movement can be caught and turned around at any point, and
 //! any number of them can run at the same time.
 
+mod alarm;
 mod android;
 mod apps;
 mod bluetooth;
 mod controls;
+mod events;
 mod files;
+mod find;
+mod flow;
 mod home;
 mod icons;
+mod keep;
 mod keyboard;
 mod meter;
+mod notices;
 mod shot;
 mod stage;
 mod system;
+mod taste;
 mod time;
 mod ui;
 mod wifi;
@@ -27,9 +34,10 @@ use std::path::PathBuf;
 use petrel_motion::Spring;
 use petrel_render::{Color, Face, Look, Painter, Paper, Rect, Scene, Text, rgb};
 
+use notices::{Notice, Notices};
 use shot::{Shot, Tap};
 use stage::Stage;
-use system::{LANDS, System, Timer};
+use system::{Bell, LANDS, System, Timer};
 use ui::Memory;
 
 pub use android::{
@@ -47,6 +55,9 @@ pub use meter::Meter;
 pub use petrel_render::{Photo, Stamp};
 pub use system::{Charge, Health, Link, Network, Problem, Request, Security, Wifi, WifiCommand};
 pub use ui::{Feel, Key};
+
+/// Who asks for the picture of the wallpaper.
+const WALLPAPER: usize = usize::MAX;
 
 /// The screen in points. The phone has 1440 x 3168 pixels.
 pub const WIDTH: f32 = 396.0;
@@ -94,11 +105,16 @@ pub struct Shell {
     /// 0 light, 1 dark.
     dark: Spring,
     accent: Color,
+    /// How warm the light of the screen is.
+    warm: Spring,
+    /// The photo on the wallpaper, and for how many frames it is still on its way to the GPU.
+    backdrop: (u64, u8),
     /// Where each finger is, to show it.
     fingers: HashMap<usize, (f32, f32)>,
     /// Where the arrow of a mouse is.
     pointer: Option<(f32, f32)>,
     shot: Shot,
+    notices: Notices,
 }
 
 impl Default for Shell {
@@ -115,10 +131,13 @@ impl Shell {
             stage: Stage::new(),
             dark: Spring::new(0.0, 0.4, 1.0),
             accent: system.accent(),
+            warm: Spring::new(0.0, 0.9, 1.0),
+            backdrop: (0, 0),
             system,
             fingers: HashMap::new(),
             pointer: None,
             shot: Shot::default(),
+            notices: Notices::new(),
         }
     }
 
@@ -130,18 +149,61 @@ impl Shell {
         self.memory.now = now;
         self.system.now = now;
         let answered = self.system.check_wifi() | self.system.blue.check(now);
-        let leaves = self.shot.check(now);
+        let leaves = self.shot.check(now) | self.notices.check(now);
         let minute = |time: Option<i64>| time.map(|time| time.div_euclid(60));
-        let rings = self.system.check_timer(now);
+        let alarms = self.system.alarms.check(before, wall, now);
+        if let alarm::News::Missed(minute) = alarms {
+            let at = time::minute(i64::from(minute) * 60, self.system.long_hours);
+            let notice = Notice {
+                about: "alarm".into(),
+                icon: icons::BELL,
+                color: 0xC8503A,
+                title: "Missed alarm".to_owned(),
+                text: format!("It rang at {at}"),
+                goal: Some((apps::CLOCK, Some("alarm".to_owned()))),
+            };
+            self.notices.post(notice, &self.system, false);
+        }
+        for (event, day) in self.system.events.check(before, wall) {
+            let long = self.system.long_hours;
+            let today = wall.map_or(day, |wall| wall.div_euclid(86_400));
+            let when = match event.minute {
+                Some(minute) => format!("at {}", time::minute(i64::from(minute) * 60, long)),
+                None => "all day".to_owned(),
+            };
+            let day_name = if day == today { "Today" } else { "Tomorrow" };
+            let notice = Notice {
+                about: format!("event {} {day}", event.title).into(),
+                icon: icons::CALENDAR,
+                color: 0x9C4560,
+                title: event.title,
+                text: format!("{day_name}, {when}"),
+                goal: Some((apps::CALENDAR, Some(day.to_string()))),
+            };
+            self.notices.post(notice, &self.system, false);
+            self.memory.feels.push(Feel::Heavy);
+            self.system.lights_up = true;
+        }
+        let rings = self.system.check_timer(now) | (alarms != alarm::News::Nothing);
+        let (was, is) = (taste::is_night(before), taste::is_night(wall));
+        if self.system.taste.follows_night && was != is {
+            self.system.dark = is;
+        }
         rings
             || answered
+            || self.system.lights_up
             || leaves
             || before != wall && (minute(before) != minute(wall) || self.memory.seconds)
     }
 
     /// Something is over and says so, also if the screen is off.
     pub fn rings(&self) -> bool {
-        matches!(self.system.timer, Timer::Rings { .. })
+        self.system.bell().is_some()
+    }
+
+    /// Something happened for which the screen shall come on. True once.
+    pub fn lights_up(&mut self) -> bool {
+        std::mem::take(&mut self.system.lights_up)
     }
 
     /// Names and values for the page about this phone. True if the picture changes with them.
@@ -164,6 +226,7 @@ impl Shell {
 
     /// True if the picture changes with it.
     pub fn set_charge(&mut self, charge: Option<Charge>) -> bool {
+        self.notices.watch(charge, &self.system);
         std::mem::replace(&mut self.system.charge, charge) != charge
     }
 
@@ -216,7 +279,32 @@ impl Shell {
 
     /// What the radio says about Wi-Fi. True if the picture changes with it.
     pub fn set_wifi(&mut self, wifi: Wifi) -> bool {
-        self.system.tell_wifi(wifi)
+        let joined = |wifi: &Wifi| match &wifi.link {
+            Link::Joined { name, .. } if wifi.present && wifi.on => Some(name.clone()),
+            _ => None,
+        };
+        let before = joined(&self.system.wifi);
+        let changed = self.system.tell_wifi(wifi);
+        let (after, wifi) = (joined(&self.system.wifi), &self.system.wifi);
+        if after.is_some() && before.is_none() {
+            self.notices.withdraw("wifi");
+        }
+        if let (Some(name), None, true) = (
+            before,
+            after,
+            wifi.present && wifi.on && !self.system.watches_wifi,
+        ) {
+            let notice = Notice {
+                about: "wifi".into(),
+                icon: icons::WIFI,
+                color: apps::WIFI_COLOR,
+                title: crate::wifi::name(&name),
+                text: "The Wi-Fi connection is lost".to_owned(),
+                goal: Some((apps::SETTINGS, Some("wifi".to_owned()))),
+            };
+            self.notices.post(notice, &self.system, false);
+        }
+        changed
     }
 
     /// What the radio shall do since the last call. While the page with the networks is open it also
@@ -227,7 +315,41 @@ impl Shell {
 
     /// The same for Bluetooth. Before the first call there is no sign of it.
     pub fn set_bluetooth(&mut self, state: Bluetooth) -> bool {
-        self.system.blue.tell(self.system.now, state)
+        let linked = |state: &Bluetooth| -> Vec<(usize, String)> {
+            let on = state.present && state.is_on();
+            let gadgets = state.gadgets.iter();
+            gadgets
+                .filter(|gadget| on && gadget.link == GadgetLink::Connected)
+                .map(|gadget| (gadget.id, bluetooth::name(gadget)))
+                .collect()
+        };
+        let before = linked(&self.system.blue.state);
+        let began = self.system.blue.state.present;
+        let changed = self.system.blue.tell(self.system.now, state);
+        if self.system.blue.watched || !began {
+            return changed;
+        }
+        let blue = &self.system.blue.state;
+        let after = linked(blue);
+        let on = blue.present && blue.is_on();
+        let differs = |a: &[(usize, String)], b: &[(usize, String)]| {
+            let new = a.iter().find(|one| b.iter().all(|other| other.0 != one.0));
+            new.map(|one| one.1.clone())
+        };
+        let news = (differs(&after, &before).map(|name| (name, "Connected")))
+            .or_else(|| Some((differs(&before, &after).filter(|_| on)?, "Disconnected")));
+        if let Some((title, text)) = news {
+            let notice = Notice {
+                about: "bluetooth".into(),
+                icon: icons::BLUETOOTH,
+                color: apps::BLUETOOTH_COLOR,
+                title,
+                text: text.to_owned(),
+                goal: Some((apps::SETTINGS, Some("bluetooth".to_owned()))),
+            };
+            self.notices.post(notice, &self.system, false);
+        }
+        changed
     }
 
     pub fn bluetooth_commands(&mut self) -> Vec<BluetoothCommand> {
@@ -248,6 +370,18 @@ impl Shell {
 
     /// Where its file is, or why there is none.
     pub fn shot_saved(&mut self, result: Result<PathBuf, String>) {
+        if let Ok(path) = &result {
+            let notice = Notice {
+                about: "shot".into(),
+                icon: icons::PICTURE,
+                color: 0x2C7F86,
+                title: "Screenshot saved".to_owned(),
+                text: files::label(path.file_name().unwrap_or_default()),
+                goal: Some((apps::FILES, Some(path.to_string_lossy().into_owned()))),
+            };
+            // The print in the corner says it already.
+            self.notices.post(notice, &self.system, true);
+        }
         self.shot.saved(result);
     }
 
@@ -264,6 +398,33 @@ impl Shell {
     /// What came of it, and what is still going on. Before the first call there are no files, and
     /// nothing in the shell offers any. True if the picture changes with it.
     pub fn set_files(&mut self, answers: Vec<(Asker, FileAnswer)>, work: Option<Work>) -> bool {
+        let verb = self.system.work.map(|work| work.verb);
+        let over = answers.iter().find_map(|(_, answer)| match answer {
+            FileAnswer::Over(result) => Some(result.clone()),
+            _ => None,
+        });
+        if let (Some(result), Some(verb)) = (over, verb)
+            && self.stage.showing() != "Files"
+        {
+            let (done, not) = match verb {
+                Verb::Copy => ("Copied", "Not copied"),
+                Verb::Move => ("Moved", "Not moved"),
+                Verb::Delete => ("Deleted", "Not deleted"),
+            };
+            let (title, text) = match result {
+                Ok(text) => (done, text.unwrap_or_else(|| "All of it is done".to_owned())),
+                Err(why) => (not, why),
+            };
+            let notice = Notice {
+                about: "files".into(),
+                icon: icons::FOLDER,
+                color: 0x3F6E9A,
+                title: title.to_owned(),
+                text,
+                goal: Some((apps::FILES, None)),
+            };
+            self.notices.post(notice, &self.system, false);
+        }
         self.system.tell_files(answers, work)
     }
 
@@ -275,7 +436,28 @@ impl Shell {
     /// What they did. Before the first call there is nobody who runs any, and nothing in the shell
     /// offers it. True if the picture changes with it.
     pub fn set_android(&mut self, news: Vec<AndroidNews>) -> bool {
-        self.system.android.tell(news)
+        let android = &mut self.system.android;
+        let installs =
+            (android.installs.as_ref()).map(|(slot, guest)| (*slot, guest.info.name.clone()));
+        let changed = android.tell(news);
+        let there = |slot: usize| android.all.get(slot).is_some_and(Option::is_some);
+        self.notices
+            .forget_apps(|app| app < apps::APPS.len() || there(app - apps::APPS.len()));
+        if let Some((slot, name)) = installs.filter(|_| android.installs.is_none())
+            && self.stage.showing() != "Files"
+        {
+            let works = android.failed.is_none();
+            let notice = Notice {
+                about: "install".into(),
+                icon: icons::PACKAGE,
+                color: 0x3B7350,
+                title: name,
+                text: if works { "Installed" } else { "Not installed" }.to_owned(),
+                goal: works.then_some((apps::APPS.len() + slot, None)),
+            };
+            self.notices.post(notice, &self.system, false);
+        }
+        changed
     }
 
     /// Tells that the phone has a motor that works.
@@ -310,11 +492,14 @@ impl Shell {
         changed
     }
 
-    /// Ends the message that something is over. False if there is none.
+    /// Ends the message that something is over. An alarm comes back later: a key is pressed half asleep.
+    /// False if there is none.
     pub fn stop_ringing(&mut self) -> bool {
         let rings = self.rings();
-        if rings {
-            self.system.timer = Timer::Off;
+        match self.system.bell() {
+            Some((Bell::Timer, _)) => self.system.timer = Timer::Off,
+            Some((Bell::Alarm(_), _)) => self.system.alarms.put_off(self.system.wall),
+            None => {}
         }
         rings
     }
@@ -352,6 +537,7 @@ impl Shell {
         self.system.watches_wifi = false;
         (self.system.blue.watched, self.system.blue.looks) = (false, false);
         self.shot.forget();
+        self.notices.rest();
         self.memory.let_go(self.memory.now);
         self.stage.lock();
         // No frame comes after this one, so apps hear now that nobody sees them.
@@ -447,6 +633,14 @@ impl Shell {
             None => (name, true),
         };
         self.system.blur = blur;
+        // With a second keyboard, which has more keys.
+        let name = match name.strip_prefix("turkish-") {
+            Some(name) => {
+                self.system.taste.switch_layout(9);
+                name
+            }
+            None => name,
+        };
         let (name, dark) = match name.strip_prefix("dark-") {
             Some(name) => (name, true),
             None => (name, false),
@@ -456,12 +650,127 @@ impl Shell {
             self.shot.show(small);
             return self.pose("clock");
         }
+        let name = match name.strip_prefix("styled-") {
+            Some(name) => {
+                let taste = &mut self.system.taste;
+                (taste.shape, taste.size, taste.paint) = (1, 2, 2);
+                (taste.clock, taste.message) = (2, "If found, please call home".to_owned());
+                taste.hue = Some(0.86);
+                name
+            }
+            None => name,
+        };
+        let name = match name.strip_prefix("warm-") {
+            Some(name) => {
+                self.system.taste.warm = taste::When::Always;
+                self.warm.jump(f64::from(self.system.taste.warmth));
+                name
+            }
+            None => name,
+        };
+        let name = match name.strip_prefix("photo-") {
+            Some(name) => {
+                self.system.taste.picture = taste::example();
+                self.system.taste.tone = 1;
+                name
+            }
+            None => name,
+        };
         self.system.dark = dark;
         self.dark.jump(f64::from(u8::from(dark)));
         if name == "alert" {
             self.system.timer = Timer::Rings { since: -0.6 };
         }
+        if name.contains("alarm") {
+            for (minute, days) in [(405, 0..5), (570, 5..7), (1290, 0..0)] {
+                let mut alarm = alarm::Alarm::new(minute);
+                alarm.days[days].fill(true);
+                alarm.on = minute != 1290;
+                self.system.alarms.list.push(alarm);
+            }
+        }
+        if let Some(rest) = name.strip_prefix("told-") {
+            let known = self.pose(rest);
+            self.pose_notices();
+            self.pose_events();
+            return known;
+        }
+        if name == "calendar" {
+            self.pose_events();
+        }
+        if name == "alarm-rings" {
+            let keys = self.system.alarms.list.iter().take(1);
+            self.system.alarms.rings = Some(alarm::Ring {
+                minute: 405,
+                keys: keys.map(|alarm| alarm.key).collect(),
+                since: -0.6,
+            });
+        }
         self.stage.pose(name, &mut self.memory, &mut self.system)
+    }
+
+    /// Made up, for pictures.
+    fn pose_events(&mut self) {
+        for (title, by, minute) in [
+            ("Ferry to the island", 0, Some(1250)),
+            ("Holidays", 0, None),
+            ("Dentist", 5, Some(600)),
+        ] {
+            self.system.events.list.push(events::Event {
+                title: title.to_owned(),
+                day: 20_818 + by,
+                minute,
+                reminds: 1,
+                repeat: events::Repeat::Once,
+            });
+        }
+    }
+
+    fn pose_notices(&mut self) {
+        let example = |about: &'static str, icon, color, title: &str, text: &str| Notice {
+            about: about.into(),
+            icon,
+            color,
+            title: title.to_owned(),
+            text: text.to_owned(),
+            goal: Some((apps::CLOCK, None)),
+        };
+        for notice in [
+            example(
+                "wifi",
+                icons::WIFI,
+                apps::WIFI_COLOR,
+                "Example",
+                "The Wi-Fi connection is lost",
+            ),
+            example(
+                "shot",
+                icons::PICTURE,
+                0x2C7F86,
+                "Screenshot saved",
+                "Screenshot 31 December 19.14.png",
+            ),
+            example(
+                "alarm",
+                icons::BELL,
+                0xC8503A,
+                "Missed alarm",
+                "It rang at 06:45",
+            ),
+            example(
+                "battery",
+                icons::BATTERY,
+                0x3B7350,
+                "Battery full",
+                "100%. It can come off the cable",
+            ),
+        ] {
+            self.notices.post(notice, &self.system, false);
+        }
+        for _ in 0..200 {
+            let scene = self.stage.notices(&self.system);
+            self.notices.advance(0.01, scene);
+        }
     }
 
     /// A finger, by its number, in points.
@@ -479,6 +788,21 @@ impl Shell {
             Tap::Taken => return memory.wake(),
             Tap::Open(path) => {
                 stage.show_file(&path);
+                return memory.wake();
+            }
+        }
+        let notice = match phase {
+            Phase::Down => self.notices.down(finger, (x, y), time),
+            Phase::Move => self.notices.moved(finger, (x, y)),
+            Phase::Up => self.notices.up(finger, false, time),
+            Phase::Cancel => self.notices.up(finger, true, time),
+        };
+        match notice {
+            notices::Tap::Nothing => {}
+            notices::Tap::Taken => return memory.wake(),
+            notices::Tap::Passed(from, since) => stage.down(memory, system, finger, from, since),
+            notices::Tap::Open(goal) => {
+                stage.follow(goal, system);
                 return memory.wake();
             }
         }
@@ -523,6 +847,24 @@ impl Shell {
         }
         moving |= self.stage.advance(dt, &self.system);
         self.stage.end_closed(&mut self.memory);
+        let scene_of_notices = self.stage.notices(&self.system);
+        moving |= self.notices.advance(dt, scene_of_notices);
+
+        let taste = &self.system.taste;
+        let warm = taste.warm.now(self.system.wall);
+        self.warm
+            .set_target(if warm { f64::from(taste.warmth) } else { 0.0 });
+        self.warm.advance(dt);
+        moving |= !self.warm.settled(0.002);
+        scene.set_tone(taste.tone(self.warm.value().clamp(0.0, 1.0) as f32));
+        // A few rows of it go to the GPU with each frame.
+        let photo = taste.picture.as_ref().map_or(0, |photo| photo.id());
+        if self.backdrop.0 != photo {
+            self.backdrop = (photo, 12);
+        }
+        self.backdrop.1 = self.backdrop.1.saturating_sub(1);
+        moving |= self.backdrop.1 > 0;
+        scene.set_backdrop(taste.picture.clone());
 
         scene.clear();
         text.begin();
@@ -538,6 +880,8 @@ impl Shell {
             self.stage.front(&mut p, memory, system, theme);
         }
         self.stage.after(memory, system);
+        self.notices.draw(&mut p, system.long_hours);
+        self.notices.draw_banner(&mut p);
         if system.watches_wifi && !watched {
             system.next_scan = 0.0;
         }

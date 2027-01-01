@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use petrel_render::{Align, Look, Rect};
 
-use super::App;
+use super::{APPS, App};
 use crate::android::{ANDROID_SIZE, AndroidCommand, AndroidDraw, AndroidFrame, AndroidNews, HEAD};
 use crate::system::System;
 use crate::ui::{Feel, Id, Key, Kind, Style, Ui, id};
@@ -83,7 +83,7 @@ impl Android {
                 AndroidNews::Over { why: Some(why), .. } => self.state = State::Broke(why),
                 AndroidNews::Over { why: None, .. } => {
                     self.forget();
-                    ui.system.android.over = true;
+                    ui.system.android.over.push(APPS.len() + self.slot);
                 }
                 AndroidNews::Installed(_) | AndroidNews::Looked { .. } => {}
             }
@@ -172,7 +172,7 @@ impl Android {
             let command = AndroidCommand::Back(self.slot);
             match self.state {
                 State::Runs => ui.system.android.commands.push(command),
-                _ => ui.system.android.over = true,
+                _ => ui.system.android.over.push(APPS.len() + self.slot),
             }
         }
         let down = ui.pressed(back);

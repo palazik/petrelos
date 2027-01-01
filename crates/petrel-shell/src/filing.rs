@@ -637,6 +637,37 @@ fn a_text_that_was_not_saved_outlives_the_app() {
 }
 
 #[test]
+fn a_text_that_could_not_be_saved_comes_back() {
+    let mut phone = files();
+    phone.go(home(0));
+    phone.go(line(0));
+    phone.go(PLUS);
+    phone.write("q");
+    phone.disk().refuses = Some("There is no room".to_owned());
+    phone.go(BACK);
+    phone.go((YES, LOW));
+    phone.rest();
+    assert_eq!(
+        phone.page().to_lowercase(),
+        "/home/documents/a.txt: qone\ntwo"
+    );
+}
+
+#[test]
+fn another_order_is_asked_for_at_once() {
+    let mut phone = files();
+    phone.go(home(0));
+    let lists = |phone: &mut Phone| {
+        let log = phone.disk().log.iter();
+        log.filter(|command| matches!(command, FileCommand::List { .. }))
+            .count()
+    };
+    let before = lists(&mut phone);
+    phone.go((WIDTH / 2.0, 176.0));
+    assert!(lists(&mut phone) > before);
+}
+
+#[test]
 fn a_picture_comes_near_and_goes_away_again() {
     let mut phone = files();
     phone.go(home(2));

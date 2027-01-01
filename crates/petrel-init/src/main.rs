@@ -98,6 +98,7 @@ fn watch(params: Params) -> ! {
     let mut key = power::PowerKey::default();
     let mut last_scan = None;
     let mut given_up: Option<Instant> = None;
+    power::wake_for_children();
     loop {
         power::reap_children();
         if start::given_up() {
@@ -136,6 +137,7 @@ fn watch(params: Params) -> ! {
             );
             power::restart();
         }
-        key.wait(Duration::from_millis(200));
+        // The key and a child that ends are noticed at once. All else has time.
+        key.wait(Duration::from_secs(1));
     }
 }

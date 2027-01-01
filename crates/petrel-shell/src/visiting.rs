@@ -161,6 +161,8 @@ fn visited() -> Phone {
     let mut phone = Phone::new("home");
     invite(&mut phone, "Taps");
     phone.rest();
+    // That it is installed is in the way otherwise.
+    phone.shell.notices.forget();
     phone.open(FIRST);
     phone.rest();
     phone

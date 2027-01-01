@@ -203,7 +203,7 @@ impl Monkey {
                 self.frame();
                 self.lift(finger);
             }
-            _ => match self.random.below(4) {
+            _ => match self.random.below(6) {
                 0 => {
                     let until = self.phone.now + 0.4;
                     self.phone.shell.system.timer = Timer::Runs { until, whole: 0.4 };
@@ -218,6 +218,18 @@ impl Monkey {
                     };
                     self.phone.shell.set_charge(Some(charge));
                 }
+                3 => {
+                    let taste = &mut self.phone.shell.system.taste;
+                    (taste.shape, taste.size) = (self.random.below(4), self.random.below(3));
+                    (taste.paint, taste.clock) = (self.random.below(3), self.random.below(4));
+                }
+                4 => {
+                    let now = self.phone.now;
+                    let alarms = &mut self.phone.shell.system.alarms;
+                    alarms.list.truncate(3);
+                    alarms.list.push(crate::alarm::Alarm::new(400));
+                    alarms.ring(0, now);
+                }
                 _ => self.phone.shell.system.timeout = TIMES[self.random.below(4)].1,
             },
         }
@@ -231,6 +243,8 @@ impl Monkey {
         }
         let shell = &mut self.phone.shell;
         shell.system.timer = Timer::Off;
+        shell.system.alarms.stop();
+        shell.notices.forget();
         shell.system.stopwatch = Default::default();
         (shell.system.slow, shell.system.pace) = (false, 1);
         // A swipe would catch controls that still move away, and not the app.
@@ -268,6 +282,8 @@ impl Monkey {
 
     /// Nothing that begins above the bottom edge closes the app in front.
     fn stays_open(&mut self) {
+        // A notice may lead elsewhere.
+        self.phone.shell.notices.forget();
         let before = self.phone.showing();
         if !APPS.iter().any(|app| app.name == before) {
             return;

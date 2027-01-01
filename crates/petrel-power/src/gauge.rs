@@ -80,20 +80,31 @@ impl Gauge {
 
     /// `None` if the firmware refuses, or does not answer in time.
     fn ask(&mut self, property: Property) -> io::Result<Option<u32>> {
-        self.0.write_all(&question(property))?;
         let end = Instant::now() + PATIENCE;
-        // Messages about other things arrive on their own.
-        while self.wait(end.saturating_duration_since(Instant::now()))? {
-            let mut message = [0; 1024];
-            let length = match self.0.read(&mut message) {
-                Err(error) if error.kind() == io::ErrorKind::WouldBlock => continue,
-                result => result?,
-            };
-            if let Some(answer) = answer(&message[..length], property) {
+        let mut message = [0; 1024];
+        // What came too late for an earlier question is no answer to this one.
+        while Instant::now() < end && self.receive(&mut message)?.is_some_and(|got| got > 0) {}
+        self.0.write_all(&question(property))?;
+        // Messages about other things arrive on their own, and may never end.
+        loop {
+            let left = end.saturating_duration_since(Instant::now());
+            if left.is_zero() || !self.wait(left)? {
+                return Ok(None);
+            }
+            if let Some(length) = self.receive(&mut message)?
+                && let Some(answer) = answer(&message[..length], property)
+            {
                 return Ok(answer);
             }
         }
-        Ok(None)
+    }
+
+    /// The length of the next message, if there is one.
+    fn receive(&mut self, message: &mut [u8]) -> io::Result<Option<usize>> {
+        match self.0.read(message) {
+            Err(error) if error.kind() == io::ErrorKind::WouldBlock => Ok(None),
+            result => result.map(Some),
+        }
     }
 
     fn wait(&self, time: Duration) -> io::Result<bool> {
@@ -186,6 +197,32 @@ mod tests {
         assert_eq!(battery.state, Some(State::Charging));
         assert_eq!(battery.millivolts, Some(4020));
         assert_eq!(battery.celsius, Some(31.6));
+    }
+
+    #[test]
+    fn a_firmware_that_only_talks_about_other_things_gives_nothing() {
+        let (ours, theirs) = UnixDatagram::pair().unwrap();
+        ours.set_nonblocking(true).unwrap();
+        // Until the gauge is gone.
+        std::thread::spawn(move || while theirs.send(&[7; 20]).is_ok() {});
+        let mut gauge = Gauge(File::from(OwnedFd::from(ours)));
+        let start = Instant::now();
+        assert_eq!(gauge.ask(Property::Capacity).unwrap(), None);
+        assert!(start.elapsed() < PATIENCE * 4, "{:?}", start.elapsed());
+    }
+
+    #[test]
+    fn an_answer_that_came_too_late_is_not_taken() {
+        let (ours, theirs) = UnixDatagram::pair().unwrap();
+        ours.set_nonblocking(true).unwrap();
+        let answer = |value| message([OWNER, 1, 0x30, Property::Capacity as u32, value, 0]);
+        theirs.send(&answer(9_000)).unwrap();
+        std::thread::spawn(move || {
+            let _ = theirs.recv(&mut [0; 64]);
+            let _ = theirs.send(&answer(2_000));
+        });
+        let mut gauge = Gauge(File::from(OwnedFd::from(ours)));
+        assert_eq!(gauge.ask(Property::Capacity).unwrap(), Some(2_000));
     }
 
     #[test]

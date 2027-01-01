@@ -79,6 +79,8 @@ pub struct Supplicant {
     random: fn(&mut [u8; 32]),
     /// Ours. A new one for each handshake, but the same if the access point repeats itself.
     nonce: Option<[u8; 32]>,
+    /// The handshake of `nonce` is complete.
+    complete: bool,
     /// The first message's nonce, to notice when a new handshake starts.
     their_nonce: Option<[u8; 32]>,
     /// From the last complete handshake.
@@ -147,6 +149,7 @@ impl Supplicant {
             their_element,
             random,
             nonce: None,
+            complete: false,
             their_nonce: None,
             current: None,
             counter: None,
@@ -188,15 +191,17 @@ impl Supplicant {
     fn first(&mut self, frame: &Frame) -> Result<Vec<Step>, Refused> {
         let nonce = match self.nonce {
             Some(nonce) if self.their_nonce == Some(frame.nonce) => nonce,
-            // Before the first complete handshake ours stays the same, or a forged message 1 could
-            // spoil the real message 3.
-            Some(nonce) if self.current.is_none() => nonce,
+            // Until the handshake is complete ours stays the same, or a forged message 1 could spoil
+            // the real message 3.
+            Some(nonce) if !self.complete => nonce,
             _ => {
                 let mut nonce = [0; 32];
                 (self.random)(&mut nonce);
                 nonce
             }
         };
+        // If the last handshake is only repeated, it stays complete.
+        self.complete &= self.nonce == Some(nonce);
         self.nonce = Some(nonce);
         self.their_nonce = Some(frame.nonce);
         self.replies += 1;
@@ -237,7 +242,7 @@ impl Supplicant {
         }
         self.install_group(group, &mut steps);
         steps.push(Step::Done);
-        self.replies = 0;
+        (self.replies, self.complete) = (0, true);
         Ok(steps)
     }
 
@@ -566,6 +571,8 @@ mod tests {
             let steps = station.receive(&ap.first(2)).unwrap();
             let newer = ap.keys(2, &steps);
             assert_ne!(*newer.temporal, *keys.temporal);
+            // And a forged one in between does not matter here either.
+            station.receive(&ap.first(9)).unwrap();
             let steps = station.receive(&ap.third(2, &newer, &element)).unwrap();
             assert_eq!(installed(&steps)[0], (0, true));
         }

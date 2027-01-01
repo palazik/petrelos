@@ -5,9 +5,13 @@ use std::sync::Arc;
 
 use petrel_render::{Color, Land, Photo, rgb};
 
+use crate::WALLPAPER;
+use crate::alarm::Alarms;
 use crate::android::Guests;
 use crate::bluetooth::Blue;
-use crate::files::{Asker, FileAnswer, FileCommand, Work};
+use crate::events::Events;
+use crate::files::{Asker, FileAnswer, FileCommand, View, Work};
+use crate::taste::{Taste, hued};
 
 /// The colours to choose from for what stands out.
 pub(crate) const ACCENTS: [(&str, u32); 6] = [
@@ -191,6 +195,14 @@ pub(crate) enum Timer {
     },
 }
 
+/// What can ring.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Bell {
+    Timer,
+    /// Set to this many minutes after midnight.
+    Alarm(u32),
+}
+
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Stopwatch {
     pub since: Option<f64>,
@@ -233,6 +245,7 @@ pub(crate) struct System {
     /// 18:05 instead of 6:05.
     pub long_hours: bool,
     pub accent: usize,
+    pub taste: Taste,
     pub land: usize,
     /// One of `LIGHTS`, or `None` to follow the time of day.
     pub light: Option<usize>,
@@ -249,6 +262,10 @@ pub(crate) struct System {
     pub torch: bool,
     pub passcode: Option<String>,
     pub timer: Timer,
+    pub alarms: Alarms,
+    pub events: Events,
+    /// Something is worth a light screen.
+    pub lights_up: bool,
     pub stopwatch: Stopwatch,
     /// Seconds since 1970 in local time, if that is known.
     pub wall: Option<i64>,
@@ -263,6 +280,8 @@ pub(crate) struct System {
     /// Empty as long as nothing measures it. Then no battery is shown.
     pub charge: Option<Charge>,
     pub requests: Vec<Request>,
+    /// An app that shall be opened at one of its pages.
+    pub visit: Option<(usize, Option<String>)>,
     /// Seconds on the clock that never jumps.
     pub now: f64,
     /// Wi-Fi as it is shown: what the radio told, and what was just asked of it.
@@ -302,6 +321,7 @@ impl System {
             zone: 0,
             long_hours: true,
             accent: 0,
+            taste: Taste::new(),
             land: 0,
             light: None,
             pace: 1,
@@ -314,6 +334,9 @@ impl System {
             torch: false,
             passcode: None,
             timer: Timer::Off,
+            alarms: Alarms::default(),
+            events: Events::default(),
+            lights_up: false,
             stopwatch: Stopwatch::default(),
             wall: None,
             readings: Vec::new(),
@@ -323,6 +346,7 @@ impl System {
             wants_health: false,
             charge: None,
             requests: Vec::new(),
+            visit: None,
             now: 0.0,
             wifi: Wifi::default(),
             told: Wifi::default(),
@@ -342,7 +366,8 @@ impl System {
     }
 
     pub fn accent(&self) -> Color {
-        rgb(ACCENTS[self.accent].1, 1.0)
+        let chosen = || rgb(ACCENTS[self.accent].1, 1.0);
+        self.taste.hue.map_or_else(chosen, hued)
     }
 
     /// UTC, if the time is known.
@@ -374,7 +399,16 @@ impl System {
     pub fn tell_files(&mut self, answers: Vec<(Asker, FileAnswer)>, work: Option<Work>) -> bool {
         let new = !answers.is_empty() || self.work != work || !self.has_files;
         self.has_files = true;
-        self.file_answers.extend(answers);
+        for (asker, answer) in answers {
+            match answer {
+                FileAnswer::Opened(Ok(opened)) if asker.app == WALLPAPER => {
+                    if let View::Picture { photo, .. } = opened.view {
+                        self.taste.picture = Some(photo);
+                    }
+                }
+                _ => self.file_answers.push((asker, answer)),
+            }
+        }
         self.work = work;
         new
     }
@@ -494,6 +528,18 @@ impl System {
                 true
             }
             _ => false,
+        }
+    }
+
+    /// What rings, and since when.
+    pub fn bell(&self) -> Option<(Bell, f64)> {
+        let alarm = || {
+            let ring = self.alarms.rings.as_ref()?;
+            Some((Bell::Alarm(ring.minute), ring.since))
+        };
+        match self.timer {
+            Timer::Rings { since } => Some((Bell::Timer, since)),
+            _ => alarm(),
         }
     }
 

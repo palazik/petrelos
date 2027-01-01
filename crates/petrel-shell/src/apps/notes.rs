@@ -7,6 +7,7 @@ use petrel_render::{Align, Look, Painter, Rect, rgb};
 
 use crate::apps::{App, NOTES};
 use crate::files::{Contents, DOCUMENTS, FileAnswer, FileCommand, last};
+use crate::keep::{fold, unfold};
 use crate::ui::{Feel, Id, Key, Kind, Stack, Style, Ui, id, nth};
 use crate::wifi::{fit, readable};
 use crate::{BOLD, HEIGHT, MARGIN, MEDIUM, Phase, REGULAR, WIDTH, faded, icons, lerp, time};
@@ -20,7 +21,7 @@ const TOP: f32 = 148.0;
 
 /// Text with a place to write at, in bytes.
 #[derive(Clone, Default)]
-pub(super) struct Writing {
+pub(crate) struct Writing {
     pub text: String,
     pub cursor: usize,
 }
@@ -483,6 +484,82 @@ impl App for Notes {
     fn text(&self) -> String {
         let texts = self.notes.iter().map(|note| note.writing.text.as_str());
         texts.collect::<Vec<_>>().join("|")
+    }
+
+    fn find(&self, words: &str) -> Vec<(String, String, String)> {
+        let there = self.notes.iter().filter(|note| !note.gone);
+        let fits = there.filter(|note| {
+            let text = note.writing.text.to_lowercase();
+            words.split_whitespace().all(|word| text.contains(word))
+        });
+        let named = fits.map(|note| {
+            let lines = note.writing.text.lines();
+            let mut lines = lines
+                .map(|line| readable(line.trim(), 80))
+                .filter(|l| !l.is_empty());
+            let title = lines.next().unwrap_or_default();
+            let detail = lines.next().unwrap_or_else(|| "Note".to_owned());
+            (title, detail, note.key.to_string())
+        });
+        named.collect()
+    }
+
+    fn visit(&mut self, page: &str) {
+        let key = page.parse().ok();
+        let note = self
+            .notes
+            .iter()
+            .find(|note| Some(note.key) == key && !note.gone);
+        if let Some(note) = note {
+            self.pages.jump(&[Page::List, Page::Note(note.key)]);
+        }
+    }
+
+    fn keep(&self) -> String {
+        let notes = self.notes.iter().filter(|note| !note.gone);
+        let lines = notes.map(|note| {
+            let path = note.file.path.as_deref();
+            let path = path.map_or(String::new(), |path| path.to_string_lossy().into_owned());
+            // A star: the file does not have all of it.
+            let path = match path.as_str() {
+                "" => path,
+                _ if note.file.whole => path,
+                path => format!("*{path}"),
+            };
+            let path = if path.contains('\t') { "" } else { &path };
+            let text = fold(&note.writing.text);
+            format!("{}\t{}\t{text}\n", note.changed.unwrap_or(0), fold(path))
+        });
+        lines.collect()
+    }
+
+    fn restore(&mut self, kept: &str) {
+        for line in kept.lines() {
+            let mut parts = line.splitn(3, '\t');
+            let (Some(changed), Some(path), Some(text)) =
+                (parts.next(), parts.next(), parts.next())
+            else {
+                continue;
+            };
+            let path = Some(unfold(path)).filter(|path| !path.is_empty());
+            let whole = path.as_ref().is_some_and(|path| !path.starts_with('*'));
+            let path = path.map(|path| path.trim_start_matches('*').to_owned());
+            self.made += 1;
+            self.notes.push(Note {
+                key: self.made,
+                writing: Writing {
+                    text: unfold(text),
+                    cursor: 0,
+                },
+                changed: changed.parse().ok().filter(|&time| time > 0),
+                gone: false,
+                file: Saved {
+                    whole,
+                    path: path.map(PathBuf::from),
+                    ..Saved::default()
+                },
+            });
+        }
     }
 
     fn pose(&mut self, name: &str) {
