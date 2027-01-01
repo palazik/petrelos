@@ -46,14 +46,16 @@ const COUNTED: usize = 10;
 const QUIET: usize = 11;
 const WARM: usize = 12;
 const GREY: usize = 13;
+/// Films the screen.
+pub(crate) const RECORD: usize = 14;
 /// How many tiles are on the screen, in two rows.
 pub(crate) const SLOTS: usize = 8;
 /// What a tile can be. The ones of the radios are not among them.
-pub(crate) const KINDS: [usize; 12] = [
+pub(crate) const KINDS: [usize; 13] = [
     DARK_APPS, STAY_ON, FAST, FRAMES, LOCK, SCREEN_OFF, RESTART, POWER_OFF, COUNTED, QUIET, WARM,
-    GREY,
+    GREY, RECORD,
 ];
-const TILES: [(&str, Icon); 14] = [
+const TILES: [(&str, Icon); 15] = [
     ("Dark apps", icons::MOON),
     ("Stay on", icons::EYE),
     ("120 Hz", icons::WAVE),
@@ -68,6 +70,7 @@ const TILES: [(&str, Icon); 14] = [
     ("Silence", icons::SILENCE),
     ("Warm light", icons::SUN),
     ("Grey", icons::EYE),
+    ("Record", icons::RECORD),
 ];
 
 /// The name and the sign of a tile.
@@ -80,8 +83,8 @@ pub(crate) fn face(i: usize, lights: bool) -> (&'static str, Icon) {
 }
 
 /// Whether there is use for it on this phone: without a light, two would be the same.
-pub(crate) fn is_useful(i: usize, lights: bool) -> bool {
-    lights || i != COUNTED
+pub(crate) fn is_useful(i: usize, lights: bool, films: bool) -> bool {
+    (lights || i != COUNTED) && (films || i != RECORD)
 }
 
 /// Whether it does something once, and does not stay on.
@@ -101,6 +104,7 @@ fn is_on(system: &System, i: usize) -> bool {
         QUIET => system.taste.quiet,
         WARM => system.taste.warm.now(system.wall),
         GREY => system.taste.tone == TONES.len() - 1,
+        RECORD => system.film.wanted,
         _ if system.can_light => system.torch,
         _ => system.frames,
     }
@@ -327,6 +331,7 @@ impl Controls {
                     let grey = TONES.len() - 1;
                     system.taste.tone = if system.taste.tone == grey { 0 } else { grey };
                 }
+                RECORD => system.film.toggle(),
                 _ if system.can_light => system.torch = !system.torch,
                 _ => system.frames = !system.frames,
             }

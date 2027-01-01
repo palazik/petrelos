@@ -119,6 +119,8 @@ fn system(s: &System, page: &mut Page) {
     page.put("keyboard", taste.layout);
     page.put("full-stop", taste.full_stop);
     page.put("quiet", taste.quiet);
+    page.put("film-full", s.film.full);
+    page.put("film-fingers", s.film.fingers);
     page.put("tells-locked", taste.tells_locked);
     if let (Some(path), Some(_)) = (&taste.picture_path, &taste.picture) {
         page.put("picture", path.to_string_lossy());
@@ -264,6 +266,8 @@ fn take(s: &mut System, name: &str, value: &str) {
         }
         "full-stop" => set(&mut taste.full_stop, flag(value)),
         "quiet" => set(&mut taste.quiet, flag(value)),
+        "film-full" => set(&mut s.film.full, flag(value)),
+        "film-fingers" => set(&mut s.film.fingers, flag(value)),
         "tells-locked" => set(&mut taste.tells_locked, flag(value)),
         "picture" => {
             taste.picture_path = Some(value.into());

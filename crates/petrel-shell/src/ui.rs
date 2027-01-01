@@ -1515,6 +1515,20 @@ impl<'a, 'p> Ui<'a, 'p> {
     }
 
     /// Digits that all take the same room, so that a running clock stands still.
+    /// How much room `digits` takes.
+    pub fn digits_width(&mut self, text: &str, size: f32) -> f32 {
+        let digit = self.p.width("0", size, HEAVY);
+        let digit = digit.max(self.p.width("4", size, HEAVY)) * 0.97;
+        let mut all = 0.0;
+        for c in text.chars() {
+            all += match c {
+                '0'..='9' => digit,
+                _ => self.p.width(c.encode_utf8(&mut [0; 4]), size, HEAVY),
+            };
+        }
+        all
+    }
+
     pub fn digits(&mut self, x: f32, y: f32, text: &str, size: f32, color: Color, align: Align) {
         let wide = self
             .p
@@ -1529,10 +1543,7 @@ impl<'a, 'p> Ui<'a, 'p> {
             }
         };
         let mut buffer = [0; 4];
-        let mut all = 0.0;
-        for c in text.chars() {
-            all += room(self.p, c.encode_utf8(&mut buffer));
-        }
+        let all = self.digits_width(text, size);
         let mut x = match align {
             Align::Left => x,
             Align::Center => x - all / 2.0,

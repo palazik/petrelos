@@ -11,6 +11,7 @@ use crate::android::Guests;
 use crate::bluetooth::Blue;
 use crate::events::Events;
 use crate::files::{Asker, FileAnswer, FileCommand, View, Work};
+use crate::film::Film;
 use crate::net::{Net, Sky};
 use crate::taste::{Taste, hued};
 
@@ -263,6 +264,7 @@ pub(crate) struct System {
     pub measurement: String,
     pub rush: String,
     pub torch: bool,
+    pub film: Film,
     pub passcode: Option<String>,
     pub timer: Timer,
     pub alarms: Alarms,
@@ -338,6 +340,7 @@ impl System {
             measurement: String::new(),
             rush: String::new(),
             torch: false,
+            film: Film::default(),
             passcode: None,
             timer: Timer::Off,
             alarms: Alarms::default(),

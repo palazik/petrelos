@@ -18,6 +18,8 @@ pub const HOME: &str = "/home";
 pub const DOCUMENTS: &str = "/home/Documents";
 pub const PICTURES: &str = "/home/Pictures";
 pub const DOWNLOADS: &str = "/home/Downloads";
+/// Is there once something was filmed.
+pub const VIDEOS: &str = "/home/Videos";
 
 /// What may be done in a folder.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -35,6 +37,7 @@ pub enum FileKind {
     Folder,
     Text,
     Picture,
+    Film,
     /// An app for Android.
     Package,
     Other,
@@ -56,6 +59,7 @@ impl FileKind {
                 Self::Text
             }
             "png" | "jpg" | "jpeg" | "webp" => Self::Picture,
+            "mp4" => Self::Film,
             "apk" => Self::Package,
             _ => Self::Other,
         }

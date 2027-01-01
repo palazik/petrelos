@@ -9,6 +9,7 @@ use petrel_render::{Align, Behind, Glass, Look, Painter, Rect, Veil, mix, rgb};
 
 use crate::apps::{self, ALL, APPS, App, CLOCK, FILES, SETTINGS, WEATHER, WEB, time_left};
 use crate::controls::{self, Controls, Part};
+use crate::film;
 use crate::find::{Find, TRAVEL};
 use crate::home::Home;
 use crate::keyboard::Keyboard;
@@ -410,6 +411,26 @@ impl Stage {
         self.cancel(memory);
         self.menu.set_target(1.0);
         memory.feels.push(Feel::Heavy);
+    }
+
+    /// The controls make way, and there is nothing of them or of the menu any more.
+    pub fn clear(&mut self) {
+        self.pull.release(0.0);
+        self.pull.set_target(0.0);
+    }
+
+    pub fn is_clear(&self) -> bool {
+        self.pull.value() < 0.01 && self.menu.value() < 0.01
+    }
+
+    /// Where the sign of a film is: beside the time, unless that is somewhere else.
+    pub fn film_place(&self) -> film::Place {
+        let lock = ease((self.lock.value() as f32).clamp(0.0, 1.0));
+        let pull = ease((self.pull.value() as f32).clamp(0.0, 1.0));
+        film::Place {
+            x: lerp(24.0, 78.0, lock * (1.0 - pull)),
+            free: self.alert.target() == 0.0 && self.menu.target() == 0.0,
+        }
     }
 
     pub fn showing(&self) -> &'static str {
@@ -1774,12 +1795,18 @@ impl Stage {
         ui.hot_unseen(nth(all, 8), screen, Kind::Wall);
         let mut close = ui.tap(nth(all, 9), screen);
         ui.theme = Theme::new(1.0, ui.theme.accent);
+        let record = match ui.system.film.wanted {
+            true => "Stop recording",
+            false => "Record screen",
+        };
         let buttons = [
             ("Power off", icons::POWER, Style::Alert),
             ("Restart", icons::RESTART, Style::Accent),
             ("Lock", icons::LOCK, Style::Quiet),
+            (record, icons::RECORD, Style::Quiet),
         ];
-        for (i, (label, icon, style)) in buttons.into_iter().enumerate() {
+        let count = if ui.system.film.can { 4 } else { 3 };
+        for (i, (label, icon, style)) in buttons.into_iter().enumerate().take(count) {
             let wanted = if open { 1.0 } else { 0.0 };
             let response = 0.32 + 0.07 * i as f64;
             let come = ui.from(nth(all, 20 + i), 0.0, wanted, response, 0.8);
@@ -1797,8 +1824,10 @@ impl Stage {
             });
             if tapped {
                 close = true;
-                let request = [Request::PowerOff, Request::Restart, Request::Lock][i];
-                ui.system.requests.push(request);
+                match [Request::PowerOff, Request::Restart, Request::Lock].get(i) {
+                    Some(&request) => ui.system.requests.push(request),
+                    None => ui.system.film.toggle(),
+                }
             }
         }
         if close {

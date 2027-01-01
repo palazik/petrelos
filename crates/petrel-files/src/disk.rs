@@ -7,7 +7,7 @@ use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::path::{Component, Path, PathBuf};
 use std::sync::Once;
 
-use petrel_shell::{DOCUMENTS, DOWNLOADS, FileKind, HOME, PICTURES, Space, Zone};
+use petrel_shell::{DOCUMENTS, DOWNLOADS, FileKind, HOME, PICTURES, Space, VIDEOS, Zone};
 use rustix::fs::{
     AtFlags, CWD, Dir, FileType, Mode, OFlags, ResolveFlags, Stat, StatFs, fstat, fstatfs, mkdirat,
     openat, openat2, readlinkat, statat,
@@ -137,7 +137,7 @@ impl Disk {
 
     /// Makes sure that one of the folders at home is there, for somebody who wants to save something.
     pub fn need(&self, folder: &Path) -> Result<()> {
-        for known in [HOME, DOCUMENTS, PICTURES, DOWNLOADS] {
+        for known in [HOME, DOCUMENTS, PICTURES, DOWNLOADS, VIDEOS] {
             // Nobody may have looked at any files yet, and then not even the home folder is there.
             if folder == Path::new(known) || known == HOME {
                 match self.make_folder(known) {
