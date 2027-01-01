@@ -191,6 +191,50 @@ impl Drop for Context {
     }
 }
 
+/// A picture to draw on and to copy from, its memory and its view.
+///
+/// # Safety
+/// The caller destroys all three before the context is gone, once the GPU is done with them.
+pub unsafe fn canvas(
+    context: &Context,
+    (width, height): (u32, u32),
+    format: vk::Format,
+) -> VkResult<(vk::Image, vk::DeviceMemory, vk::ImageView)> {
+    let device = &context.device;
+    let info = vk::ImageCreateInfo::default()
+        .image_type(vk::ImageType::TYPE_2D)
+        .format(format)
+        .extent(vk::Extent3D {
+            width,
+            height,
+            depth: 1,
+        })
+        .mip_levels(1)
+        .array_layers(1)
+        .samples(vk::SampleCountFlags::TYPE_1)
+        .usage(vk::ImageUsageFlags::COLOR_ATTACHMENT | vk::ImageUsageFlags::TRANSFER_SRC);
+    // SAFETY: the memory fits the picture and is bound once.
+    unsafe {
+        let image = device.create_image(&info, None)?;
+        let needs = device.get_image_memory_requirements(image);
+        let memory = context.allocate(needs, vk::MemoryPropertyFlags::DEVICE_LOCAL)?;
+        device.bind_image_memory(image, memory, 0)?;
+        let info = vk::ImageViewCreateInfo::default()
+            .image(image)
+            .view_type(vk::ImageViewType::TYPE_2D)
+            .format(format)
+            .subresource_range(vk::ImageSubresourceRange {
+                aspect_mask: vk::ImageAspectFlags::COLOR,
+                base_mip_level: 0,
+                level_count: 1,
+                base_array_layer: 0,
+                layer_count: 1,
+            });
+        let view = device.create_image_view(&info, None)?;
+        Ok((image, memory, view))
+    }
+}
+
 /// Memory that the GPU writes a picture into and the CPU reads.
 ///
 /// # Safety

@@ -1636,6 +1636,7 @@ dependencies = [
  "petrel-android",
  "petrel-files",
  "petrel-net",
+ "petrel-record",
  "petrel-render",
  "petrel-shell",
  "png",

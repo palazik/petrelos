@@ -9,11 +9,14 @@
 //!                                       "50,200>300,200" is a swipe
 //!                                       "net:weather:Riga" does it with the real internet, and
 //!                                       "|200,300" after that taps there
+//!   petrel-window record <file> [state] a film of a state, or of a short tour. After the state, "+"
+//!                                       and a tap or a swipe, as above. `FULL=1` is the full size
 //!
 //! `PETREL_APPS` may name a folder with .apk files. They are then in Downloads.
 
 mod folder;
 mod live;
+mod record;
 mod shot;
 mod vulkan;
 
@@ -41,6 +44,10 @@ fn main() -> Result<(), Box<dyn Error>> {
     if arguments.first().is_some_and(|a| a == "shot") {
         let folder = arguments.get(1).ok_or("shot needs a folder")?;
         return shot::save(folder.as_ref(), &arguments[2..]);
+    }
+    if arguments.first().is_some_and(|a| a == "record") {
+        let file = arguments.get(1).ok_or("record needs a file")?;
+        return record::save(file.as_ref(), arguments.get(2).map(String::as_str));
     }
     let events = EventLoop::new()?;
     // A folder of its own plays the phone's root, so that nothing of the PC can be reached.
