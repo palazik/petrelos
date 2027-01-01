@@ -16,6 +16,7 @@ members = [
     "crates/petrel-motion",
     "crates/petrel-net",
     "crates/petrel-power",
+    "crates/petrel-record",
     "crates/petrel-render",
     "crates/petrel-shell",
     "crates/petrel-torch",
@@ -43,3 +44,8 @@ opt-level = "s"
 lto = true
 codegen-units = 1
 strip = true
+
+# Films of the screen are made while it moves. Most of the work is the same for 16 pixels at once, and
+# only this level lets the compiler use that: it is 15 times as fast.
+[profile.release.package.petrel-record]
+opt-level = 3

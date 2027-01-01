@@ -1564,6 +1564,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "petrel-record"
+version = "0.0.1"
+
+[[package]]
 name = "petrel-render"
 version = "0.0.1"
 dependencies = [
