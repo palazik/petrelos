@@ -1267,6 +1267,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "petrel-dex"
+version = "0.0.1"
+dependencies = [
+ "miniz_oxide 0.8.9",
+ "png",
+]
+
+[[package]]
 name = "petrel-display"
 version = "0.0.1"
 dependencies = [

@@ -5,6 +5,7 @@ members = [
     "crates/petrel-apk",
     "crates/petrel-bluetooth",
     "crates/petrel-demo",
+    "crates/petrel-dex",
     "crates/petrel-display",
     "crates/petrel-files",
     "crates/petrel-gpu",
