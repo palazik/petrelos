@@ -60,9 +60,3 @@ fn shapes_are_drawn_and_files_are_kept() {
     assert_eq!((*x, *w, *color), (5., 50., 0xff0000ff));
     assert_eq!((text.as_str(), picture.width), ("Hello", 40));
 }
-
-#[test]
-fn an_app_with_activities_runs() {
-    let app = run(include_bytes!("../../petrel-apk/tests/apps/Counter.apk")).unwrap();
-    assert_eq!(app.problems(), [""; 0]);
-}

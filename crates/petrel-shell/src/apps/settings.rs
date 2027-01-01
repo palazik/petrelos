@@ -397,6 +397,9 @@ impl Settings {
         }
         ui.space(6.0);
         ui.note("120 Hz makes movement smoother. 60 Hz and no blur need less power.");
+        if ui.system.film.can {
+            style::filming(ui);
+        }
         ui.space(14.0);
         style::colours(ui);
     }

@@ -512,7 +512,7 @@ mod tests {
 
     #[test]
     fn malformed_chunks() {
-        let data = include_bytes!("../../petrel-apk/tests/apps/Sample.apk").to_vec();
+        let data = include_bytes!("../tests/apps/Sample.apk").to_vec();
         let files = crate::archive::Archive::read(data).unwrap();
         let mut data = files.file("AndroidManifest.xml").unwrap();
         for i in (0..data.len()).step_by(2) {

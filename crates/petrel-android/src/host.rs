@@ -582,12 +582,13 @@ impl Teller {
                 }
             }
             draw::PICTURE => {
-                let [x, y, w, h] = parts.numbers()?;
+                let [x, y, w, h, alpha] = parts.numbers()?;
                 AndroidDraw::Picture {
                     x,
                     y,
                     w: w.max(0.0),
                     h: h.max(0.0),
+                    alpha: alpha.clamp(0.0, 1.0),
                     picture: Arc::clone(self.pictures.get(&parts.long()?)?),
                 }
             }

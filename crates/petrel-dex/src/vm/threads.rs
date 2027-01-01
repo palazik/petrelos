@@ -7,8 +7,9 @@ use run::Ended;
 const MOST: usize = 64;
 /// How long a turn is, in instructions.
 const TURN: i64 = 50_000;
-/// How many instructions threads may run in the background before the host gets its turn.
-const BEHIND: u64 = 4_000_000;
+/// How many instructions threads may run in the background before the host gets its turn: about 3 ms.
+/// A frame waits for that long at most.
+const BEHIND: u64 = 600_000;
 /// An app that runs for longer than this at once is waiting for a clock that stands still.
 const PATIENCE: u64 = 20_000_000;
 
@@ -192,6 +193,19 @@ impl Vm {
     fn end(&mut self, i: usize) {
         self.threads[i] = None;
         self.locks.retain(|_, lock| lock.0 as usize != i);
+    }
+
+    /// Whether a thread in the background has something to do now.
+    pub(super) fn works(&self) -> bool {
+        self.threads
+            .iter()
+            .skip(1)
+            .flatten()
+            .any(|t| match t.state {
+                State::Ready => true,
+                State::Until(at) | State::Park(at) | State::Wait(_, at, _) => at <= self.now,
+                State::Regain(id, _) | State::Free(id) => !self.locks.contains_key(&id),
+            })
     }
 
     /// When something wants to run again, if ever.

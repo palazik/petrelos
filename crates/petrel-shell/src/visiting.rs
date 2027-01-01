@@ -67,6 +67,7 @@ impl Runner {
             y: 200.0,
             w: 100.0,
             h: 50.0,
+            alpha: 1.0,
             picture: Arc::clone(&self.icon),
         });
         draws.push(AndroidDraw::Clip {

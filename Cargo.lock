@@ -1439,15 +1439,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "petrel-apk"
-version = "0.0.1"
-dependencies = [
- "miniz_oxide 0.8.9",
- "png",
- "serde_json",
-]
-
-[[package]]
 name = "petrel-bluetooth"
 version = "0.0.1"
 dependencies = [
@@ -1575,6 +1566,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "petrel-record"
+version = "0.0.1"
+
+[[package]]
 name = "petrel-render"
 version = "0.0.1"
 dependencies = [
@@ -1611,6 +1606,7 @@ dependencies = [
  "petrel-input",
  "petrel-net",
  "petrel-power",
+ "petrel-record",
  "petrel-render",
  "petrel-shell",
  "petrel-torch",
@@ -1642,6 +1638,7 @@ dependencies = [
  "petrel-android",
  "petrel-files",
  "petrel-net",
+ "petrel-record",
  "petrel-render",
  "petrel-shell",
  "png",

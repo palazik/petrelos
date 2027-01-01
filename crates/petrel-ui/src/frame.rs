@@ -2,12 +2,15 @@
 //! Draws the shell into pictures for the display.
 
 use std::os::fd::OwnedFd;
+use std::sync::Arc;
 use std::time::Duration;
 
 use ash::vk;
 use petrel_gpu::{Error, Gpu, Result, Semaphore, SharedImage, Step, Timeline};
 use petrel_render::{Renderer, SLOTS, Scene, Target, Text};
 use petrel_shell::{Shell, WIDTH};
+
+use crate::film::Films;
 
 const LIMIT: Duration = Duration::from_secs(5);
 
@@ -27,7 +30,7 @@ pub struct Painter<'a> {
     size: (u32, u32),
     pool: vk::CommandPool,
     slots: Vec<Slot>,
-    timeline: Timeline,
+    timeline: Arc<Timeline>,
     submitted: u64,
     gpu_time: Option<f32>,
 }
@@ -80,7 +83,7 @@ impl<'a> Painter<'a> {
             size,
             pool,
             slots,
-            timeline: gpu.timeline()?,
+            timeline: Arc::new(gpu.timeline()?),
             submitted: 0,
             gpu_time: None,
         })
@@ -92,6 +95,11 @@ impl<'a> Painter<'a> {
         }
         let text = format!("the GPU did not finish frame {value} in {LIMIT:?}");
         Err(Error::new("wait for the GPU", text))
+    }
+
+    /// It reaches the number of a frame when the GPU is done with it.
+    pub fn timeline(&self) -> &Arc<Timeline> {
+        &self.timeline
     }
 
     /// Waits for the newest frame.
@@ -107,12 +115,14 @@ impl<'a> Painter<'a> {
     /// Starts drawing. The picture must not be on the screen. With `fence`, returns a sync file that
     /// tells when it is finished, or `None` if it is already. Moves the shell on by `dt` seconds first, and
     /// also returns whether there is more to come.
+    /// The frame is in the film too, if there is one.
     pub fn draw(
         &mut self,
         picture: &SharedImage,
         shell: &mut Shell,
         dt: f64,
         fence: bool,
+        films: &mut Films,
     ) -> Result<(Option<OwnedFd>, bool)> {
         let slot = self.submitted as usize % SLOTS;
         self.wait(self.slots[slot].value)?;
@@ -125,6 +135,7 @@ impl<'a> Painter<'a> {
             view: picture.view(),
             layout: vk::ImageLayout::COLOR_ATTACHMENT_OPTIMAL,
         };
+        let copy = films.next(dt);
         let used = &mut self.slots[slot];
         let once = vk::CommandBufferBeginInfo::default()
             .flags(vk::CommandBufferUsageFlags::ONE_TIME_SUBMIT);
@@ -135,6 +146,9 @@ impl<'a> Painter<'a> {
                 .begin_command_buffer(used.commands, &once)
                 .step("vkBeginCommandBuffer")?;
             renderer.record(used.commands, slot, &self.scene, &mut self.text, &target);
+            if let Some(copy) = &copy {
+                copy.record(used.commands, picture.raw());
+            }
             picture.finish_drawing(used.commands);
             device
                 .end_command_buffer(used.commands)
@@ -159,6 +173,9 @@ impl<'a> Painter<'a> {
         // SAFETY: the queue is locked, and the commands are complete.
         unsafe { device.queue_submit2(*self.gpu.queue(), &submit, vk::Fence::null()) }
             .step("vkQueueSubmit2")?;
+        if let Some(copy) = copy {
+            films.sent(copy, self.submitted);
+        }
         if !fence {
             return Ok((None, moving));
         }

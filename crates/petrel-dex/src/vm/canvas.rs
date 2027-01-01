@@ -409,6 +409,22 @@ impl Vm {
             };
             return self.on_bitmap(bitmap, &mask, &with);
         }
+        // How faint it is does not change the picture that is kept, so that fading costs nothing.
+        let (ink, alpha) = match ink {
+            Ink::Color(color) => {
+                let color = paint.filter.as_ref().map_or(color, |f| f.apply(color));
+                let [r, g, b, a] = color;
+                (Ink::Color([r, g, b, 1.]), alpha * a)
+            }
+            ink => (ink, alpha),
+        };
+        if alpha < 0.002 {
+            return Ok(());
+        }
+        let filter = match ink {
+            Ink::Color(_) => None,
+            _ => paint.filter.as_ref(),
+        };
         // A little more than the screen, so that a shape at its edge need not be drawn for each step.
         let room = 256;
         let whole = [-room, -room, size.0 + room, size.1 + room];
@@ -441,12 +457,11 @@ impl Vm {
                     (x, y).hash(&mut hash);
                 }
             }
-            (alpha.to_bits(), paint.mode).hash(&mut hash);
-            format!("{:?}", paint.filter).hash(&mut hash);
+            format!("{filter:?}").hash(&mut hash);
             match &ink {
                 Ink::Color(color) => color.map(f32::to_bits).hash(&mut hash),
-                // Where it is on the screen matters for how it looks.
-                ink => (area, describe(ink)).hash(&mut hash),
+                // What counts is where it is on the shape, and not where that is on the screen.
+                ink => describe(ink, area).hash(&mut hash),
             }
             if let Some(mask) = &state.mask {
                 (area, mask.area()).hash(&mut hash);
@@ -462,7 +477,7 @@ impl Vm {
                 self.spent += (w * h / 8) as u64;
                 let mut pixels = vec![0; w * h * 4];
                 let moved = Shifted(&ink, area[0], area[1]);
-                moved.lay(&mut pixels, w, &mask, alpha, paint, state.mask.as_deref());
+                moved.lay(&mut pixels, w, &mask, filter, state.mask.as_deref());
                 let picture = Picture {
                     identity: picture_id(),
                     width: w as u32,
@@ -480,6 +495,7 @@ impl Vm {
             y,
             w,
             h,
+            alpha,
             picture,
         });
         Ok(())
@@ -683,7 +699,10 @@ impl Vm {
         if canvas.is_plain(&paint) {
             let (m, density) = (canvas.matrix(), canvas.density);
             let alpha = alpha * canvas.state.alpha;
-            let picture = self.host.tinted(&picture, paint.filter.as_ref(), alpha);
+            if alpha < 0.002 {
+                return Ok(());
+            }
+            let picture = self.host.tinted(&picture, paint.filter.as_ref());
             // The whole picture is drawn, and cut to the part that is wanted.
             let (kx, ky) = (tw / fw, th / fh);
             let whole = [
@@ -705,6 +724,7 @@ impl Vm {
                 y,
                 w,
                 h,
+                alpha: alpha.min(1.),
                 picture,
             });
             canvas.state.clip = before;
@@ -919,8 +939,7 @@ impl Shifted<'_> {
         pixels: &mut [u8],
         w: usize,
         mask: &Mask,
-        alpha: f32,
-        paint: &Paint,
+        filter: Option<&Filter>,
         clip: Option<&Mask>,
     ) {
         let to = Matrix([1., 0., self.1 as f32, 0., 1., self.2 as f32]);
@@ -941,8 +960,8 @@ impl Shifted<'_> {
         let clip = clip.map(back);
         let with = Lay {
             ink: &ink,
-            alpha,
-            filter: paint.filter.as_ref(),
+            alpha: 1.,
+            filter,
             mode: OVER,
             clip: clip.as_ref(),
         };
@@ -950,14 +969,30 @@ impl Shifted<'_> {
     }
 }
 
-/// Everything that makes an ink look as it does, as text to compare.
-fn describe(ink: &Ink) -> String {
+/// Everything that makes an ink look as it does on an area, as text to compare.
+fn describe(ink: &Ink, area: Box4) -> String {
+    let place = |m: &Matrix, fine: f32| {
+        let (x, y) = (area[0] as f32, area[1] as f32);
+        let [a, b, c, d, e, f] = m.0;
+        // Far from the corner of the screen numbers are less exact.
+        let moved = [a * x + b * y + c, d * x + e * y + f].map(|v| (v * fine).round() as i64);
+        format!("{:?} {moved:?}", [a, b, d, e])
+    };
     match ink {
         Ink::Image(picture, m, tiles, smooth) => {
-            format!("{} {m:?} {tiles:?} {smooth}", picture.identity)
+            let at = place(m, 64.);
+            format!("{} {at} {tiles:?} {smooth}", picture.identity)
+        }
+        Ink::Blend(kind, m, stops, tile) => {
+            format!("{kind} {} {stops:?} {tile}", place(m, 2048.))
         }
         ink => format!("{ink:?}"),
     }
+}
+
+fn filtered_pixel(filter: &Filter, p: [u8; 4]) -> [u8; 4] {
+    let color = filter.apply(p.map(|v| f32::from(v) / 255.));
+    color.map(|v| (v * 255. + 0.5) as u8)
 }
 
 fn filtered(color: u32, paint: &Paint) -> u32 {
@@ -1078,33 +1113,25 @@ impl Host {
         self.shapes.insert(key, kept);
     }
 
-    /// A picture in other colours, or fainter.
-    fn tinted(&mut self, picture: &Picture, filter: Option<&Filter>, alpha: f32) -> Picture {
-        if filter.is_none() && alpha >= 0.998 {
+    /// A picture in other colours.
+    fn tinted(&mut self, picture: &Picture, filter: Option<&Filter>) -> Picture {
+        let Some(filter) = filter else {
             return picture.clone();
-        }
+        };
         let mut hash = DefaultHasher::new();
-        (
-            picture.identity,
-            (alpha * 255.) as u8,
-            format!("{filter:?}"),
-        )
-            .hash(&mut hash);
+        (picture.identity, format!("{filter:?}")).hash(&mut hash);
         let key = hash.finish();
         if let Some(known) = self.kept(key) {
             return known;
         }
         let mut pixels = picture.rgba.to_vec();
-        for p in pixels.chunks_exact_mut(4) {
-            if p[3] == 0 && matches!(filter, None | Some(Filter::Tint(_, 5 | 9))) {
-                continue;
+        // Pictures that get a tint mostly are signs of one colour, so the last answer often holds again.
+        let mut last = ([0; 4], filtered_pixel(filter, [0; 4]));
+        for p in pixels.as_chunks_mut::<4>().0 {
+            if *p != last.0 {
+                last = (*p, filtered_pixel(filter, *p));
             }
-            let mut c: [f32; 4] = std::array::from_fn(|k| f32::from(p[k]) / 255.);
-            if let Some(filter) = filter {
-                c = filter.apply(c);
-            }
-            c[3] *= alpha;
-            p.copy_from_slice(&c.map(|v| (v * 255. + 0.5) as u8));
+            *p = last.1;
         }
         let new = Picture {
             identity: picture_id(),

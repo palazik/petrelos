@@ -288,8 +288,11 @@ fn draw(ui: &mut Ui, frame: &AndroidFrame) {
                 y,
                 w,
                 h,
+                alpha,
                 ref picture,
-            } => p.stamped(Rect::new(x, y, w, h), 0.0, picture),
+            } => p.group((0.0, 0.0), 1.0, (0.0, 0.0), alpha, |p| {
+                p.stamped(Rect::new(x, y, w, h), 0.0, picture);
+            }),
             AndroidDraw::Clip { x, y, w, h } => {
                 before.push(p.enter_clip(Rect::new(x, y, w, h)));
             }

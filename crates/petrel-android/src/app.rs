@@ -219,13 +219,19 @@ impl Running {
         let due = self.app.next_wake().is_some_and(|at| at <= self.now());
         if self.seen && !self.waits && due {
             self.app.tick(self.now());
+        } else if self.seen && self.waits {
+            self.app.work(self.now());
         }
     }
 
     /// True if there is a message. False if it is time for the app.
     fn wait(&self, input: &Input) -> io::Result<bool> {
         let next = self.app.next_wake().filter(|_| self.seen && !self.waits);
-        let left = next.map(|at| at.saturating_sub(self.now()));
+        let left = if self.seen && self.waits && self.app.works() {
+            Some(0)
+        } else {
+            next.map(|at| at.saturating_sub(self.now()))
+        };
         let left = left.map(|left| Timespec {
             tv_sec: (left / 1000) as i64,
             tv_nsec: (left % 1000 * 1_000_000) as _,
@@ -393,10 +399,11 @@ fn encode(message: Message, thing: &Draw) -> Message {
             y,
             w,
             h,
+            alpha,
             picture,
         } => message
             .byte(draw::PICTURE)
-            .numbers(&[*x, *y, *w, *h])
+            .numbers(&[*x, *y, *w, *h, *alpha])
             .long(picture.identity),
         Draw::Clip { x, y, w, h } => message.byte(draw::CLIP).numbers(&[*x, *y, *w, *h]),
         Draw::Pop => message.byte(draw::POP),

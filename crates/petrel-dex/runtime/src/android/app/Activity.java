@@ -603,6 +603,7 @@ public class Activity extends ContextThemeWrapper implements LayoutInflater.Fact
     protected void onTitleChanged(CharSequence title, int color) {
         if (!titleReady) return;
         window.setTitle(title);
+        if (parent == null) petrel.Host.title(title == null ? "" : title.toString());
         if (color != 0) window.setTitleColor(color);
         if (bar != null) bar.setWindowTitle(title);
     }

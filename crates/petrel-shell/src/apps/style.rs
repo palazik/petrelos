@@ -334,7 +334,7 @@ pub(super) fn tiles(ui: &mut Ui, chosen: &mut usize) {
     ui.y += stage.h + 14.0;
     let there: Vec<usize> = KINDS
         .into_iter()
-        .filter(|&kind| controls::is_useful(kind, lights))
+        .filter(|&kind| controls::is_useful(kind, lights, ui.system.film.can))
         .collect();
     ui.card(there.len());
     for kind in there {
@@ -359,4 +359,22 @@ pub(super) fn tiles(ui: &mut Ui, chosen: &mut usize) {
     }
     ui.space(6.0);
     ui.note("Choose a place at the top, and then what shall be there.");
+}
+
+/// How films of the screen are made.
+pub fn filming(ui: &mut Ui) {
+    ui.space(14.0);
+    ui.card_of(72.0 * 2.0);
+    let on = ui.system.film.full;
+    let detail = "Sharper, but not as smooth";
+    if ui.switch(id("film full"), "Record in full size", detail, on) {
+        ui.system.film.full = !on;
+    }
+    let on = ui.system.film.fingers;
+    let detail = "Every finger on the glass can be seen";
+    if ui.switch(id("film fingers"), "Show touches in recordings", detail, on) {
+        ui.system.film.fingers = !on;
+    }
+    ui.space(6.0);
+    ui.note("The screen is recorded from the menu of the power key, or with a tile in the controls. There is no sound in it. Recordings are in Videos, in memory: a restart deletes them.");
 }

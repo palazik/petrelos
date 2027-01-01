@@ -172,6 +172,20 @@ fn folded(t: f32, tile: u8) -> Option<f32> {
 }
 
 impl Ink {
+    /// The colours of pixels beside each other, not multiplied by their opacity.
+    fn row(&self, x: i32, y: i32, to: &mut [[u8; 4]]) {
+        if let Self::Image(picture, m, tiles, smooth) = self
+            && image_row(picture, m, *tiles, *smooth, (x, y), to)
+        {
+            return;
+        }
+        for (i, to) in to.iter_mut().enumerate() {
+            *to = self
+                .at(x + i as i32, y)
+                .map(|v| (v.clamp(0., 1.) * 255. + 0.5) as u8);
+        }
+    }
+
     /// The colour at the middle of a pixel, as parts of 1 and not multiplied by its opacity.
     pub fn at(&self, x: i32, y: i32) -> [f32; 4] {
         let place = (x as f32 + 0.5, y as f32 + 0.5);
@@ -196,6 +210,109 @@ impl Ink {
             }
         }
     }
+}
+
+/// The same for a picture that is upright. False if it is not.
+fn image_row(
+    picture: &Picture,
+    m: &Matrix,
+    tiles: [u8; 2],
+    smooth: bool,
+    (x, y): (i32, i32),
+    to: &mut [[u8; 4]],
+) -> bool {
+    let [step, lean, _, turn, _, _] = m.0;
+    if lean != 0. || turn != 0. {
+        return false;
+    }
+    let (wide, tall) = (picture.width as i32, picture.height as i32);
+    let (texels, _) = picture.rgba.as_chunks::<4>();
+    if wide <= 0 || tall <= 0 || texels.len() < wide as usize * tall as usize {
+        return false;
+    }
+    let half = if smooth { 0.5 } else { 0. };
+    let (from, v) = m.map((x as f32 + 0.5, y as f32 + 0.5));
+    let (from, v) = (from - half, v - half);
+    let j = v.floor() as i32;
+    let down = if smooth {
+        ((v - v.floor()) * 256.) as u32
+    } else {
+        0
+    };
+    // Below the last row there is nothing to mix with.
+    let inside = j >= 0 && (j + 1 < tall || down == 0 && j < tall);
+    if !inside {
+        for (i, to) in to.iter_mut().enumerate() {
+            let x = from + step * i as f32 + half;
+            let color = if smooth {
+                sample(picture, x, v + half, tiles)
+            } else {
+                pixel(picture, x.floor() as i32, j, tiles)
+            };
+            *to = color.map(|v| (v * 255. + 0.5) as u8);
+        }
+        return true;
+    }
+    let row = |j: i32| {
+        let from = j as usize * wide as usize;
+        &texels[from..from + wide as usize]
+    };
+    let (upper, lower) = (row(j), if down > 0 { row(j + 1) } else { row(j) });
+    for (k, to) in to.iter_mut().enumerate() {
+        let u = from + step * k as f32;
+        let floor = u.floor();
+        let i = floor as i32;
+        let across = if smooth {
+            ((u - floor) * 256.) as u32
+        } else {
+            0
+        };
+        if i < 0 || i >= wide || across > 0 && i + 1 >= wide {
+            let color = if smooth {
+                sample(picture, u + half, v + half, tiles)
+            } else {
+                pixel(picture, i, j, tiles)
+            };
+            *to = color.map(|v| (v * 255. + 0.5) as u8);
+            continue;
+        }
+        let i = i as usize;
+        if across == 0 && down == 0 {
+            *to = upper[i];
+            continue;
+        }
+        let next = if across > 0 { i + 1 } else { i };
+        *to = four([upper[i], upper[next], lower[i], lower[next]], across, down);
+    }
+    true
+}
+
+/// The colour between four pixels. `across` and `down` go from 0 to 256.
+#[inline(always)]
+fn four(c: [[u8; 4]; 4], across: u32, down: u32) -> [u8; 4] {
+    let parts = [
+        (256 - across) * (256 - down),
+        across * (256 - down),
+        (256 - across) * down,
+        across * down,
+    ];
+    let sum = |f: &dyn Fn(usize) -> u32| (0..4).map(|n| f(n) * parts[n]).sum::<u32>();
+    if c.iter().all(|c| c[3] == 255) {
+        let one = |k: usize| ((sum(&|n| u32::from(c[n][k])) + (1 << 15)) >> 16) as u8;
+        return [one(0), one(1), one(2), 255];
+    }
+    // What cannot be seen must not colour its neighbours.
+    let alpha = sum(&|n| u32::from(c[n][3]));
+    if alpha == 0 {
+        return [0; 4];
+    }
+    let one = |k: usize| {
+        let all: u64 = (0..4)
+            .map(|n| u64::from(u32::from(c[n][k]) * u32::from(c[n][3])) * u64::from(parts[n]))
+            .sum();
+        ((all + u64::from(alpha / 2)) / u64::from(alpha)) as u8
+    };
+    [one(0), one(1), one(2), ((alpha + (1 << 15)) >> 16) as u8]
 }
 
 fn between(stops: &[(f32, [f32; 4])], t: f32) -> [f32; 4] {
@@ -345,50 +462,115 @@ pub(super) struct Lay<'a> {
 
 /// Lays a colour or a picture on pixels where a mask covers them. True if anything changed.
 pub(super) fn lay(pixels: &mut [u8], wide: usize, mask: &Mask, with: &Lay) -> bool {
-    let mut changed = false;
+    if wide == 0 {
+        return false;
+    }
+    let tall = pixels.len() / 4 / wide;
+    let mut area = cut(mask.area(), [0, 0, wide as i32, tall as i32]);
+    if let Some(clip) = with.clip {
+        area = cut(area, clip.area());
+    }
+    let [left, top, right, bottom] = area;
+    if left >= right || top >= bottom {
+        return false;
+    }
+    let count = (right - left) as usize;
+    let alpha = (with.alpha.clamp(0., 1.) * 255. + 0.5) as u32;
+    let bytes = |c: [f32; 4]| c.map(|v| (v.clamp(0., 1.) * 255. + 0.5) as u8);
     let plain = match with.ink {
         Ink::Color(color) => {
-            let color = with.filter.map_or(*color, |f| f.apply(*color));
-            Some([color[0], color[1], color[2], color[3] * with.alpha])
+            let mut color = with.filter.map_or(*color, |f| f.apply(*color));
+            color[3] *= with.alpha;
+            Some(bytes(color))
         }
         _ => None,
     };
-    let solid = plain.filter(|c| with.mode == OVER && c[3] >= 0.999);
-    let bytes = solid.map(|c| [c[0], c[1], c[2], 1.].map(|v| (v * 255. + 0.5) as u8));
-    for j in 0..mask.h {
-        let y = mask.y + j as i32;
-        for i in 0..mask.w {
-            let mut cover = mask.cover[j * mask.w + i];
-            let x = mask.x + i as i32;
-            if let Some(clip) = with.clip {
-                cover = (u32::from(cover) * u32::from(clip.at(x, y)) / 255) as u8;
+    let mut colors = vec![plain.unwrap_or_default(); count];
+    let mut both = vec![0; if with.clip.is_some() { count } else { 0 }];
+    let mut changed = false;
+    for y in top..bottom {
+        let row = |mask: &Mask| {
+            let from = (y - mask.y) as usize * mask.w + (left - mask.x) as usize;
+            from..from + count
+        };
+        let mut cover = &mask.cover[row(mask)];
+        if let Some(clip) = with.clip {
+            let clip = &clip.cover[row(clip)];
+            for ((to, a), b) in both.iter_mut().zip(cover).zip(clip) {
+                *to = part(u32::from(*a), u32::from(*b)) as u8;
             }
-            if cover == 0 {
-                continue;
-            }
-            let at = (y as usize * wide + x as usize) * 4;
-            let Some(pixel) = pixels.get_mut(at..at + 4) else {
-                continue;
-            };
-            let new = match bytes {
-                Some(bytes) if cover == 255 => bytes,
-                _ => {
-                    let front = plain.unwrap_or_else(|| {
-                        let c = with.ink.at(x, y);
-                        let c = with.filter.map_or(c, |f| f.apply(c));
-                        [c[0], c[1], c[2], c[3] * with.alpha]
-                    });
-                    let back: [f32; 4] = std::array::from_fn(|k| f32::from(pixel[k]) / 255.);
-                    shaded(front, back, with.mode, f32::from(cover) / 255.)
+            cover = &both;
+        }
+        // Nothing of this row is seen.
+        if cover.iter().all(|c| *c == 0) {
+            continue;
+        }
+        if plain.is_none() {
+            with.ink.row(left, y, &mut colors);
+            if let Some(filter) = with.filter {
+                for c in &mut colors {
+                    *c = bytes(filter.apply(c.map(|v| f32::from(v) / 255.)));
                 }
-            };
-            if pixel != new {
-                changed = true;
-                pixel.copy_from_slice(&new);
             }
+            if alpha < 255 {
+                for c in &mut colors {
+                    c[3] = part(u32::from(c[3]), alpha) as u8;
+                }
+            }
+        }
+        let from = (y as usize * wide + left as usize) * 4;
+        let (row, _) = pixels[from..from + count * 4].as_chunks_mut::<4>();
+        for ((pixel, front), cover) in row.iter_mut().zip(&colors).zip(cover) {
+            if *cover == 0 {
+                continue;
+            }
+            let new = if with.mode == OVER {
+                over(*front, *pixel, u32::from(*cover))
+            } else {
+                let float = |c: [u8; 4]| c.map(|v| f32::from(v) / 255.);
+                shaded(
+                    float(*front),
+                    float(*pixel),
+                    with.mode,
+                    f32::from(*cover) / 255.,
+                )
+            };
+            changed |= *pixel != new;
+            *pixel = new;
         }
     }
     changed
+}
+
+/// One number from 0 to 255 as a part of another one.
+#[inline(always)]
+fn part(a: u32, b: u32) -> u32 {
+    (a * b * 257 + 32896) >> 16
+}
+
+/// A colour in front of another one, as far as it is covered.
+#[inline(always)]
+fn over(front: [u8; 4], back: [u8; 4], cover: u32) -> [u8; 4] {
+    let a = part(u32::from(front[3]), cover);
+    if a == 255 || back[3] == 0 {
+        return [front[0], front[1], front[2], a as u8];
+    }
+    if a == 0 {
+        return back;
+    }
+    if back[3] == 255 {
+        let one = |k: usize| {
+            let sum = u32::from(front[k]) * a + u32::from(back[k]) * (255 - a);
+            ((sum * 257 + 32896) >> 16) as u8
+        };
+        return [one(0), one(1), one(2), 255];
+    }
+    let behind = part(u32::from(back[3]), 255 - a);
+    let all = a + behind;
+    let one = |k: usize| {
+        ((u32::from(front[k]) * a + u32::from(back[k]) * behind + all / 2) / all).min(255) as u8
+    };
+    [one(0), one(1), one(2), all.min(255) as u8]
 }
 
 fn shaded(mut front: [f32; 4], back: [f32; 4], mode: i32, cover: f32) -> [u8; 4] {

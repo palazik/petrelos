@@ -86,6 +86,8 @@ pub enum Draw {
         y: f32,
         w: f32,
         h: f32,
+        /// From 0, which is not seen, to 1.
+        alpha: f32,
         picture: Picture,
     },
     Clip {
@@ -280,6 +282,20 @@ impl App {
         if self.paused {
             self.paused = false;
             self.tell(Event::Resume);
+        }
+    }
+
+    /// Whether the app does something in the background that `work` can go on with.
+    pub fn works(&self) -> bool {
+        !self.paused && !self.finished() && self.vm.works()
+    }
+
+    /// Lets the app go on in the background for some milliseconds, without a new frame: for the time in
+    /// which the last one is on its way to the screen.
+    pub fn work(&mut self, now_ms: u64) {
+        if self.works() {
+            self.vm.now = self.vm.now.max(now_ms.min(1 << 50) as i64);
+            self.run(false);
         }
     }
 

@@ -2,6 +2,33 @@
 
 Newest first. Each entry says what was decided, why, and what it rests on.
 
+## 2027-01-02: Android apps run on the second machine, and the first one is gone
+
+`petrel-dex` runs all apps now. `petrel-apk` is removed, and its test apps are tests of the new machine. All 21 apps from F-Droid that we try open, among them some with AppCompat and one with Jetpack Compose; the old machine ran three.
+
+- **Landscape.** An app that wants a wide screen gets one, and the shell draws it turned by a quarter. PetrelOS itself stays upright.
+- **What is drawn twice is kept.** Shapes that the GPU cannot draw by itself are drawn by the engine in memory. They are kept by how they look and not by where they are or how faint, so scrolling and fading cost nothing. A touch lights up with plain boxes instead of cut circles for the same reason.
+- **The background waits for the screen.** Threads of an app get about 3 ms in each frame, not 17.
+
+Times before and after on the same PC, for 95 of 100 frames: BobBall 13.2 and 0.7 ms, Dicer 17.5 and 0.3 ms, Chibe 10.7 and 4.4 ms, Crossword 38.3 and 10.2 ms. Before and after, 19 of 21 apps gave the same picture to the last pixel, and two differ by a rounding. Tested on the PC only.
+
+## 2027-01-02: The screen is recorded by our own encoder, and the screen goes first
+
+A tile in the controls and the menu of the power key record the screen. A red sign in the status bar shows the time and ends it with a tap. The film is an MP4 in Videos.
+
+- **Encoder.** `petrel-record` writes H.264 (Constrained Baseline) in safe Rust. The chip has an encoder of its own, but that needs a driver and firmware that we do not load. Ours has what an interface needs: parts that stay cost nothing, and parts that move by whole pixels are found again. It has no half pixels and no deblocking, so a noisy camera picture would be large or coarse.
+- **Nobody waits for it.** The GPU makes the small picture at the end of a frame that it draws anyway. A thread with lower priority waits for that, packs it and writes. With all three buffers in use, the film misses a picture and the screen does not. The last picture of a movement is always in it.
+- **Time.** Each picture has its own time, at most 60 in a second. While nothing moves there are none.
+- **Size.** Half of each side (720x1584), or all of it, which misses more pictures.
+- **The file.** It is written in pieces of a second or more, so what is there can be played if the phone stops. At the end it gets a usual table, for players that want one.
+- **When it ends by itself.** When the screen goes off, when the interface ends, at 1 GB, and with less than 2 GB of free memory. For the last two it says so. Files are in memory, so a restart deletes them.
+- **Secrets.** While a passcode or a hidden password is typed, no key lights up and no finger is shown. Everything else on the screen is in the film, notices too.
+- **What is missing.** Sound, and a player: Files says that a computer can play it.
+
+The crate is built with `opt-level = 3`. The `s` of the others made it about fifteen times slower.
+
+Every picture of five kinds of films is the same, bit for bit, in our encoder and in ffmpeg's decoder. On the PC, a laptop that saves power, packing took 4 to 13 ms for each picture of 720x1584 with four threads, 19 ms for pure noise. Tested on the PC only: how fast the phone is at it is not known.
+
 ## 2027-01-01: Larger text where somebody reads, bold text everywhere
 
 The settings have a page "Accessibility".

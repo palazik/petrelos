@@ -141,6 +141,8 @@ fn system(s: &System, page: &mut Page) {
     for (i, (_, place)) in PLACES.iter().enumerate() {
         page.put(&format!("shortcut-{place}"), s.shortcuts.of[i].name());
     }
+    page.put("film-full", s.film.full);
+    page.put("film-fingers", s.film.fingers);
     page.put("tells-locked", taste.tells_locked);
     if let (Some(path), Some(_)) = (&taste.picture_path, &taste.picture) {
         page.put("picture", path.to_string_lossy());
@@ -310,6 +312,8 @@ fn take(s: &mut System, name: &str, value: &str) {
                 s.shortcuts.of[i] = shortcut;
             }
         }
+        "film-full" => set(&mut s.film.full, flag(value)),
+        "film-fingers" => set(&mut s.film.fingers, flag(value)),
         "tells-locked" => set(&mut taste.tells_locked, flag(value)),
         "picture" => {
             taste.picture_path = Some(value.into());

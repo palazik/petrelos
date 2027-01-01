@@ -220,6 +220,7 @@ impl Painter {
                     y,
                     w,
                     h,
+                    alpha,
                     ref picture,
                 } => self.fill(Bounds(x, y, x + w, y + h), |u, v| {
                     let px = ((u - x) / w * picture.width as f32) as u32;
@@ -231,7 +232,8 @@ impl Painter {
                     let Some(p) = picture.rgba.get(i..i + 4) else {
                         return 0;
                     };
-                    u32::from_be_bytes([p[3], p[0], p[1], p[2]])
+                    let a = (f32::from(p[3]) * alpha + 0.5) as u8;
+                    u32::from_be_bytes([a, p[0], p[1], p[2]])
                 })?,
             }
         }
@@ -279,11 +281,22 @@ fn main() -> Result<()> {
     )?;
     let mut output = "frame.png".to_string();
     let mut now = 0;
+    // How long the frames took that changed something, in milliseconds.
+    let times = std::cell::RefCell::new(Vec::new());
     let mut go = |app: &mut App, until: u64| {
         // As a phone does it: a frame every 8 ms while something moves.
         while now < until {
             now += 8;
-            app.tick(now);
+            let begun = std::time::Instant::now();
+            if app.tick(now) {
+                times
+                    .borrow_mut()
+                    .push(begun.elapsed().as_secs_f32() * 1000.);
+            }
+            // The rest of the time is for what the app does in the background.
+            for _ in 0..3 {
+                app.work(now);
+            }
         }
         now
     };
@@ -339,6 +352,17 @@ fn main() -> Result<()> {
         until = go(&mut app, until + 40);
         app.touch(Touch::Up, x, y);
         until = go(&mut app, until + 600);
+    }
+    let mut times = times.into_inner();
+    times.sort_by(f32::total_cmp);
+    if let Some(longest) = times.last() {
+        let at = |part: f32| times[(times.len() as f32 * part) as usize];
+        eprintln!(
+            "{} frames: half took {:.1} ms, 95 of 100 {:.1} ms, the longest {longest:.1} ms",
+            times.len(),
+            at(0.5),
+            at(0.95),
+        );
     }
     for problem in app.problems() {
         eprintln!("{problem}")

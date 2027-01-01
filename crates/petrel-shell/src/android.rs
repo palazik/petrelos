@@ -76,6 +76,7 @@ pub enum AndroidDraw {
         y: f32,
         w: f32,
         h: f32,
+        alpha: f32,
         picture: Arc<Stamp>,
     },
     /// Only what is within is seen, until the `Pop` that belongs to it.

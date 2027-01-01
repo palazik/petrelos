@@ -212,8 +212,7 @@ mod tests {
 
     #[test]
     fn manifest() {
-        let apk =
-            Apk::read(include_bytes!("../../petrel-apk/tests/apps/Sample.apk").to_vec()).unwrap();
+        let apk = Apk::read(include_bytes!("../tests/apps/Sample.apk").to_vec()).unwrap();
         assert_eq!(apk.info().main_activity, "test.Sample");
         assert_eq!(apk.info().label, "Sample");
     }

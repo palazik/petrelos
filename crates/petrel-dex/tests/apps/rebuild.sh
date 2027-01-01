@@ -3,7 +3,7 @@
 # Builds the test programs, and what a real JDK says to the same code. Needs a JDK and `d8`.
 set -eu
 here="$(cd "$(dirname "$0")" && pwd)"
-pack="$here/../../../petrel-apk/tests/apps/pack.py"
+pack="$here/pack.py"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 cd "$work"
@@ -15,8 +15,16 @@ done
 # The programs that go into the packages are compiled against our own classes only.
 python3 "$here/../../runtime/rebuild.py" --classes "$work/runtime"
 javac -source 8 -target 8 -Xlint:none -nowarn -encoding UTF-8 -g:none -bootclasspath "$work/runtime" -d "$work/ours" "$here"/test/*.java
-for name in Check Library Shapes; do
-    d8 --release --min-api 26 --lib "${JAVA_HOME:-/usr/lib/jvm/default}" --output build "$work/ours/test/$name"*.class
-    python3 "$pack" "$name"
-    mv "$name.apk" "$here"
+# Each one has its own classes, those within them, and what several share.
+build() {
+    mkdir "build/$1"
+    d8 --release --min-api 26 --lib "${JAVA_HOME:-/usr/lib/jvm/default}" --classpath "$work/ours" --output "build/$1" \
+        "$work/ours/test/$1.class" $(find "$work/ours/test" -name "$1\$*.class") "$work"/ours/test/Column*.class
+    python3 "$pack" "$1"
+}
+for name in Check Library Shapes Calculator Countdown Counter Files Pressure Rows Stopwatch Surface Target Todo Workers; do
+    build "$name" &
 done
+wait
+python3 "$pack" Sample
+mv ./*.apk "$here"

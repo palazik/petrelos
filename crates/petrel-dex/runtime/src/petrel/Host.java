@@ -33,6 +33,9 @@ public final class Host {
     public static native float density();
     public static native boolean dark();
 
+    /** Where a line ends in some letters, or `end`. */
+    public static native int line(char[] letters, int from, int end);
+
     public static native void title(String text);
     public static native void toast(String text);
     public static native void vibrate(long millis);

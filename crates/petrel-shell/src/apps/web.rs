@@ -517,6 +517,7 @@ impl Web {
         let (x, wide) = (WIDTH / 2.0, WIDE - 48.0);
         let icon = match FileKind::of(OsStr::new(&offer.name)) {
             FileKind::Picture => icons::PICTURE,
+            FileKind::Film => icons::FILM,
             FileKind::Package => icons::PACKAGE,
             FileKind::Text => icons::NOTES,
             _ => icons::FILE,

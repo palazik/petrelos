@@ -62,7 +62,7 @@ public final class Main {
     /** Tests are classes that run, and not activities. */
     private static Object program() throws Exception {
         Class<?> one = Class.forName(Host.info(Host.ACTIVITY));
-        return Runnable.class.isAssignableFrom(one) ? one.newInstance() : null;
+        return Runnable.class.isAssignableFrom(one) && !android.app.Activity.class.isAssignableFrom(one) ? one.newInstance() : null;
     }
 
     private static boolean event() {

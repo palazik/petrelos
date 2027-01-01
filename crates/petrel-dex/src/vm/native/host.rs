@@ -59,6 +59,18 @@ fn world(name: &str) -> Option<Native> {
             vm.unpark(0);
             Ok(0)
         },
+        // Where a line ends in some letters, or the end of them.
+        "line" => |vm, a| {
+            let (from, to) = (a[1].max(0) as usize, a[2].max(0) as usize);
+            let Body::Chars(all) = vm.body(a[0])? else {
+                return Err(BAD.into());
+            };
+            let part = all.get(from..to).ok_or(BAD)?;
+            let long = part.iter().position(|c| matches!(c, 10 | 13));
+            let long = long.unwrap_or(part.len());
+            vm.spent += long as u64 / 8;
+            Ok((from + long) as i64)
+        },
         "ticking" => |vm, _| Ok(vm.ticking.into()),
         "now" => |vm, _| Ok(vm.clock()),
         "epoch" => |vm, _| Ok(vm.host.clock.epoch_ms.saturating_add(vm.clock())),

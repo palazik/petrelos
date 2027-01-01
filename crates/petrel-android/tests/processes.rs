@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Real processes, with the small apps that `petrel-apk` has for its own tests.
+//! Real processes, with the small apps that `petrel-dex` has for its own tests.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -24,7 +24,7 @@ impl Place {
     }
 
     fn put(&self, name: &str) {
-        let apps = Path::new(env!("CARGO_MANIFEST_DIR")).join("../petrel-apk/tests/apps");
+        let apps = Path::new(env!("CARGO_MANIFEST_DIR")).join("../petrel-dex/tests/apps");
         std::fs::copy(apps.join(name), self.0.join("root/home").join(name)).unwrap();
     }
 
@@ -229,7 +229,6 @@ fn an_installed_app_does_not_need_its_file_and_leaves_nothing() {
     }
 }
 
-/// The button of the counter: where the README of `petrel-apk` says it is.
 #[test]
 fn what_is_no_app_says_so_and_no_way_leads_out() {
     let place = Place::new("broken");

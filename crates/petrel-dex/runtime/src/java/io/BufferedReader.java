@@ -60,8 +60,7 @@ public class BufferedReader extends Reader {
         skipNewline();
         StringBuilder line = null;
         while (fill()) {
-            int i = at;
-            while (i < end && part[i] != '\n' && part[i] != '\r') i++;
+            int i = petrel.Host.line(part, at, end);
             String piece = new String(part, at, i - at);
             at = i;
             if (i < end) {

@@ -322,7 +322,8 @@ impl Keyboard {
                 }
                 self.choose(ui, key);
                 let c = if shifted { large(layout, c) } else { c };
-                let down = ui.pressed(key);
+                let hides = ui.system.film.hides;
+                let down = if hides { 0.0 } else { ui.pressed(key) };
                 let label = c.to_string();
                 let come = ui.from(nth(key, 13), 0.0, 1.0, 0.2, 1.0);
                 ui.p.shape(cap, Look::paint(mix(t.card, t.ink, 0.04), 10.0));

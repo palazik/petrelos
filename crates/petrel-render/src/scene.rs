@@ -307,6 +307,11 @@ impl Scene {
         self.hole = None;
     }
 
+    /// All that is drawn, to compare two frames.
+    pub fn bytes(&self) -> &[u8] {
+        bytemuck::cast_slice(&self.items)
+    }
+
     /// How many things there are to draw.
     pub fn len(&self) -> usize {
         self.items.len()

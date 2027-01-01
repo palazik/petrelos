@@ -30,7 +30,8 @@ public class RippleDrawable extends LayerDrawable {
     private final Outline outline = new Outline();
     private final Path shape = new Path();
     private final Rect box = new Rect();
-    private final RectF round = new RectF();
+    private final RectF round = new RectF(), pool = new RectF();
+    private float corner;
     private boolean shaped, pressed, ticking;
     /** Where the finger is, and where the wave began. */
     private float spotX, spotY, fromX, fromY;
@@ -205,9 +206,13 @@ public class RippleDrawable extends LayerDrawable {
         } else {
             if (!outline.getRect(box)) box.set(mask != null ? mask.getBounds() : getBounds());
             round.set(box);
-            float corner = Math.max(0, outline.getRadius());
-            if (corner > 0) shape.addRoundRect(round, corner, corner, Path.Direction.CW);
+            corner = Math.min(Math.max(0, outline.getRadius()), Math.min(round.width(), round.height()) / 2);
         }
+    }
+
+    private void round(Canvas canvas, int color, float x, float y, float radius) {
+        paint.setColor(color);
+        canvas.drawCircle(x, y, radius, paint);
     }
 
     public void draw(Canvas canvas) {
@@ -226,27 +231,37 @@ public class RippleDrawable extends LayerDrawable {
             int strong = Math.min(value >>> 24, 128);
             boolean open = open();
             if (!open && !shaped) shape();
-            canvas.save();
-            if (!open) {
-                if (shape.isEmpty()) canvas.clipRect(round);
-                else canvas.clipPath(shape);
-            }
             Rect bounds = getBounds();
-            float x = bounds.exactCenterX(), y = bounds.exactCenterY(), far = reach();
-            if (over > 0) {
-                paint.setColor(value & 0xffffff | Math.round(strong * over) << 24);
-                canvas.drawCircle(x, y, far, paint);
+            float soft = 1 - (1 - grown) * (1 - grown);
+            int still = value & 0xffffff | Math.round(strong * over) << 24, wave = value & 0xffffff | Math.round(strong * there * (0.4f + 0.6f * soft)) << 24;
+            if (open) {
+                float x = bounds.exactCenterX(), y = bounds.exactCenterY(), far = reach();
+                if (over > 0) round(canvas, still, x, y, far);
+                if (there > 0) round(canvas, wave, fromX + (x - fromX) * soft, fromY + (y - fromY) * soft, far * (0.3f + 0.7f * soft));
+            } else if (!shape.isEmpty()) {
+                // A shape of its own only lights up.
+                paint.setColor(still);
+                if (over > 0) canvas.drawPath(shape, paint);
+                paint.setColor(wave);
+                if (there > 0) canvas.drawPath(shape, paint);
+            } else {
+                if (over > 0) {
+                    paint.setColor(still);
+                    canvas.drawRoundRect(round, corner, corner, paint);
+                }
+                if (there > 0) {
+                    // A pool that begins below the finger and runs to the edges. It is always inside, so nothing has to be cut off.
+                    float part = 0.25f + 0.75f * soft, x = Math.max(round.left, Math.min(round.right, fromX)), y = Math.max(round.top, Math.min(round.bottom, fromY));
+                    pool.set(x + (round.left - x) * part, y + (round.top - y) * part, x + (round.right - x) * part, y + (round.bottom - y) * part);
+                    float most = Math.min(pool.width(), pool.height()) / 2, turn = Math.min(most, corner + (most - corner) * (1 - soft));
+                    paint.setColor(wave);
+                    canvas.drawRoundRect(pool, turn, turn, paint);
+                }
             }
-            if (there > 0) {
-                float soft = 1 - (1 - grown) * (1 - grown);
-                paint.setColor(value & 0xffffff | Math.round(strong * there) << 24);
-                canvas.drawCircle(fromX + (x - fromX) * soft, fromY + (y - fromY) * soft, far * (0.3f + 0.7f * soft), paint);
-            }
-            canvas.restore();
         }
         if (begun != 0 && !ticking && (grown < 1 || left != 0)) {
             ticking = true;
-            scheduleSelf(tick, now + 16);
+            scheduleSelf(tick, now + 8);
         }
     }
 }

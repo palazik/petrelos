@@ -626,7 +626,7 @@ mod tests {
 
     #[test]
     fn damaged_tables() {
-        let mut bytes = fixture(include_bytes!("../../petrel-apk/tests/apps/Engine.apk"));
+        let mut bytes = fixture(include_bytes!("../tests/apps/Calculator.apk"));
         for i in (32..112).step_by(4) {
             let saved = bytes[i..i + 4].to_vec();
             bytes[i..i + 4].fill(0xff);
@@ -638,7 +638,7 @@ mod tests {
     #[test]
     fn mutations() {
         let mut state = 1234567u32;
-        let dex = fixture(include_bytes!("../../petrel-apk/tests/apps/Target.apk"));
+        let dex = fixture(include_bytes!("../tests/apps/Target.apk"));
         for _ in 0..3000 {
             state = state.wrapping_mul(1664525).wrapping_add(1013904223);
             let mut data = dex.clone();

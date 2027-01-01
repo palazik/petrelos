@@ -134,7 +134,7 @@ impl Archive {
 
 #[test]
 fn damaged_zip() {
-    let data = include_bytes!("../../petrel-apk/tests/apps/Sample.apk");
+    let data = include_bytes!("../tests/apps/Sample.apk");
     for i in 0..data.len() {
         assert!(Archive::read(data[..i].to_vec()).is_err());
     }
