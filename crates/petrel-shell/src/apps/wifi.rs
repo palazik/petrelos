@@ -323,6 +323,9 @@ impl WifiPages {
     pub fn password(&mut self, ui: &mut Ui) -> bool {
         let t = ui.theme;
         let typed = ui.write(FIELD, &mut self.password, PAPER);
+        if ui.focused(FIELD) && !self.visible {
+            ui.system.film.hides = ui.system.film.since.is_some();
+        }
         let enter = typed.enter;
         if typed.changed {
             self.wrong &= self.password.text.is_empty();

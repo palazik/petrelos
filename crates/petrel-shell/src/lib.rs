@@ -13,6 +13,7 @@ mod bluetooth;
 mod controls;
 mod events;
 mod files;
+mod film;
 mod find;
 mod flow;
 mod folder;
@@ -41,11 +42,12 @@ use std::path::PathBuf;
 use petrel_motion::Spring;
 use petrel_render::{Color, Face, Look, Painter, Paper, Rect, Scene, Text, rgb};
 
+use film::Sign;
 use notices::{Notice, Notices};
 use shot::{Shot, Tap};
 use stage::Stage;
 use system::{Bell, LANDS, System, Timer};
-use ui::Memory;
+use ui::{Memory, Ui, id};
 
 pub use android::{
     ANDROID_SIZE, AndroidCommand, AndroidDraw, AndroidFrame, AndroidInfo, AndroidNews, android_face,
@@ -56,9 +58,10 @@ pub use bluetooth::{
 };
 pub use files::{
     Asker, Contents, DOCUMENTS, DOWNLOADS, Details, Drawing, DrawnLine, FileAnswer, FileCommand,
-    FileEntry, FileKind, HOME, Listing, Opened, PICTURES, Sort, Space, Verb, View, Work, Zone,
-    bytes, label,
+    FileEntry, FileKind, HOME, Listing, Opened, PICTURES, Sort, Space, VIDEOS, Verb, View, Work,
+    Zone, bytes, label,
 };
+pub use film::Filming;
 pub use meter::Meter;
 pub use net::{Day, Hour, NetAnswer, NetCommand, Now, Spot, Weather};
 pub use petrel_render::{Photo, Stamp};
@@ -126,6 +129,7 @@ pub struct Shell {
     /// Where the arrow of a mouse is.
     pointer: Option<(f32, f32)>,
     shot: Shot,
+    sign: Sign,
     notices: Notices,
 }
 
@@ -150,6 +154,7 @@ impl Shell {
             fingers: HashMap::new(),
             pointer: None,
             shot: Shot::default(),
+            sign: Sign::new(),
             notices: Notices::new(),
         }
     }
@@ -207,6 +212,7 @@ impl Shell {
             || answered
             || self.system.lights_up
             || leaves
+            || self.sign.check(&self.system.film, now)
             || before != wall && (minute(before) != minute(wall) || self.memory.seconds)
     }
 
@@ -425,6 +431,42 @@ impl Shell {
         self.shot.saved(result);
     }
 
+    /// Tells that somebody films the screen when `filming` says so.
+    pub fn set_can_film(&mut self) {
+        self.system.film.can = true;
+    }
+
+    /// Whether the screen shall be filmed now, and how.
+    pub fn filming(&self) -> Option<Filming> {
+        let film = &self.system.film;
+        let begins = film.since.is_some() || self.stage.is_clear();
+        (film.wanted && begins).then(|| film.is_asked())
+    }
+
+    /// A name for the film that begins now.
+    pub fn film_name(&self) -> String {
+        film::name(self.system.wall)
+    }
+
+    /// The first picture of it is there.
+    pub fn film_runs(&mut self) {
+        self.system.film.since = Some(self.system.now);
+        self.memory.feels.push(Feel::Click);
+    }
+
+    /// The screen goes off: it is not asked for any more.
+    pub fn end_film(&mut self) {
+        self.system.film.wanted = false;
+    }
+
+    /// Where the film is, or why there is none. `why` tells if it ended by itself.
+    pub fn film_over(&mut self, result: Result<PathBuf, String>, why: Option<&str>) {
+        (self.system.film.wanted, self.system.film.since) = (false, None);
+        self.memory.feels.push(Feel::Click);
+        let notice = film::notice(result, why);
+        self.notices.post(notice, &self.system, false);
+    }
+
     /// Where the arrow of a mouse is, in points. True if the picture changes with it.
     pub fn set_pointer(&mut self, at: Option<(f32, f32)>) -> bool {
         std::mem::replace(&mut self.pointer, at) != at
@@ -610,6 +652,7 @@ impl Shell {
         self.system.watches_wifi = false;
         (self.system.blue.watched, self.system.blue.looks) = (false, false);
         self.shot.forget();
+        self.sign.forget();
         self.notices.rest();
         self.memory.let_go(self.memory.now);
         self.stage.lock(&self.system);
@@ -737,6 +780,15 @@ impl Shell {
                 (taste.shape, taste.size, taste.paint) = (1, 2, 2);
                 (taste.clock, taste.message) = (2, "If found, please call home".to_owned());
                 taste.hue = Some(0.86);
+                name
+            }
+            None => name,
+        };
+        let name = match name.strip_prefix("recording-") {
+            Some(name) => {
+                let film = &mut self.system.film;
+                (film.can, film.wanted, film.since) = (true, true, Some(-754.0));
+                self.system.taste.tiles[1] = controls::RECORD;
                 name
             }
             None => name,
@@ -896,6 +948,21 @@ impl Shell {
                 return memory.wake();
             }
         }
+        let sign = match phase {
+            Phase::Down => self.sign.down(finger, (x, y), time),
+            Phase::Move => self.sign.moved(finger, (x, y)),
+            Phase::Up => self.sign.up(finger, false),
+            Phase::Cancel => self.sign.up(finger, true),
+        };
+        match sign {
+            film::Tap::Nothing => {}
+            film::Tap::Taken => return memory.wake(),
+            film::Tap::Passed(from, since) => stage.down(memory, system, finger, from, since),
+            film::Tap::End => {
+                system.film.wanted = false;
+                return memory.wake();
+            }
+        }
         match phase {
             Phase::Down => {
                 self.fingers.insert(finger, (x, y));
@@ -917,6 +984,7 @@ impl Shell {
         let dt = dt * self.system.pace();
         self.memory.begin(dt);
         self.system.wants_readings = false;
+        self.system.film.hides = false;
         self.system.wants_health = false;
         self.system.watches_battery = false;
         self.system.photo = None;
@@ -935,6 +1003,9 @@ impl Shell {
             } else {
                 moving = true;
             }
+        }
+        if std::mem::take(&mut self.system.film.clears) {
+            self.stage.clear();
         }
         moving |= self.stage.advance(dt, &self.system);
         self.stage.end_closed(&mut self.memory);
@@ -975,6 +1046,9 @@ impl Shell {
             self.stage.front(&mut p, memory, system, theme);
         }
         self.stage.after(memory, system);
+        let place = self.stage.film_place();
+        let ui = &mut Ui::new(&mut p, memory, system, theme, id("film"), false);
+        moving |= self.sign.draw(ui, place);
         self.notices.draw(&mut p, system.long_hours);
         self.notices.draw_banner(&mut p);
         if system.watches_wifi && !watched {
@@ -983,7 +1057,7 @@ impl Shell {
         if system.blue.looks && !looked {
             system.blue.hurry();
         }
-        if system.touches {
+        if system.film.shows_fingers(system.touches) {
             for &(x, y) in self.fingers.values() {
                 let r = Rect::new(x - 26.0, y - 26.0, 52.0, 52.0);
                 p.shape(r, Look::paint(rgb(0xFF7A4D, 0.35), 26.0));

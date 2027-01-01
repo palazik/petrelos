@@ -4,6 +4,7 @@
 
 use std::ffi::{OsStr, OsString};
 use std::fs;
+use std::io::Write as _;
 use std::os::unix::ffi::OsStringExt;
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
@@ -16,6 +17,7 @@ use rustix::io::Errno;
 
 use crate::carry::Carrier;
 use crate::disk::Disk;
+use crate::film::FilmFile;
 use crate::look;
 use crate::trouble::Trouble;
 
@@ -650,4 +652,38 @@ fn a_screenshot_can_be_the_first_file() {
     let save = || crate::save_picture(place.root.clone(), "a.png", (1, 1), &[1, 2, 3]);
     assert_eq!(save().unwrap(), Path::new("/home/Pictures/a.png"));
     assert_eq!(save().unwrap(), Path::new("/home/Pictures/a (2).png"));
+}
+
+#[test]
+fn a_film_gets_a_name_of_its_own_among_the_videos() {
+    let place = Place::new();
+    let begin = |name: &str| FilmFile::begin(place.root.clone(), name);
+    let (first, mut out) = begin("Recording 1 January 15.20.mp4").unwrap();
+    out.write_all(b"first").unwrap();
+    let (second, _) = begin("Recording 1 January 15.20.mp4").unwrap();
+    assert_eq!(
+        first.path(),
+        Path::new("/home/Videos/Recording 1 January 15.20.mp4")
+    );
+    assert_ne!(first.path(), second.path());
+    assert_eq!(place.names("/home/Videos").len(), 2);
+    assert_eq!(place.read(first.path().to_str().unwrap()), "first");
+    // One without a picture goes again, and only that one.
+    second.remove();
+    assert_eq!(
+        place.names("/home/Videos"),
+        ["Recording 1 January 15.20.mp4"]
+    );
+    for name in ["../outside/precious", "/outside/precious", "..", ""] {
+        assert!(begin(name).is_err(), "{name}");
+    }
+    place.check();
+}
+
+#[test]
+fn a_film_does_not_follow_a_link_out_of_home() {
+    let place = Place::new();
+    symlink(place.root.join("outside"), place.real("/home/Videos")).unwrap();
+    assert!(FilmFile::begin(place.root.clone(), "Film.mp4").is_err());
+    place.check();
 }

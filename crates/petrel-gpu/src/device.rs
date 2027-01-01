@@ -32,7 +32,9 @@ pub struct Options<'a> {
     pub accept: Option<&'a mut Accept<'a>>,
 }
 
-/// An open GPU with one queue for graphics. Everything made from it keeps it open.
+/// An open GPU with one queue for graphics. Everything made from it keeps it open. A clone is the same
+/// one, for another thread.
+#[derive(Clone)]
 pub struct Gpu {
     pub(crate) inner: Arc<Inner>,
 }

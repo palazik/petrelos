@@ -14,7 +14,7 @@ use crate::apps::viewer::Viewer;
 use crate::apps::{App, FILES};
 use crate::files::{
     DOWNLOADS, Details, FileAnswer, FileCommand, FileEntry, FileKind, HOME, Listing, PICTURES,
-    Sort, Verb, Work, Zone, bytes, count, example, label, last,
+    Sort, VIDEOS, Verb, Work, Zone, bytes, count, example, label, last,
 };
 use crate::system::System;
 use crate::ui::{Feel, Id, Kind, Stack, Style, Ui, id, nth};
@@ -147,6 +147,7 @@ fn look(kind: FileKind) -> (Icon, u32) {
         FileKind::Folder => (icons::FOLDER, 0x2C7F86),
         FileKind::Text => (icons::NOTES, 0xB08429),
         FileKind::Picture => (icons::PICTURE, 0xB9654B),
+        FileKind::Film => (icons::FILM, 0xB4453A),
         FileKind::Package => (icons::PACKAGE, 0x3B7350),
         FileKind::Other => (icons::FILE, 0x5F7480),
         FileKind::Link { .. } => (icons::LINK, 0x6A5A8C),
@@ -159,6 +160,7 @@ fn kind_name(kind: FileKind) -> &'static str {
         FileKind::Folder => "Folder",
         FileKind::Text => "Text",
         FileKind::Picture => "PNG picture",
+        FileKind::Film => "MP4 video",
         FileKind::Package => "App for Android",
         FileKind::Other => "File",
         FileKind::Link { folder: true } => "Link to a folder",
@@ -456,6 +458,9 @@ impl Files {
     }
 
     fn open_file(&mut self, ui: &mut Ui, path: PathBuf) {
+        if FileKind::of(path.file_name().unwrap_or_default()) == FileKind::Film {
+            return self.about(ui, path); // nothing here can play it
+        }
         let key = self.next();
         self.files.push(Viewer::new(ui, key, path));
         self.step = Some(Step::To(Page::File(key)));
@@ -895,6 +900,10 @@ impl Files {
                 lines(ui, "Where", &place.to_string_lossy());
                 if let Some(to) = &details.leads_to {
                     lines(ui, "Leads to", &to.to_string_lossy());
+                }
+                if details.kind == FileKind::Film {
+                    ui.space(12.0);
+                    ui.note("PetrelOS can't play videos yet. A computer can.");
                 }
                 if details.zone == Zone::Names {
                     ui.space(12.0);
@@ -1495,7 +1504,7 @@ impl Row<'_> {
 impl App for Files {
     fn visit(&mut self, page: &str) {
         self.wanted = Some(page.into());
-        self.wants_folder = page == PICTURES || page == DOWNLOADS;
+        self.wants_folder = [PICTURES, DOWNLOADS, VIDEOS].contains(&page);
     }
 
     fn show(&mut self, ui: &mut Ui) {

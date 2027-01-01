@@ -8,6 +8,7 @@
 
 mod carry;
 mod disk;
+mod film;
 mod look;
 mod picture;
 mod saving;
@@ -23,6 +24,7 @@ use petrel_shell::{Asker, FileAnswer, FileCommand, PICTURES, Shell, Verb, Work};
 
 use carry::Carrier;
 use disk::Disk;
+pub use film::FilmFile;
 pub use picture::read_small;
 pub use saving::Saving;
 

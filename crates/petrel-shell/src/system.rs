@@ -13,6 +13,7 @@ use crate::battery::{Cell, DIM, Log, REST, Saver};
 use crate::bluetooth::Blue;
 use crate::events::Events;
 use crate::files::{Asker, FileAnswer, FileCommand, View, Work};
+use crate::film::Film;
 use crate::net::{Net, Sky};
 use crate::shortcuts::Shortcuts;
 use crate::taste::{Taste, hued};
@@ -284,6 +285,7 @@ pub(crate) struct System {
     pub private: [bool; APPS.len()],
     /// Apps whose notices are not shown.
     pub silent: [bool; APPS.len()],
+    pub film: Film,
     pub passcode: Option<String>,
     pub timer: Timer,
     pub alarms: Alarms,
@@ -370,6 +372,7 @@ impl System {
             calm: false,
             private: [false; APPS.len()],
             silent: [false; APPS.len()],
+            film: Film::default(),
             passcode: None,
             timer: Timer::Off,
             alarms: Alarms::default(),
