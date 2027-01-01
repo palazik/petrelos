@@ -29,13 +29,14 @@ fn until(films: &mut Films, mut done: impl FnMut(&mut Films) -> bool) {
 }
 
 /// `cargo test --release -p petrel-ui film -- --ignored --nocapture`. `PETREL_FILM` may name a folder
-/// where the film stays.
+/// where the film stays, and `PETREL_GPU` a part of the GPU's name.
 #[test]
 #[ignore = "needs a GPU that shares pictures"]
 fn a_film_of_the_shell() {
     let features13 = petrel_render::features();
     let gpu = Gpu::open(Options {
         features13,
+        device: std::env::var("PETREL_GPU").ok(),
         ..Options::default()
     })
     .unwrap();
@@ -121,7 +122,14 @@ fn a_film_of_the_shell() {
     let decoded = std::process::Command::new("ffmpeg")
         .args(["-v", "error", "-i"])
         .arg(&path)
-        .args(["-fps_mode", "passthrough", "-pix_fmt", "gbrp"])
+        .args([
+            "-fps_mode",
+            "passthrough",
+            "-vf",
+            "scale=in_color_matrix=bt709:in_range=tv",
+            "-pix_fmt",
+            "gbrp",
+        ])
         .args(["-f", "rawvideo", "-"])
         .output();
     if std::env::var_os("PETREL_FILM").is_none() {

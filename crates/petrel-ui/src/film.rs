@@ -119,6 +119,8 @@ impl Films {
         size: (u32, u32),
     ) -> bool {
         let mut new = false;
+        // Asked before the news are read, so that they cannot be about the film before.
+        let free = self.thread.as_ref().is_none_or(JoinHandle::is_finished);
         while let Ok((result, why)) = self.news.try_recv() {
             match &result {
                 Ok(path) => println!("recording: {}", path.display()),
@@ -129,7 +131,7 @@ impl Films {
             new = true;
         }
         match (shell.filming(), &mut self.running) {
-            (Some(how), None) if self.thread.as_ref().is_none_or(JoinHandle::is_finished) => {
+            (Some(how), None) if free => {
                 self.start("/".into(), shell.film_name(), (gpu, timeline), size, how);
             }
             (None, Some(_)) => self.stop(),
