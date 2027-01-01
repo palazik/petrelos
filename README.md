@@ -23,6 +23,7 @@ Named after the petrel, a seabird that glides just above the waves.
 | Shortcuts: two taps for the screen, power pressed twice, two buttons on the lock screen | Work on a PC, except for the power key, which is not tested yet |
 | Apps that ask for the passcode, 4 to 8 digits, and notices for each app | Work on a PC |
 | Larger text in Notes and Web, bold text, less movement | Work on a PC |
+| Recording the screen as an MP4, without sound | Works on a PC, with the real renderer. Not tried on the phone yet |
 | Starting the interface without a PC | Works in QEMU |
 | Vibration, torch, battery level | Work on the phone |
 | Volume keys, and screenshots with power and volume down | Work in a virtual machine |
