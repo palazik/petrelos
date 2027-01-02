@@ -81,7 +81,7 @@ public final class Bundle extends BaseBundle implements Cloneable, Parcelable {
     public void putByte(String key, byte value) { map.put(key, value); }
     public byte getByte(String key) { return getByte(key, (byte) 0); }
 
-    public byte getByte(String key, byte or) {
+    public Byte getByte(String key, byte or) {
         Object value = map.get(key);
         return value instanceof Byte ? (Byte) value : or;
     }

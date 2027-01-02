@@ -19,7 +19,6 @@ public class CaptioningManager {
 
     public static final class CaptionStyle {
         public static final int EDGE_TYPE_UNSPECIFIED = -1, EDGE_TYPE_NONE = 0, EDGE_TYPE_OUTLINE = 1, EDGE_TYPE_DROP_SHADOW = 2, EDGE_TYPE_RAISED = 3, EDGE_TYPE_DEPRESSED = 4;
-        private static final int NOTHING = 255;
         public final int foregroundColor, backgroundColor, edgeType, edgeColor, windowColor;
         private final Typeface letters;
         CaptionStyle(int front, int back, int edge, int edgeColor, int window, Typeface letters) { foregroundColor = front; backgroundColor = back; edgeType = edge; this.edgeColor = edgeColor; windowColor = window; this.letters = letters; }

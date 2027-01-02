@@ -435,7 +435,7 @@ impl Book {
         let count = self.parts.len() + 1;
         let mut places = format!("xref\n0 {count}\n0000000000 65535 f \n");
         for (i, part) in self.parts.iter().enumerate() {
-            let _ = write!(places, "{:010} 00000 n \n", out.len());
+            let _ = writeln!(places, "{:010} 00000 n ", out.len());
             out.extend(format!("{} 0 obj\n", i + 1).bytes());
             out.extend(part);
             out.extend(b"\nendobj\n");
@@ -1141,10 +1141,10 @@ impl Vm {
         let signs: Vec<_> = all
             .iter()
             .map(|&c| {
-                let code = match u8::try_from(c) {
-                    Ok(c @ (32..=126 | 160..=255)) => c,
-                    _ => b'?',
-                };
+                let code = u8::try_from(c)
+                    .ok()
+                    .filter(|c| matches!(c, 32..=126 | 160..=255))
+                    .unwrap_or(b'?');
                 let wide = measure.width(&char::from(code).to_string(), LARGE, bold);
                 (format!("{code:02X}"), part, wide * 1000. / LARGE)
             })
