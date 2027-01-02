@@ -19,6 +19,7 @@ mod letters;
 mod math;
 mod native;
 mod path;
+mod pdf;
 mod raster;
 mod regex;
 mod run;

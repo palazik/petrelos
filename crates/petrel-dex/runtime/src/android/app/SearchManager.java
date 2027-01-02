@@ -8,7 +8,7 @@ import android.os.Bundle;
 public class SearchManager {
     public static final char MENU_KEY = 's';
     public static final int MENU_KEYCODE = 47, FLAG_QUERY_REFINEMENT = 1;
-    public static final String USER_QUERY = "user_query", APP_DATA = "app_data", ACTION_KEY = "action_key",
+    public static final String QUERY = "query", USER_QUERY = "user_query", APP_DATA = "app_data", ACTION_KEY = "action_key",
         EXTRA_DATA_KEY = "intent_extra_data_key", EXTRA_SELECT_QUERY = "select_query", EXTRA_NEW_SEARCH = "new_search",
         EXTRA_WEB_SEARCH_PENDINGINTENT = "web_search_pendingintent", CURSOR_EXTRA_KEY_IN_PROGRESS = "in_progress",
         ACTION_MSG = "action_msg", SUGGEST_URI_PATH_QUERY = "search_suggest_query",

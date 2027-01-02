@@ -211,4 +211,15 @@ public final class Bitmap implements android.os.Parcelable {
 
     public int describeContents() { return 0; }
     public void writeToParcel(android.os.Parcel out, int flags) { out.writeParcelable(this, flags); }
+
+    /** No picture is kept in the memory of the graphics chip. */
+    public android.hardware.HardwareBuffer getHardwareBuffer() {
+        if (isRecycled()) throw new IllegalStateException("Can't getHardwareBuffer on a recycled bitmap!");
+        throw new IllegalStateException("Can't getHardwareBuffer on a non-hardware bitmap");
+    }
+
+    public static Bitmap wrapHardwareBuffer(android.hardware.HardwareBuffer buffer, ColorSpace space) {
+        if (buffer.isClosed()) throw new IllegalArgumentException("The buffer is closed");
+        return null;
+    }
 }

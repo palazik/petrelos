@@ -42,6 +42,8 @@ public class InputConnectionWrapper implements InputConnection {
     public boolean clearMetaKeyStates(int states) { return to.clearMetaKeyStates(states); }
     public boolean reportFullscreenMode(boolean on) { return to.reportFullscreenMode(on); }
     public boolean performPrivateCommand(String action, Bundle data) { return to.performPrivateCommand(action, data); }
+    public void performHandwritingGesture(HandwritingGesture gesture, java.util.concurrent.Executor on, java.util.function.IntConsumer result) { to.performHandwritingGesture(gesture, on, result); }
+    public boolean previewHandwritingGesture(PreviewableHandwritingGesture gesture, android.os.CancellationSignal stop) { return to.previewHandwritingGesture(gesture, stop); }
     public boolean requestCursorUpdates(int mode) { return to.requestCursorUpdates(mode); }
     public Handler getHandler() { return to.getHandler(); }
     public void closeConnection() { to.closeConnection(); }

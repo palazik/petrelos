@@ -17,9 +17,11 @@ public class AudioTrack {
         public AudioTrack build() { throw new UnsupportedOperationException("Cannot create AudioTrack"); }
     }
 
-    public AudioTrack(int stream, int rate, int channels, int format, int size, int mode) {}
-    public AudioTrack(int stream, int rate, int channels, int format, int size, int mode, int session) {}
-    public AudioTrack(AudioAttributes attributes, AudioFormat format, int size, int mode, int session) {}
+    private final int rate;
+    public AudioTrack(int stream, int rate, int channels, int format, int size, int mode) { this.rate = rate; }
+    public AudioTrack(int stream, int rate, int channels, int format, int size, int mode, int session) { this.rate = rate; }
+    public AudioTrack(AudioAttributes attributes, AudioFormat format, int size, int mode, int session) { rate = format.getSampleRate(); }
+    public int getSampleRate() { return rate; }
     public static int getMinBufferSize(int rate, int channels, int format) { return rate / 25 * Integer.bitCount(channels) * AudioFormat.bytes(format); }
     public static int getNativeOutputSampleRate(int stream) { return 48000; }
     public static float getMaxVolume() { return 1; }

@@ -17,6 +17,7 @@ public final class AutofillId implements Parcelable {
     }
 
     public static AutofillId create(View view, int child) { return new AutofillId(view.getAutofillId().id, child); }
+    public static AutofillId petrelChild(AutofillId of, long child) { return new AutofillId(of.id, child); }
     public int hashCode() { return 31 * id + (int) child; }
     public boolean equals(Object other) { return other instanceof AutofillId && ((AutofillId) other).id == id && ((AutofillId) other).child == child; }
     public String toString() { return child < 0 ? "" + id : id + ":" + child; }

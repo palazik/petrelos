@@ -23,11 +23,30 @@ pub(super) fn find(class: &str, name: &str, shape: &str) -> Option<Native> {
         "petrel/Host" => host::find(name),
         "petrel/Draw" => draw::find(name),
         "petrel/Jni" => jni::find(name),
+        "petrel/Pdf" => pdf(name),
         "petrel/Net" => net::find(name),
         "petrel/Secret" => secret::find(name),
         "petrel/Zip" => zip::find(name),
         _ => lang::find(class, name, shape),
     }
+}
+
+/// Pages as a file: what their canvases remember, and how wide and high each of them is.
+fn pdf(name: &str) -> Option<Native> {
+    (name == "write").then_some(|vm, a| {
+        let Body::Refs(tapes) = vm.body(a[0])? else {
+            return Err(BAD.into());
+        };
+        let tapes = tapes.clone();
+        let sizes = vm.numbers(a[1])?.to_vec();
+        let mut pages = vec![];
+        for (tape, size) in tapes.into_iter().zip(sizes.chunks_exact(2)) {
+            let ops = vm.canvas(tape.into())?.ops.clone();
+            pages.push((ops, [size[0] as f32, size[1] as f32]));
+        }
+        let data = vm.pdf(&pages)?;
+        secret::give(vm, data)
+    })
 }
 
 /// A place in a list, from a number that an app gave.

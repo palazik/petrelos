@@ -5,6 +5,7 @@ import android.animation.Animator;
 import android.animation.ObjectAnimator;
 import android.content.Context;
 import android.content.res.Resources;
+import android.graphics.Path;
 import android.util.TypedValue;
 import android.view.animation.*;
 
@@ -64,6 +65,14 @@ public final class Motions {
         return pace(name.contains("motion/") ? number >= 4 && number < 13 ? old[number - 4] : 11 : number);
     }
 
+    /** Two curves, one after the other: very quick at first, and then long and calm. */
+    private static Interpolator emphasized() {
+        Path path = new Path();
+        path.cubicTo(0.05f, 0, 0.133333f, 0.06f, 0.166666f, 0.4f);
+        path.cubicTo(0.208333f, 0.82f, 0.25f, 1, 1, 1);
+        return new PathInterpolator(path);
+    }
+
     private static Interpolator pace(int number) {
         switch (number) {
             case 0: return new AccelerateInterpolator();
@@ -78,9 +87,10 @@ public final class Motions {
             case 9: return new AnticipateOvershootInterpolator();
             case 10: return new BounceInterpolator();
             case 12: return new CycleInterpolator(1);
-            case 13: case 26: return new PathInterpolator(0.4f, 0, 0.2f, 1);
+            case 13: return new PathInterpolator(0.4f, 0, 0.2f, 1);
             case 14: return new PathInterpolator(0, 0, 0.2f, 1);
             case 15: return new PathInterpolator(0.4f, 0, 1, 1);
+            case 26: return emphasized();
             default: return new LinearInterpolator();
         }
     }

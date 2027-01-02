@@ -33,4 +33,5 @@ public class WebViewClient {
     public void onScaleChanged(android.webkit.WebView a, float b, float c) {}
     public void onReceivedLoginRequest(android.webkit.WebView a, String b, String c, String d) {}
     public boolean onRenderProcessGone(android.webkit.WebView a, android.webkit.RenderProcessGoneDetail b) { return false; }
+    public void onSafeBrowsingHit(WebView view, WebResourceRequest request, int threat, SafeBrowsingResponse answer) { answer.showInterstitial(true); }
 }

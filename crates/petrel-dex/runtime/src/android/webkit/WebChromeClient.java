@@ -5,10 +5,24 @@ public class WebChromeClient {
     public interface CustomViewCallback { void onCustomViewHidden(); }
 
     public abstract static class FileChooserParams {
-        public static final int MODE_OPEN = 0, MODE_OPEN_MULTIPLE = 1, MODE_OPEN_FOLDER = 2, MODE_SAVE = 3;
+        public static final int MODE_OPEN = 0, MODE_OPEN_MULTIPLE = 1, MODE_OPEN_FOLDER = 2, MODE_SAVE = 3, PERMISSION_MODE_READ = 0, PERMISSION_MODE_READ_WRITE = 1;
         public abstract int getMode();
         public abstract String[] getAcceptTypes();
+        public abstract boolean isCaptureEnabled();
+        public abstract CharSequence getTitle();
+        public abstract String getFilenameHint();
+        public int getPermissionMode() { return PERMISSION_MODE_READ; }
         public abstract android.content.Intent createIntent();
+
+        /** The files that somebody has chosen, or null if nobody has. */
+        public static android.net.Uri[] parseResult(int result, android.content.Intent data) {
+            if (data == null || result != android.app.Activity.RESULT_OK) return null;
+            android.content.ClipData clip = data.getClipData();
+            if (clip == null || clip.getItemCount() == 0) return data.getData() == null ? null : new android.net.Uri[] {data.getData()};
+            android.net.Uri[] out = new android.net.Uri[clip.getItemCount()];
+            for (int i = 0; i < out.length; i++) out[i] = clip.getItemAt(i).getUri();
+            return out;
+        }
     }
 
     public WebChromeClient() {}

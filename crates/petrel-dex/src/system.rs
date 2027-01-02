@@ -133,7 +133,8 @@ pub(crate) fn entry(id: u32) -> Option<(&'static Value, u32)> {
             (0x0108_0000, "picture", 0xc0),
             (0x0109_0000, "layout", 0x20),
             (0x010a_0000, "motion", 0x20),
-            (0x010c_0000, "pace", 0x10),
+            (0x010b_0000, "animator", 2),
+            (0x010c_0000, "pace", 0x1b),
         ] {
             for i in 0..count {
                 map.insert(kind | i, text(&format!("@petrel/{name}/{i}")));

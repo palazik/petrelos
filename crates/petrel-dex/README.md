@@ -27,7 +27,7 @@ Tried with real apps from F-Droid, on a PC. Nothing of this was tried on the pho
 | Habits 1.2.0, Box Breathing 1.0.14 | Open. Box Breathing cannot speak |
 | Minos 1.0.4, Cat Hunt 1.7, Six Shooter 1.2, TodoTree 1.5, Micro Timer 1.9, uNote 1.9.2, E6B Flight Computer 2.0 | Open and show what they should. They were not used further |
 
-Libraries for the processor (`.so` files) run through [petrel-native](../petrel-native/README.md), as far as it goes. Google services, accounts, video, a camera or web pages with scripts do not work, and neither do most large apps. An app that asks whether there is sound, a sensor, a place or a camera is told that there is none.
+Libraries for the processor (`.so` files) run through [petrel-native](../petrel-native/README.md), as far as it goes. Google services, accounts, video, a camera or web pages with scripts do not work, and neither do most large apps. An app that asks whether there is sound, a sensor, a place, a SIM card or a camera is told that there is none.
 
 ## What there is
 
@@ -38,7 +38,8 @@ Libraries for the processor (`.so` files) run through [petrel-native](../petrel-
 - **The phone around it** (`App::wishes`): notifications, the clipboard, links that open in the browser of PetrelOS, and files that the user chooses (`App::give`) or opens with the app (`App::open`). A text that an app shares goes to the clipboard. A service with a notification goes on while nobody sees the app.
 - **Looks** (`src/system.rs`): the styles and themes of Android, with PetrelOS's own look.
 - **Drawing** (`src/vm/canvas.rs`, `raster.rs`): plain shapes, text and pictures go to the GPU as they are. Everything else is drawn here once and kept for as long as it stays the same, wherever it is on the screen and however faint. Every command can also be kept and played again, so layers that blend, fade or blur, shadows and `RenderNode` work without running the app's code anew.
-- **Pictures** (`src/image.rs`, `film.rs`): PNG, JPEG, WebP and GIF, also smaller than they are in the file, and GIF and WebP that move.
+- **Pictures** (`src/image.rs`, `film.rs`): PNG, JPEG, WebP and GIF, also smaller than they are in the file, and GIF and WebP that move. An app can change what a photo says about itself (`ExifInterface`).
+- **Documents** (`src/vm/pdf.rs`): an app can write PDF files. Shapes stay shapes and text can be searched and copied; only what PDF has no words for becomes a picture. They cannot be read yet, and there is no printer.
 - **Landscape**: an app that wants it gets a wide screen, and the frame says that it is turned (`App::frame_turned`).
 
 ## Speed

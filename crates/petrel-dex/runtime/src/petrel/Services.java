@@ -35,7 +35,9 @@ public final class Services {
         Context.APP_OPS_SERVICE, "android.app.AppOpsManager", Context.RESTRICTIONS_SERVICE, "android.content.RestrictionsManager",
         Context.WALLPAPER_SERVICE, "android.app.WallpaperManager", Context.USAGE_STATS_SERVICE, "android.app.usage.UsageStatsManager",
         "shortcut", "android.content.pm.ShortcutManager", "autofill", "android.view.autofill.AutofillManager",
-        "locale", "android.app.LocaleManager", "role", "android.app.role.RoleManager"};
+        "biometric", "android.hardware.biometrics.BiometricManager",
+        Context.NFC_SERVICE, "android.nfc.NfcManager", Context.CONSUMER_IR_SERVICE, "android.hardware.ConsumerIrManager",
+        "telephony_subscription_service", "android.telephony.SubscriptionManager", "locale", "android.app.LocaleManager", "role", "android.app.role.RoleManager"};
     private static final HashMap<String, Object> SHARED = new HashMap<>();
 
     public static String name(Class<?> type) {

@@ -15,7 +15,8 @@ public class Build {
     public static class VERSION {
         public static final int SDK_INT = Integer.parseInt(petrel.Host.info(petrel.Host.INFO_SDK));
         public static final String SDK = "" + SDK_INT, RELEASE = "6.0 7.0 7.1 8.0 8.1 9 10 11 12 12 13 14".split(" ")[SDK_INT - 23], INCREMENTAL = "1", CODENAME = "REL", BASE_OS = "", SECURITY_PATCH = "";
-        public static final int PREVIEW_SDK_INT = 0;
+        /** The version times 100,000, and a small one behind it: here always 0. */
+        public static final int PREVIEW_SDK_INT = 0, SDK_INT_FULL = SDK_INT * 100000;
     }
 
     public static class VERSION_CODES {

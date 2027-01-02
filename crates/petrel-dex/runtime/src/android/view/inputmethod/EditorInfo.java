@@ -7,6 +7,10 @@ import android.os.Parcel;
 import android.os.Parcelable;
 import android.text.InputType;
 import android.text.TextUtils;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
 
 public class EditorInfo implements InputType, Parcelable {
     public static final int IME_MASK_ACTION = 255, IME_ACTION_UNSPECIFIED = 0, IME_ACTION_NONE = 1, IME_ACTION_GO = 2,
@@ -28,6 +32,9 @@ public class EditorInfo implements InputType, Parcelable {
     public String[] contentMimeTypes;
     private CharSequence around;
     private int from;
+    private boolean pen;
+    private Set<Class<? extends HandwritingGesture>> gestures = new LinkedHashSet<>();
+    private Set<Class<? extends PreviewableHandwritingGesture>> previews = new LinkedHashSet<>();
 
     public void setInitialSurroundingText(CharSequence text) { setInitialSurroundingSubText(text, 0); }
     public void setInitialSurroundingSubText(CharSequence text, int start) { around = text; from = start; }
@@ -44,8 +51,12 @@ public class EditorInfo implements InputType, Parcelable {
     public CharSequence getInitialTextAfterCursor(int count, int flags) { int at = Math.max(initialSelStart, initialSelEnd); return part(at, at + count); }
     public int getInitialToolType() { return 1; }
     public void setInitialToolType(int type) {}
-    public boolean isStylusHandwritingEnabled() { return false; }
-    public void setStylusHandwritingEnabled(boolean on) {}
+    public boolean isStylusHandwritingEnabled() { return pen; }
+    public void setStylusHandwritingEnabled(boolean on) { pen = on; }
+    public List<Class<? extends HandwritingGesture>> getSupportedHandwritingGestures() { return new ArrayList<>(gestures); }
+    public void setSupportedHandwritingGestures(List<Class<? extends HandwritingGesture>> list) { gestures = new LinkedHashSet<>(list); }
+    public Set<Class<? extends PreviewableHandwritingGesture>> getSupportedHandwritingGesturePreviews() { return new LinkedHashSet<>(previews); }
+    public void setSupportedHandwritingGesturePreviews(Set<Class<? extends PreviewableHandwritingGesture>> set) { previews = new LinkedHashSet<>(set); }
     public final void makeCompatible(int version) {}
     public int describeContents() { return 0; }
     public void writeToParcel(Parcel out, int flags) {}

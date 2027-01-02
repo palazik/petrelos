@@ -83,6 +83,15 @@ fn shapes_are_drawn_and_files_are_kept() {
 }
 
 #[test]
+fn documents_and_photos_are_written() {
+    assert_eq!(
+        said(include_bytes!("apps/Exports.apk")),
+        "pdf true true true true\nphoto 6 Somebody else null 8\nphoto 6 Somebody else null 8\n\
+         note On its way 100\nplace null 12:30\nradio null 0"
+    );
+}
+
+#[test]
 fn layers_and_tapes_look_like_what_was_drawn() {
     assert_eq!(
         said(include_bytes!("apps/Layers.apk")),

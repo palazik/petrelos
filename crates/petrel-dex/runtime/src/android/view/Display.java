@@ -52,6 +52,8 @@ public final class Display {
     public boolean isHdr() { return false; }
     public boolean isWideColorGamut() { return false; }
     public DisplayCutout getCutout() { return null; }
+    /** How round the corners of the screen are is not for apps to know yet. */
+    public RoundedCorner getRoundedCorner(int position) { return null; }
     public void getSize(Point out) { out.set(getWidth(), getHeight()); }
     public void getRealSize(Point out) { getSize(out); }
     public void getCurrentSizeRange(Point least, Point most) { getSize(least); getSize(most); }

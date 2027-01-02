@@ -28,6 +28,7 @@ public final class Font {
         public Font build() throws IOException { return new Font(new FontStyle(weight < 1 ? 400 : Math.min(1000, weight), Math.max(0, slant)), index, axes); }
     }
 
+    private static final Font[] OWN = new Font[4];
     private final FontStyle style;
     private final int index;
     private final FontVariationAxis[] axes;
@@ -43,4 +44,11 @@ public final class Font {
     public FontVariationAxis[] getAxes() { return axes; }
     public File getFile() { return null; }
     public android.os.LocaleList getLocaleList() { return android.os.LocaleList.getEmptyLocaleList(); }
+
+    /** Not for apps: the font of PetrelOS, which is what every text has. */
+    public static synchronized Font petrelOwn(boolean bold, boolean italic) {
+        int which = (bold ? 1 : 0) + (italic ? 2 : 0);
+        if (OWN[which] == null) OWN[which] = new Font(new FontStyle(bold ? 700 : 400, italic ? 1 : 0), 0, null);
+        return OWN[which];
+    }
 }

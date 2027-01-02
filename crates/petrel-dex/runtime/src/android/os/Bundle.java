@@ -81,7 +81,7 @@ public final class Bundle extends BaseBundle implements Cloneable, Parcelable {
     public void putByte(String key, byte value) { map.put(key, value); }
     public byte getByte(String key) { return getByte(key, (byte) 0); }
 
-    public byte getByte(String key, byte or) {
+    public Byte getByte(String key, byte or) {
         Object value = map.get(key);
         return value instanceof Byte ? (Byte) value : or;
     }
@@ -108,5 +108,36 @@ public final class Bundle extends BaseBundle implements Cloneable, Parcelable {
     public float getFloat(String key, float or) {
         Object value = map.get(key);
         return value instanceof Float ? (Float) value : or;
+    }
+    public void putSizeF(String key, android.util.SizeF value) { map.put(key, value); }
+    public android.util.SizeF getSizeF(String key) { return map.get(key) instanceof android.util.SizeF ? (android.util.SizeF) map.get(key) : null; }
+    // With a class, a value of another kind is as good as none.
+    public <T extends Serializable> T getSerializable(String key, Class<T> type) { return type.isInstance(map.get(key)) ? (T) map.get(key) : null; }
+
+    private static boolean all(Iterable<?> list, Class<?> type) {
+        for (Object one : list) if (one != null && !type.isInstance(one)) return false;
+        return true;
+    }
+
+    public <T> ArrayList<T> getParcelableArrayList(String key, Class<? extends T> type) {
+        ArrayList<?> list = getArrayList(key);
+        return list != null && all(list, type) ? (ArrayList<T>) list : null;
+    }
+
+    public <T> T[] getParcelableArray(String key, Class<T> type) {
+        if (!(map.get(key) instanceof Parcelable[])) return null;
+        Object[] list = (Object[]) map.get(key);
+        if (type.isAssignableFrom(list.getClass().getComponentType())) return (T[]) list;
+        if (!all(java.util.Arrays.asList(list), type)) return null;
+        T[] out = (T[]) java.lang.reflect.Array.newInstance(type, list.length);
+        System.arraycopy(list, 0, out, 0, out.length);
+        return out;
+    }
+
+    public <T> android.util.SparseArray<T> getSparseParcelableArray(String key, Class<? extends T> type) {
+        if (!(map.get(key) instanceof android.util.SparseArray)) return null;
+        android.util.SparseArray<?> list = (android.util.SparseArray<?>) map.get(key);
+        for (int i = 0; i < list.size(); i++) if (list.valueAt(i) != null && !type.isInstance(list.valueAt(i))) return null;
+        return (android.util.SparseArray<T>) list;
     }
 }

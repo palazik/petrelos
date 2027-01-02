@@ -37,6 +37,8 @@ public class ViewConfiguration {
     public int getScaledFadingEdgeLength() { return Math.round(12 * unit); }
     public int getScaledEdgeSlop() { return Math.round(12 * unit); }
     public int getScaledTouchSlop() { return touchSlop; }
+    public int getScaledHandwritingSlop() { return Math.round(2 * unit); }
+    public int getScaledHandwritingGestureLineMargin() { return Math.round(16 * unit); }
     public int getScaledHoverSlop() { return touchSlop / 2; }
     public int getScaledPagingTouchSlop() { return pagingSlop; }
     public int getScaledDoubleTapSlop() { return Math.round(100 * unit); }

@@ -42,6 +42,10 @@ public class WebView extends AbsoluteLayout {
     public interface FindListener { void onFindResultReceived(int active, int count, boolean done); }
     public interface PictureListener { void onNewPicture(WebView view, android.graphics.Picture picture); }
 
+    public abstract static class VisualStateCallback {
+        public abstract void onComplete(long request);
+    }
+
     /** A place somebody was at. */
     private static final class Place {
         final String url, data, type, base;
@@ -402,4 +406,29 @@ public class WebView extends AbsoluteLayout {
         if (url != null) loadUrl(url);
         return null;
     }
+
+    /** What the page shows now is on the screen after the next frame. */
+    public void postVisualStateCallback(long request, VisualStateCallback then) { postOnAnimation(() -> handler.post(() -> then.onComplete(request))); }
+
+    public WebMessagePort[] createWebMessageChannel() { return WebMessagePort.pair(); }
+
+    /** The page gets it, but without scripts it cannot listen. */
+    public void postWebMessage(WebMessage message, Uri target) { if (message.getPorts() != null) WebMessagePort.hand(message.getPorts()); }
+
+    // Nothing compares the pages with a list of dangerous ones, and nothing is told to anybody about them.
+    public static void startSafeBrowsing(Context context, ValueCallback<Boolean> done) { tell(done, false); }
+    public static void setSafeBrowsingWhitelist(java.util.List<String> hosts, ValueCallback<Boolean> done) { tell(done, false); }
+    public static void setSafeBrowsingAllowlist(java.util.Set<String> hosts, ValueCallback<Boolean> done) { tell(done, false); }
+    public static Uri getSafeBrowsingPrivacyPolicyUrl() { return Uri.parse("about:blank"); }
+    private static void tell(ValueCallback<Boolean> done, boolean value) { if (done != null) new Handler(Looper.getMainLooper()).post(() -> done.onReceiveValue(value)); }
+
+    // Pages are shown in the app itself and not in a process of their own.
+    private WebViewRenderProcessClient process;
+    public WebViewRenderProcess getWebViewRenderProcess() { return null; }
+    public WebViewRenderProcessClient getWebViewRenderProcessClient() { return process; }
+    public void setWebViewRenderProcessClient(WebViewRenderProcessClient one) { process = one; }
+    public void setWebViewRenderProcessClient(java.util.concurrent.Executor on, WebViewRenderProcessClient one) { process = one; }
+
+    public android.print.PrintDocumentAdapter createPrintDocumentAdapter() { return createPrintDocumentAdapter("default"); }
+    public android.print.PrintDocumentAdapter createPrintDocumentAdapter(String name) { return new PagePrinter(getContext(), name, page); }
 }

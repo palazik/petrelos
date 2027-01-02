@@ -52,6 +52,9 @@ public final class MediaController {
         public void playFromMediaId(String id, Bundle extras) { tell(one -> one.onPlayFromMediaId(id, extras)); }
         public void playFromSearch(String query, Bundle extras) { tell(one -> one.onPlayFromSearch(query, extras)); }
         public void playFromUri(Uri uri, Bundle extras) { tell(one -> one.onPlayFromUri(uri, extras)); }
+        public void prepareFromMediaId(String id, Bundle extras) { tell(one -> one.onPrepareFromMediaId(id, extras)); }
+        public void prepareFromSearch(String query, Bundle extras) { tell(one -> one.onPrepareFromSearch(query, extras)); }
+        public void prepareFromUri(Uri uri, Bundle extras) { tell(one -> one.onPrepareFromUri(uri, extras)); }
         public void skipToQueueItem(long id) { tell(one -> one.onSkipToQueueItem(id)); }
         public void sendCustomAction(String action, Bundle extras) { tell(one -> one.onCustomAction(action, extras)); }
         public void sendCustomAction(PlaybackState.CustomAction action, Bundle extras) { sendCustomAction(action.getAction(), extras); }
