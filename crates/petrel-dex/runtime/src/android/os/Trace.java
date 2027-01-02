@@ -9,4 +9,5 @@ public final class Trace {
     public static void endSection() {}
     public static void beginAsyncSection(String name, int cookie) {}
     public static void endAsyncSection(String name, int cookie) {}
+    public static void setCounter(String name, long value) {}
 }

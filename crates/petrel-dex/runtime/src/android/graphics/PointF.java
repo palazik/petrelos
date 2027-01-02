@@ -16,6 +16,10 @@ public class PointF implements android.os.Parcelable {
         this.y = y;
     }
 
+    public PointF(android.graphics.Point other) {
+        this(other.x, other.y);
+    }
+
     public PointF(PointF other) {
         this(other.x, other.y);
     }

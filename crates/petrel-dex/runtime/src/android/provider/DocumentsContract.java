@@ -86,4 +86,5 @@ public final class DocumentsContract {
     public static Uri copyDocument(ContentResolver in, Uri uri, Uri to) throws FileNotFoundException { throw new FileNotFoundException("Cannot copy " + uri); }
     public static Uri moveDocument(ContentResolver in, Uri uri, Uri from, Uri to) throws FileNotFoundException { throw new FileNotFoundException("Cannot move " + uri); }
     public static Intent createWebLinkIntent(ContentResolver in, Uri uri, android.os.Bundle options) { return null; }
+    public static boolean removeDocument(ContentResolver in, Uri uri, Uri parent) throws FileNotFoundException { throw new FileNotFoundException("Cannot remove " + uri); }
 }

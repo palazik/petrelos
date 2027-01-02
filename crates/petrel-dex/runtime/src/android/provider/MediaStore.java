@@ -192,21 +192,26 @@ public final class MediaStore {
         public static final class Albums implements BaseColumns {
             public static final Uri INTERNAL_CONTENT_URI = at("internal", "audio/albums"), EXTERNAL_CONTENT_URI = at("external", "audio/albums");
             public static final String ALBUM = "album", ALBUM_ART = "album_art", ARTIST = "artist", NUMBER_OF_SONGS = "numsongs", FIRST_YEAR = "minyear", LAST_YEAR = "maxyear", ALBUM_KEY = "album_key", DEFAULT_SORT_ORDER = "album_key";
+            public static Uri getContentUri(String volume) { return at(volume, "audio/albums"); }
         }
 
         public static final class Artists implements BaseColumns {
             public static final Uri INTERNAL_CONTENT_URI = at("internal", "audio/artists"), EXTERNAL_CONTENT_URI = at("external", "audio/artists");
             public static final String ARTIST = "artist", NUMBER_OF_ALBUMS = "number_of_albums", NUMBER_OF_TRACKS = "number_of_tracks", DEFAULT_SORT_ORDER = "artist_key";
+            public static Uri getContentUri(String volume) { return at(volume, "audio/artists"); }
         }
 
         public static final class Genres implements BaseColumns {
             public static final Uri EXTERNAL_CONTENT_URI = at("external", "audio/genres");
             public static final String NAME = "name";
+            public static Uri getContentUri(String volume) { return at(volume, "audio/genres"); }
+            public static Uri getContentUriForAudioId(String volume, int id) { return at(volume, "audio/media/" + id + "/genres"); }
         }
 
         public static final class Playlists implements BaseColumns {
             public static final Uri EXTERNAL_CONTENT_URI = at("external", "audio/playlists");
             public static final String NAME = "name", DATA = "_data", DATE_ADDED = "date_added";
+            public static Uri getContentUri(String volume) { return at(volume, "audio/playlists"); }
             public static final class Members implements AudioColumns {
                 public static final String AUDIO_ID = "audio_id", PLAYLIST_ID = "playlist_id", PLAY_ORDER = "play_order";
                 public static Uri getContentUri(String volume, long id) { return at(volume, "audio/playlists/" + id + "/members"); }

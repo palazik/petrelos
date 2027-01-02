@@ -75,6 +75,7 @@ public final class Files {
 
     public static long length(String path) {
         if (path.startsWith(Documents.PLACE)) return Documents.length(path);
+        if (path.startsWith(Pipes.PLACE)) return -1;
         if (path.startsWith(PACKED)) {
             byte[] bytes = packed(path);
             return bytes == null ? -1 : bytes.length;
@@ -134,6 +135,7 @@ public final class Files {
         check(out.length, start, count);
         if (count == 0) return 0;
         if (path.startsWith(Documents.PLACE)) return Documents.read(path, at, out, start, count);
+        if (path.startsWith(Pipes.PLACE)) return Pipes.read(path, out, start, count);
         if (path.startsWith(PACKED)) {
             byte[] bytes = packed(path);
             int n = bytes == null ? 0 : (int) Math.min(count, bytes.length - at);
@@ -150,6 +152,10 @@ public final class Files {
             Documents.write(path, at, bytes, start, count);
             return;
         }
+        if (path.startsWith(Pipes.PLACE)) {
+            Pipes.write(path, bytes, start, count);
+            return;
+        }
         // A file that was deleted while it was open stays deleted.
         if (length(path) < 0) return;
         Host.fileWrite(name(path), at, bytes, start, count);
@@ -162,7 +168,11 @@ public final class Files {
     }
 
     /** Somebody is done with a file. */
-    public static void close(String path) throws IOException { if (path != null && path.startsWith(Documents.PLACE)) Documents.close(path); }
+    public static void close(String path) throws IOException {
+        if (path == null) return;
+        if (path.startsWith(Documents.PLACE)) Documents.close(path);
+        if (path.startsWith(Pipes.PLACE)) Pipes.close(path);
+    }
 
     public static byte[] all(String path) throws IOException {
         open(path);

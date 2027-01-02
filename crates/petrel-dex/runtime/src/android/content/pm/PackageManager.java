@@ -347,4 +347,6 @@ public abstract class PackageManager {
     public abstract int getComponentEnabledSetting(ComponentName name);
     public abstract void setApplicationEnabledSetting(String name, int state, int flags);
     public abstract int getApplicationEnabledSetting(String name);
+    /** No permission is taken away here because an app was not used, so every app is spared. */
+    public boolean isAutoRevokeWhitelisted() { return true; }
 }

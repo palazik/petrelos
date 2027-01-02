@@ -201,9 +201,15 @@ public class AccessibilityNodeInfo implements Parcelable {
     private boolean checkable;
     public boolean isCheckable() { return checkable; }
     public void setCheckable(boolean value) { checkable = value; }
-    private boolean checked;
-    public boolean isChecked() { return checked; }
-    public void setChecked(boolean value) { checked = value; }
+    private int checked;
+    public boolean isChecked() { return checked == CHECKED_STATE_TRUE; }
+    public void setChecked(boolean value) { checked = value ? CHECKED_STATE_TRUE : CHECKED_STATE_FALSE; }
+    public int getChecked() { return checked; }
+
+    public void setChecked(int state) {
+        if (state < CHECKED_STATE_FALSE || state > CHECKED_STATE_PARTIAL) throw new IllegalArgumentException("Unknown checked state: " + state);
+        checked = state;
+    }
     private boolean focusable;
     public boolean isFocusable() { return focusable; }
     public void setFocusable(boolean value) { focusable = value; }

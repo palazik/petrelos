@@ -995,4 +995,6 @@ public class Activity extends ContextThemeWrapper implements LayoutInflater.Fact
 
     public void startManagingCursor(Cursor cursor) { cursors.add(cursor); }
     public void stopManagingCursor(Cursor cursor) { cursors.remove(cursor); }
+    /** Says to the system which conversation or document this is about. Nobody here sorts by that. */
+    public void setLocusContext(android.content.LocusId id, Bundle about) {}
 }
