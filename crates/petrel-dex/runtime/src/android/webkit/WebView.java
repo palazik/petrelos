@@ -428,4 +428,7 @@ public class WebView extends AbsoluteLayout {
     public WebViewRenderProcessClient getWebViewRenderProcessClient() { return process; }
     public void setWebViewRenderProcessClient(WebViewRenderProcessClient one) { process = one; }
     public void setWebViewRenderProcessClient(java.util.concurrent.Executor on, WebViewRenderProcessClient one) { process = one; }
+
+    public android.print.PrintDocumentAdapter createPrintDocumentAdapter() { return createPrintDocumentAdapter("default"); }
+    public android.print.PrintDocumentAdapter createPrintDocumentAdapter(String name) { return new PagePrinter(getContext(), name, page); }
 }

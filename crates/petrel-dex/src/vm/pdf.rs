@@ -92,7 +92,11 @@ enum Ready {
 }
 
 fn put(out: &mut String, v: f32) {
-    let v = if v.is_finite() { v.clamp(-1e7, 1e7) } else { 0. };
+    let v = if v.is_finite() {
+        v.clamp(-1e7, 1e7)
+    } else {
+        0.
+    };
     let text = format!("{v:.3}");
     let text = text.trim_end_matches('0').trim_end_matches('.');
     out.push_str(if text == "-0" { "0" } else { text });
@@ -202,7 +206,8 @@ fn colors(stops: &[(f32, [f32; 4])], parts: fn([f32; 4]) -> Vec<f32>) -> Option<
     }
     Some(format!(
         "<</FunctionType 3/Domain[0 1]/Bounds[{}]/Encode[{}]/Functions[{}]>>",
-        ends.iter().fold(String::new(), |all, v| all + &format!("{v:.5} ")),
+        ends.iter()
+            .fold(String::new(), |all, v| all + &format!("{v:.5} ")),
         "0 1 ".repeat(steps.len()),
         steps.concat()
     ))
@@ -270,8 +275,9 @@ impl Book {
             above.copy_from_slice(now);
         }
         let wide = line / deep;
-        let how =
-            format!("/DecodeParms<</Predictor 15/Colors {deep}/BitsPerComponent 8/Columns {wide}>>");
+        let how = format!(
+            "/DecodeParms<</Predictor 15/Colors {deep}/BitsPerComponent 8/Columns {wide}>>"
+        );
         self.stream(&format!("{about}{how}"), &out)
     }
 
@@ -297,8 +303,9 @@ impl Book {
             faint.push(color[3]);
         }
         let (w, h) = (picture.width, picture.height);
-        let about =
-            format!("/Type/XObject/Subtype/Image/Width {w}/Height {h}/BitsPerComponent 8/ColorSpace");
+        let about = format!(
+            "/Type/XObject/Subtype/Image/Width {w}/Height {h}/BitsPerComponent 8/ColorSpace"
+        );
         let glass = faint.iter().any(|&a| a != 255);
         let mask = if glass {
             let part = self.pixels(&format!("{about}/DeviceGray"), &faint, w as usize, 1);
@@ -323,7 +330,13 @@ impl Book {
     }
 
     /// Where a letter is: its font, and its number there.
-    fn sign(&mut self, measure: &dyn Measure, letter: char, bold: bool, seen: bool) -> (usize, usize) {
+    fn sign(
+        &mut self,
+        measure: &dyn Measure,
+        letter: char,
+        bold: bool,
+        seen: bool,
+    ) -> (usize, usize) {
         let key = (letter, bold, seen);
         if let Some(at) = self.signs.get(&key) {
             return (at / 256, at % 256);
@@ -384,14 +397,21 @@ impl Book {
                 let _ = write!(shapes, "/g{i} {} 0 R", sign.part);
                 let mut units = [0; 2];
                 let units = sign.letter.encode_utf16(&mut units);
-                let code = units.iter().fold(String::new(), |all, u| all + &format!("{u:04X}"));
+                let code = units
+                    .iter()
+                    .fold(String::new(), |all, u| all + &format!("{u:04X}"));
                 lines.push(format!("<{i:02X}><{code}>\n"));
             }
             let mut map = String::from(
                 "/CIDInit/ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo<</Registry(Adobe)/Ordering(UCS)/Supplement 0>>def\n/CMapName/Adobe-Identity-UCS def\n/CMapType 2 def\n1 begincodespacerange\n<00><FF>\nendcodespacerange\n",
             );
             for some in lines.chunks(100) {
-                let _ = writeln!(map, "{} beginbfchar\n{}endbfchar", some.len(), some.concat());
+                let _ = writeln!(
+                    map,
+                    "{} beginbfchar\n{}endbfchar",
+                    some.len(),
+                    some.concat()
+                );
             }
             map.push_str("endcmap\nCMapName currentdict/CMap defineresource pop\nend\nend");
             let map = self.stream("", map.as_bytes());
@@ -405,7 +425,9 @@ impl Book {
 
     fn end(mut self, pages: &[usize]) -> Vec<u8> {
         self.end_fonts();
-        let kids = pages.iter().fold(String::new(), |all, p| all + &format!("{p} 0 R "));
+        let kids = pages
+            .iter()
+            .fold(String::new(), |all, p| all + &format!("{p} 0 R "));
         self.parts[0] = b"<</Type/Catalog/Pages 2 0 R>>".to_vec();
         self.parts[1] = format!("<</Type/Pages/Count {}/Kids[{kids}]>>", pages.len()).into_bytes();
         // The second line tells programs that this is not only text.
@@ -437,7 +459,11 @@ impl Sheet {
     fn resources(&self) -> String {
         let mut kinds = BTreeMap::<_, String>::new();
         for (kind, part) in &self.uses {
-            let _ = write!(kinds.entry(kind).or_default(), "/{}{part} {part} 0 R", &kind[..1]);
+            let _ = write!(
+                kinds.entry(kind).or_default(),
+                "/{}{part} {part} 0 R",
+                &kind[..1]
+            );
         }
         let all = kinds.iter().map(|(kind, all)| format!("/{kind}<<{all}>>"));
         format!("/Resources<<{}>>", all.collect::<String>())
@@ -488,7 +514,12 @@ impl Page<'_> {
     fn begin(&mut self, area: Option<[f32; 4]>, paint: &Arc<Paint>, at: usize) {
         let sheet = std::mem::take(&mut self.sheet);
         let flawed = std::mem::take(&mut self.flawed);
-        let begun = Begun { sheet, flawed, paint: paint.clone(), at };
+        let begun = Begun {
+            sheet,
+            flawed,
+            paint: paint.clone(),
+            at,
+        };
         self.stack.push((self.state.clone(), Some(begun)));
         self.state.alpha = 1.;
         if let Some(area) = area {
@@ -565,11 +596,17 @@ impl Page<'_> {
             self.book.stream(&about, out.as_bytes())
         });
         let on = self.sheet.base.map_or(m, |base| base.with(&m));
-        let part = self.book.part(format!("<</PatternType 2/Matrix[{}]/Shading {text}>>", order(&on)));
+        let part = self.book.part(format!(
+            "<</PatternType 2/Matrix[{}]/Shading {text}>>",
+            order(&on)
+        ));
         self.sheet.out.push_str("q\n");
         self.meet(alpha, name, mask);
         let name = self.sheet.name("Pattern", part);
-        let _ = writeln!(self.sheet.out, "/Pattern cs /Pattern CS {name} scn {name} SCN");
+        let _ = writeln!(
+            self.sheet.out,
+            "/Pattern cs /Pattern CS {name} scn {name} SCN"
+        );
         Ready::Yes
     }
 
@@ -649,7 +686,13 @@ impl Vm {
             self.write(&mut page, ops, 0)?;
             if page.flawed {
                 page.sheet = sheet();
-                self.stamp(&mut page, ops, Matrix::ONE, [0., 0., w, h], &Paint::default())?;
+                self.stamp(
+                    &mut page,
+                    ops,
+                    Matrix::ONE,
+                    [0., 0., w, h],
+                    &Paint::default(),
+                )?;
             }
             let sheet = page.sheet;
             let part = book.stream("", sheet.out.as_bytes());
@@ -728,7 +771,10 @@ impl Vm {
         if sheet.out.is_empty() || alpha < 0.002 {
             return Ok(());
         }
-        let (around, uses) = (row(&[0., 0., page.size[0], page.size[1]]), sheet.resources());
+        let (around, uses) = (
+            row(&[0., 0., page.size[0], page.size[1]]),
+            sheet.resources(),
+        );
         let about =
             format!("/Type/XObject/Subtype/Form/BBox[{around}]{uses}/Group<</S/Transparency>>");
         let part = page.book.stream(&about, sheet.out.as_bytes());
@@ -746,7 +792,13 @@ impl Vm {
         }
         if node.layer.is_some() || !node.effects.is_empty() {
             let (m, clip) = (page.state.m, page.state.clip);
-            return self.stamp(page, &[Op::Node(shared.clone())], m, clip, &Paint::default());
+            return self.stamp(
+                page,
+                &[Op::Node(shared.clone())],
+                m,
+                clip,
+                &Paint::default(),
+            );
         }
         page.save();
         page.state.m = page.state.m.with(&node.m);
@@ -762,9 +814,21 @@ impl Vm {
     }
 
     /// Draws something on a picture, and puts that on the page.
-    fn stamp(&mut self, page: &mut Page, ops: &[Op], base: Matrix, area: [f32; 4], how: &Paint) -> Out<()> {
+    fn stamp(
+        &mut self,
+        page: &mut Page,
+        ops: &[Op],
+        base: Matrix,
+        area: [f32; 4],
+        how: &Paint,
+    ) -> Out<()> {
         let [l, t, r, b] = meet(area, page.state.clip);
-        let (x, y, w, h) = (l.floor(), t.floor(), r.ceil() - l.floor(), b.ceil() - t.floor());
+        let (x, y, w, h) = (
+            l.floor(),
+            t.floor(),
+            r.ceil() - l.floor(),
+            b.ceil() - t.floor(),
+        );
         if r <= l || b <= t {
             return Ok(());
         }
@@ -850,7 +914,13 @@ impl Vm {
         }
     }
 
-    fn write_path(&mut self, page: &mut Page, path: &Path, paint: &Paint, thing: &Arc<Thing>) -> Out<()> {
+    fn write_path(
+        &mut self,
+        page: &mut Page,
+        path: &Path,
+        paint: &Paint,
+        thing: &Arc<Thing>,
+    ) -> Out<()> {
         if path.parts.is_empty() {
             return Ok(());
         }
@@ -858,9 +928,18 @@ impl Vm {
         let wide = paint.pen.width * m.scale();
         let mut area = m.bounds(path.bounds());
         if paint.style != 0 {
-            let corner = if paint.pen.join == 0 { paint.pen.miter.max(1.5) } else { 1.5 };
+            let corner = if paint.pen.join == 0 {
+                paint.pen.miter.max(1.5)
+            } else {
+                1.5
+            };
             let more = wide.max(1.) * corner;
-            area = [area[0] - more, area[1] - more, area[2] + more, area[3] + more];
+            area = [
+                area[0] - more,
+                area[1] - more,
+                area[2] + more,
+                area[3] + more,
+            ];
         }
         if let Some(Ink::Image(picture, own, _, _)) = &paint.ink
             && paint.style == 0
@@ -923,14 +1002,24 @@ impl Vm {
         self.host.measure.width(text, size, bold) / size
     }
 
-    fn write_text(&mut self, page: &mut Page, text: &str, at: Point, paint: &Paint, thing: &Arc<Thing>) -> Out<()> {
+    fn write_text(
+        &mut self,
+        page: &mut Page,
+        text: &str,
+        at: Point,
+        paint: &Paint,
+        thing: &Arc<Thing>,
+    ) -> Out<()> {
         if text.is_empty() || paint.size < 0.01 || paint.stretch <= 0. {
             return Ok(());
         }
         self.spent += text.len() as u64 * 8;
         let bold = paint.flags & BOLD != 0;
         // Everything from here on is in parts of the size of the letters.
-        let (count, whole) = (text.chars().count(), self.part_width(text, paint.size, bold));
+        let (count, whole) = (
+            text.chars().count(),
+            self.part_width(text, paint.size, bold),
+        );
         let space = paint.spacing / paint.stretch;
         let long = (whole + space * count as f32) * paint.size * paint.stretch;
         let x = at.0 - long * [0., 0.5, 1.][(paint.align.clamp(0, 2)) as usize];
@@ -942,7 +1031,14 @@ impl Vm {
             }
         }
         let lean = if paint.flags & ITALIC != 0 { 0.21 } else { 0. };
-        let own = Matrix([paint.size * paint.stretch, -lean * paint.size, x, 0., paint.size, at.1]);
+        let own = Matrix([
+            paint.size * paint.stretch,
+            -lean * paint.size,
+            x,
+            0.,
+            paint.size,
+            at.1,
+        ]);
         let (measure, density) = (&*self.host.measure, self.host.screen.density);
         let wide = |text: &str| self.part_width(text, paint.size, bold);
         let mut all: Vec<char> = text.chars().collect();
@@ -971,7 +1067,11 @@ impl Vm {
             all.reverse();
             wants.reverse();
         }
-        let up = page.state.m.with(&own).with(&Matrix([1., 0., 0., 0., -1., 0.]));
+        let up = page
+            .state
+            .m
+            .with(&own)
+            .with(&Matrix([1., 0., 0., 0., -1., 0.]));
         let shown = all.iter().any(|c| !c.is_whitespace());
         let shapes = shown && !measure.outline(text, LARGE, bold).is_empty();
         if shown && !shapes {
@@ -1026,7 +1126,15 @@ impl Vm {
     }
 
     /// Text in letters that the reader has.
-    fn write_common(&self, page: &mut Page, up: &Matrix, all: &[char], wants: &[f32], paint: &Paint, area: [f32; 4]) -> Out<()> {
+    fn write_common(
+        &self,
+        page: &mut Page,
+        up: &Matrix,
+        all: &[char],
+        wants: &[f32],
+        paint: &Paint,
+        area: [f32; 4],
+    ) -> Out<()> {
         let measure = &*self.host.measure;
         let bold = paint.flags & BOLD != 0;
         let part = page.book.common(measure, bold);
