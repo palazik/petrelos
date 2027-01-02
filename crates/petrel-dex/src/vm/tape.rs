@@ -11,6 +11,8 @@ use std::sync::Mutex;
 
 /// How many things one tape may hold, and how many one may bring to the screen with all that is in it.
 const MOST: usize = 200_000;
+/// How far to each side the edge of something blurred is soft, as a part of the blur's radius.
+const EDGE: f32 = 1.3;
 /// How deep tapes may play each other.
 const DEEP: usize = 64;
 
@@ -23,6 +25,19 @@ pub(super) enum What {
     /// A part of a picture, and where it goes.
     Picture(Picture, [f32; 4], [f32; 4]),
     Text(String, Point),
+    /// Another thing out of focus, by this much.
+    Soft(Arc<Thing>, f32),
+    Cast(Box<Cast>),
+}
+
+/// The shadow of something that is higher than what is below it.
+pub(super) struct Cast {
+    pub path: Option<Path>,
+    pub area: [f32; 4],
+    pub radius: f32,
+    pub high: f32,
+    /// What the light of everything around leaves dark, and what the lamp does.
+    pub colors: [u32; 2],
 }
 
 pub(super) struct Thing {
@@ -63,6 +78,8 @@ pub(super) struct Node {
     /// How the node as a whole is laid on what is below it.
     pub layer: Option<Arc<Paint>>,
     pub effects: Arc<[Effect]>,
+    /// What lies under it, and is not cut with it.
+    pub shade: Arc<Vec<Op>>,
 }
 
 pub(super) enum Effect {
@@ -83,6 +100,7 @@ impl Default for Node {
             size: [0.; 2],
             layer: None,
             effects: Arc::new([]),
+            shade: Arc::default(),
         }
     }
 }
@@ -180,6 +198,16 @@ fn mark(ops: &[Op], deep: usize, hash: &mut DefaultHasher) {
                         text.hash(hash);
                         bits(&[at.0, at.1], hash);
                     }
+                    What::Soft(thing, by) => {
+                        by.to_bits().hash(hash);
+                        mark(&[Op::Draw(thing.clone())], deep, hash);
+                    }
+                    What::Cast(cast) => {
+                        let path = cast.path.as_ref().map(|p| &p.parts);
+                        format!("{path:?}{:?}", cast.colors).hash(hash);
+                        bits(&cast.area, hash);
+                        bits(&[cast.radius, cast.high], hash);
+                    }
                 }
             }
             Op::Play(ops) if deep > 0 => mark(ops, deep - 1, hash),
@@ -220,7 +248,135 @@ impl Vm {
             What::Color => self.draw_color(id, paint.color, paint.mode),
             What::Picture(picture, from, to) => self.draw_picture(id, picture, *from, *to, paint),
             What::Text(text, at) => self.draw_text(id, text, *at, paint),
+            What::Soft(thing, by) => self.draw_soft(id, thing, *by),
+            What::Cast(cast) => self.draw_cast(id, cast),
         }
+    }
+
+    fn draw_soft(&mut self, id: i64, thing: &Arc<Thing>, by: f32) -> Out<()> {
+        let paint = &thing.paint;
+        let canvas = self.canvas(id)?;
+        let m = canvas.matrix();
+        let area = match &thing.what {
+            What::Box(area, radii) => {
+                let soft = by * m.scale() * EDGE;
+                let radius = radii.0.min((area[2] - area[0]) / 2.) * m.scale();
+                let even = (radii.0 - radii.1).abs() < 0.6 && paint.style == 0;
+                if even && canvas.push_shadow(m.bounds(*area), radius, soft, paint) {
+                    return Ok(());
+                }
+                *area
+            }
+            What::Path(path) => path.bounds(),
+            What::Line(p) => [
+                p[0].min(p[2]),
+                p[1].min(p[3]),
+                p[0].max(p[2]),
+                p[1].max(p[3]),
+            ],
+            What::Picture(_, _, to) => *to,
+            What::Text(text, (x, y)) => {
+                let wide = self.wide(text, paint);
+                [
+                    x - wide,
+                    y - paint.size * 1.2,
+                    x + wide,
+                    y + paint.size * 0.5,
+                ]
+            }
+            What::Color | What::Soft(..) | What::Cast(_) => return self.draw(id, thing),
+        };
+        let pen = if paint.style == 0 && !matches!(thing.what, What::Line(_)) {
+            1.
+        } else {
+            paint.pen.width + 1.
+        };
+        let area = [area[0] - pen, area[1] - pen, area[2] + pen, area[3] + pen];
+        let (ops, how) = ([Op::Draw(thing.clone())], [Effect::Blur(by, by)]);
+        self.lay_picture(
+            id,
+            &ops,
+            m.bounds(area),
+            &Paint::default(),
+            &how,
+            &mut Room::new(),
+        )
+    }
+
+    /// As on Android there are two lights: a dim one all around, and a wide lamp above the top of the
+    /// screen, which makes shadows fall down and grow with the height.
+    fn draw_cast(&mut self, id: i64, cast: &Cast) -> Out<()> {
+        let density = self.host.screen.density;
+        let canvas = self.canvas(id)?;
+        let m = canvas.matrix();
+        let scale = m.scale();
+        let [l, t, r, b] = m.bounds(cast.area);
+        let lamp = 600. * density;
+        let high = cast.high.clamp(0., lamp / 2.);
+        let part = high / (lamp - high);
+        let middle = ((l + r) / 2., (t + b) / 2.);
+        let light = canvas.size.0 as f32 / 2.;
+        let fall = (
+            ((middle.0 - light) * part).round(),
+            (middle.1 * part).round(),
+        );
+        let shapes = [
+            (cast.colors[0], high * 0.25, high * 0.5, (0., 0.)),
+            (cast.colors[1], 0., 800. * density * part, fall),
+        ];
+        for (i, (color, wider, soft, (x, y))) in shapes.into_iter().enumerate() {
+            let grow = if i == 0 { 0. } else { part / 2. };
+            let (gx, gy) = ((r - l) * grow + wider, (b - t) * grow + wider);
+            let area = [l - gx + x, t - gy + y, r + gx + x, b + gy + y];
+            let paint = Paint {
+                color,
+                ..Paint::default()
+            };
+            if color >> 24 == 0 {
+                continue;
+            }
+            let radius = cast.radius * scale * (1. + 2. * grow);
+            let canvas = self.canvas(id)?;
+            if cast.path.is_none() && canvas.push_shadow(area, radius, soft, &paint) {
+                continue;
+            }
+            let mut path = Path::default();
+            let to = if let Some(own) = &cast.path {
+                path = own.clone();
+                m
+            } else if radius > 0. {
+                path.round_rect(area, [radius; 8], false);
+                Matrix::ONE
+            } else {
+                path.rect(area, false);
+                Matrix::ONE
+            };
+            let canvas = self.canvas(id)?;
+            canvas.save();
+            if cast.path.is_some() {
+                // Around its own middle, and then to where the light lets it fall.
+                let k = 1. + 2. * grow;
+                let about = Matrix([
+                    k,
+                    0.,
+                    middle.0 * (1. - k) + x,
+                    0.,
+                    k,
+                    middle.1 * (1. - k) + y,
+                ]);
+                canvas.set_matrix(about.with(&to));
+            } else {
+                canvas.set_matrix(to);
+            }
+            let (what, by) = (
+                What::Path(path),
+                soft / EDGE / self.canvas(id)?.matrix().scale(),
+            );
+            let drawn = self.draw_soft(id, &Arc::new(Thing { what, paint }), by);
+            self.canvas(id)?.restore();
+            drawn?;
+        }
+        Ok(())
     }
 
     /// Draws what a tape holds, where the canvas is now.
@@ -319,6 +475,13 @@ impl Vm {
         canvas.save();
         let depth = canvas.depth();
         canvas.concat(&node.m);
+        if !node.shade.is_empty() {
+            canvas.save();
+            canvas.fade(node.alpha);
+            self.run_tape(id, &node.shade, room)?;
+            self.canvas(id)?.restore();
+        }
+        let canvas = self.canvas(id)?;
         if let Some(path) = &node.shape {
             canvas.clip_path(path, false);
         }

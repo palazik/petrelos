@@ -833,6 +833,18 @@ impl Teller {
                     color: color(parts)?,
                 }
             }
+            draw::SHADOW => {
+                let [x, y, w, h, radius, soft] = parts.numbers()?;
+                AndroidDraw::Shadow {
+                    x,
+                    y,
+                    w: w.max(0.0),
+                    h: h.max(0.0),
+                    radius: radius.max(0.0),
+                    soft: soft.clamp(0.1, 1000.0),
+                    color: color(parts)?,
+                }
+            }
             draw::TEXT => {
                 let [x, baseline, size, spacing] = parts.numbers()?;
                 AndroidDraw::Text {

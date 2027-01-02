@@ -4,7 +4,7 @@ use super::*;
 use crate::picture_id;
 use canvas::{Canvas, Paint, Target};
 use path::{Matrix, Part, Path};
-use tape::{Effect, Op, Room, Shared, Thing, What, look};
+use tape::{Cast, Effect, Op, Room, Shared, Thing, What, look};
 
 /// The largest picture that an app may make, in pixels.
 const MOST: i64 = 8 << 20;
@@ -132,6 +132,26 @@ fn canvas_native(name: &str) -> Option<Native> {
             let text = part(vm, a[1], a[2], a[3])?;
             put(vm, a[0], What::Text(text, (f(a, 4), f(a, 5))), a[6], a[7])
         },
+        "soften" => |vm, a| {
+            vm.canvas(a[0])?.soft = f(a, 1).clamp(0., 1000.);
+            Ok(0)
+        },
+        "cast" => |vm, a| {
+            let path = match a[1] {
+                0 => None,
+                path => Some(vm.path(path)?.clone()),
+            };
+            let area = path.as_ref().map_or_else(|| four(a, 2), Path::bounds);
+            let cast = Cast {
+                path,
+                area,
+                radius: f(a, 6),
+                high: f(a, 7),
+                colors: [a[8] as u32, a[9] as u32],
+            };
+            let (what, paint) = (What::Cast(Box::new(cast)), Paint::default());
+            vm.put(a[0], Thing { what, paint }).map(|()| 0)
+        },
         "textWidth" => |vm, a| {
             let text = part(vm, a[0], a[1], a[2])?;
             vm.text_width(&text, a[3]).map(bits)
@@ -162,6 +182,14 @@ fn canvas_native(name: &str) -> Option<Native> {
             let mut node = look(&node);
             node.ops = ops;
             node.stamp = picture_id();
+            Ok(0)
+        },
+        "shadeNode" => |vm, a| {
+            let shade = match a[1] {
+                0 => Arc::default(),
+                tape => self::tape(vm, tape)?,
+            };
+            look(&node(vm, a[0])?).shade = shade;
             Ok(0)
         },
         // How a node is put down: its matrix, size, opacity, and the box it is cut to.
@@ -267,7 +295,15 @@ fn paint(vm: &Vm, spec: i64, more: i64) -> Out<Paint> {
 
 fn put(vm: &mut Vm, id: i64, what: What, spec: i64, more: i64) -> Out {
     let paint = paint(vm, spec, more)?;
-    vm.put(id, Thing { what, paint }).map(|()| 0)
+    let mut thing = Thing { what, paint };
+    let soft = vm.canvas(id)?.soft;
+    if soft > 0. {
+        thing = Thing {
+            what: What::Soft(Arc::new(thing), soft),
+            paint: Paint::default(),
+        };
+    }
+    vm.put(id, thing).map(|()| 0)
 }
 
 fn numbers<const N: usize>(vm: &Vm, id: i64) -> Out<[f32; N]> {

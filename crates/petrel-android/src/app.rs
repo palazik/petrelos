@@ -529,6 +529,18 @@ fn encode(message: Message, thing: &Draw) -> Message {
             .byte(draw::OUTLINE)
             .numbers(&[*x, *y, *w, *h, *radius, *width])
             .number(*color),
+        Draw::Shadow {
+            x,
+            y,
+            w,
+            h,
+            radius,
+            soft,
+            color,
+        } => message
+            .byte(draw::SHADOW)
+            .numbers(&[*x, *y, *w, *h, *radius, *soft])
+            .number(*color),
         Draw::Text {
             x,
             baseline,

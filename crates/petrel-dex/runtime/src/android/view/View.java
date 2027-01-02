@@ -255,8 +255,14 @@ public class View implements Drawable.Callback, KeyEvent.Callback, Accessibility
         AccessibilityDelegate accessibility;
         StateListAnimator animator;
         ViewOutlineProvider outline;
-        boolean clipToOutline;
+        boolean clipToOutline, noOutline;
+        int ambient = 0xff000000, spot = 0xff000000;
         Rect clip;
+        /** A circle outside of which nothing is seen: its middle and radius. */
+        float[] reveal;
+        android.graphics.RenderEffect effect;
+        Paint layerPaint;
+        android.graphics.RenderNode node;
         ViewPropertyAnimator mover;
         ViewTreeObserver waiting;
         ArrayList<Runnable> later;
@@ -420,7 +426,7 @@ public class View implements Drawable.Callback, KeyEvent.Callback, Accessibility
                 case 63: more().tooltip = a.getText(i); break;
                 case 64:
                     ViewOutlineProvider[] kinds = {ViewOutlineProvider.BACKGROUND, null, ViewOutlineProvider.BOUNDS, ViewOutlineProvider.PADDED_BOUNDS};
-                    more().outline = kinds[a.getInt(i, 0) & 3];
+                    setOutlineProvider(kinds[a.getInt(i, 0) & 3]);
                     break;
                 case 65: more().labelFor = a.getResourceId(i, NO_ID); break;
                 case 66: barStyle = a.getInt(i, 0); break;
@@ -1462,10 +1468,28 @@ public class View implements Drawable.Callback, KeyEvent.Callback, Accessibility
         canvas.translate(x, y);
         if (turned) canvas.concat(getMatrix());
         if (step != null) canvas.concat(step.getMatrix());
+        if (p != null && p.z + p.lift > 0 && (more == null || more.reveal == null)) {
+            if (alpha < 1) {
+                canvas.save();
+                canvas.petrelFade(alpha);
+            }
+            outline().petrelCast(canvas, p.z + p.lift, getOutlineAmbientShadowColor(), getOutlineSpotShadowColor());
+            if (alpha < 1) canvas.restore();
+        }
         if (alpha < 1) canvas.saveLayerAlpha(0, 0, width, height, Math.round(alpha * 255));
         if (more != null) {
             if (more.clip != null) canvas.clipRect(more.clip);
             if (more.clipToOutline) clipOutline(canvas);
+            if (more.reveal != null) {
+                android.graphics.Path circle = new android.graphics.Path();
+                circle.addCircle(more.reveal[0], more.reveal[1], more.reveal[2], android.graphics.Path.Direction.CW);
+                canvas.clipPath(circle);
+            }
+            if (more.effect != null || more.layerPaint != null && layer != LAYER_TYPE_NONE) {
+                drawWhole(canvas);
+                canvas.restoreToCount(count);
+                return again;
+            }
         }
         if (up.getClipChildren()) canvas.clipRect(0, 0, width, height);
         if (petrelKeeps()) {
@@ -1491,18 +1515,46 @@ public class View implements Drawable.Callback, KeyEvent.Callback, Accessibility
     /** Whether it is worth to remember how this looks. */
     protected boolean petrelKeeps() { return !is(WILL_NOT_DRAW) || background != null; }
 
-    private void clipOutline(Canvas canvas) {
+    /** Draws this as one picture, to which something is done. */
+    private void drawWhole(Canvas canvas) {
+        int width = right - left, height = bottom - top;
+        if (more.node == null) more.node = new android.graphics.RenderNode("View");
+        android.graphics.RenderNode node = more.node;
+        if (!recorded || !node.hasDisplayList() || !petrelKeeps()) {
+            recorded = true;
+            Canvas record = node.beginRecording(Math.max(1, width), Math.max(1, height));
+            if (scrollX != 0 || scrollY != 0) record.translate(-scrollX, -scrollY);
+            try {
+                draw(record);
+            } finally {
+                node.endRecording();
+            }
+        }
+        node.setPosition(0, 0, width, height);
+        node.setRenderEffect(more.effect);
+        if (layer == LAYER_TYPE_NONE) node.setUseCompositingLayer(false, null);
+        else node.setUseCompositingLayer(true, more.layerPaint);
+        canvas.drawRenderNode(node);
+    }
+
+    private Outline outline() {
         Outline outline = new Outline();
-        ViewOutlineProvider provider = more.outline == null ? ViewOutlineProvider.BACKGROUND : more.outline;
-        provider.getOutline(this, outline);
+        if (more != null && more.noOutline) return outline;
+        getOutlineProvider().getOutline(this, outline);
+        return outline;
+    }
+
+    private void clipOutline(Canvas canvas) {
+        Outline outline = outline();
         android.graphics.Path path = outline.petrelPath();
         if (path != null) canvas.clipPath(path);
     }
 
-    public ViewOutlineProvider getOutlineProvider() { return more == null || more.outline == null ? ViewOutlineProvider.BACKGROUND : more.outline; }
+    public ViewOutlineProvider getOutlineProvider() { return more == null || more.outline == null && !more.noOutline ? ViewOutlineProvider.BACKGROUND : more.outline; }
 
     public void setOutlineProvider(ViewOutlineProvider provider) {
         more().outline = provider;
+        more.noOutline = provider == null;
         petrelDirty();
     }
 
@@ -1513,10 +1565,18 @@ public class View implements Drawable.Callback, KeyEvent.Callback, Accessibility
         petrelDirty();
     }
 
-    public void setOutlineAmbientShadowColor(int color) {}
-    public void setOutlineSpotShadowColor(int color) {}
-    public int getOutlineAmbientShadowColor() { return 0xff000000; }
-    public int getOutlineSpotShadowColor() { return 0xff000000; }
+    public void setOutlineAmbientShadowColor(int color) {
+        more().ambient = color;
+        moved();
+    }
+
+    public void setOutlineSpotShadowColor(int color) {
+        more().spot = color;
+        moved();
+    }
+
+    public int getOutlineAmbientShadowColor() { return more == null ? 0xff000000 : more.ambient; }
+    public int getOutlineSpotShadowColor() { return more == null ? 0xff000000 : more.spot; }
 
     public Rect getClipBounds() { return more == null || more.clip == null ? null : new Rect(more.clip); }
 
@@ -1533,8 +1593,28 @@ public class View implements Drawable.Callback, KeyEvent.Callback, Accessibility
 
     public void getDrawingRect(Rect out) { out.set(scrollX, scrollY, scrollX + right - left, scrollY + bottom - top); }
     public int getLayerType() { return layer; }
-    public void setLayerType(int type, Paint paint) { layer = type; }
-    public void setLayerPaint(Paint paint) {}
+
+    public void setLayerType(int type, Paint paint) {
+        layer = type;
+        setLayerPaint(paint);
+    }
+
+    public void setLayerPaint(Paint paint) {
+        if (paint == null && (more == null || more.layerPaint == null)) return;
+        more().layerPaint = paint;
+        petrelDirty();
+    }
+
+    public void setRenderEffect(android.graphics.RenderEffect effect) {
+        if (effect == null && (more == null || more.effect == null)) return;
+        more().effect = effect;
+        petrelDirty();
+    }
+
+    void petrelReveal(float[] circle) {
+        more().reveal = circle;
+        petrelDirty();
+    }
     public void buildLayer() {}
     public boolean isHardwareAccelerated() { return root != null; }
     public boolean isOpaque() { return background != null && background.getOpacity() == android.graphics.PixelFormat.OPAQUE; }

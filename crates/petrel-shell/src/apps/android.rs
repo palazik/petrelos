@@ -328,6 +328,15 @@ fn draw(ui: &mut Ui, frame: &AndroidFrame) {
                 width,
                 color,
             } => outline(p, Rect::new(x, y, w, h), radius, width, color),
+            AndroidDraw::Shadow {
+                x,
+                y,
+                w,
+                h,
+                radius,
+                soft,
+                color,
+            } => p.shadow(Rect::new(x, y, w, h), radius, soft, color),
             AndroidDraw::Text {
                 x,
                 baseline,

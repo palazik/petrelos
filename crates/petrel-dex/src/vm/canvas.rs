@@ -57,6 +57,8 @@ pub(super) struct Canvas {
     cut: Option<Box4>,
     bytes: usize,
     pub size: (i32, i32),
+    /// How far out of focus the next things are.
+    pub soft: f32,
 }
 
 /// A shape that was drawn before.
@@ -116,6 +118,7 @@ impl Canvas {
             cut: None,
             bytes: 0,
             size,
+            soft: 0.,
         }
     }
 
@@ -879,7 +882,7 @@ impl Vm {
         Ok(self.wide(text, &paint))
     }
 
-    fn wide(&self, text: &str, paint: &Paint) -> f32 {
+    pub(super) fn wide(&self, text: &str, paint: &Paint) -> f32 {
         let density = self.host.screen.density;
         let plain = self
             .host
@@ -1060,6 +1063,31 @@ impl Canvas {
             radius: radius * k,
             color,
         });
+    }
+
+    /// A box with a soft edge, in pixels. False if the list cannot say this.
+    pub fn push_shadow(&mut self, area: [f32; 4], radius: f32, soft: f32, paint: &Paint) -> bool {
+        if !self.is_plain(paint) {
+            return false;
+        }
+        let color = filtered(faint(paint.color, self.state.alpha), paint);
+        let [l, t, r, b] = area;
+        let clip = self.state.clip.map(|v| v as f32);
+        let seen =
+            l - soft < clip[2] && t - soft < clip[3] && r + soft > clip[0] && b + soft > clip[1];
+        if color >> 24 > 0 && seen && r > l && b > t {
+            let k = 1. / self.density;
+            self.push(Draw::Shadow {
+                x: l * k,
+                y: t * k,
+                w: (r - l) * k,
+                h: (b - t) * k,
+                radius: radius * k,
+                soft: soft.max(0.5) * k,
+                color,
+            });
+        }
+        true
     }
 
     fn push_outline(&mut self, [l, t, r, b]: [f32; 4], radius: f32, width: f32, color: u32) {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package android.graphics;
 
-/** The shape of a view, to cut by. There are no shadows. */
+/** The shape of a view, to cut by and for its shadow. */
 public final class Outline {
     private final Rect box = new Rect();
     private float radius, alpha = 1;
@@ -18,6 +18,15 @@ public final class Outline {
     public boolean canClip() { return path == null || path.isConvex(); }
     /** Not for apps: the shape if it is no box, or null. */
     public Path petrelPath() { return path; }
+    /** Not for apps: draws the shadow of something with this shape. */
+    public void petrelCast(Canvas canvas, float high, int around, int lamp) {
+        if (isEmpty() || alpha <= 0 || high <= 0) return;
+        // So much of each colour does Android let through.
+        around = Math.round((around >>> 24) * 0.039f * alpha) << 24 | around & 0xffffff;
+        lamp = Math.round((lamp >>> 24) * 0.19f * alpha) << 24 | lamp & 0xffffff;
+        petrel.Draw.cast(canvas.petrel, path == null ? null : path.petrel, box.left, box.top, box.right, box.bottom, radius, high, around, lamp);
+    }
+
     public float getAlpha() { return alpha; }
     public void setAlpha(float alpha) { this.alpha = alpha; }
     public float getRadius() { return radius; }

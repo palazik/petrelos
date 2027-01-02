@@ -81,6 +81,15 @@ public final class RenderNode {
             }
         }
         float[] about = {w, h, alpha, box == null ? 0 : 1, box == null ? 0 : box.left, box == null ? 0 : box.top, box == null ? 0 : box.right, box == null ? 0 : box.bottom};
+        Peer below = null;
+        if (hasShadow()) {
+            // It lies under the node, and is not cut by it.
+            Canvas canvas = new Canvas();
+            canvas.petrelStart(Math.max(1, getWidth()), Math.max(1, getHeight()));
+            outline.petrelCast(canvas, elevation + z, ambient, spot);
+            below = canvas.petrel;
+        }
+        Draw.shadeNode(peer, below);
         Draw.placeNode(peer, matrix.petrel, about, shape == null ? null : shape.petrel);
         // Faint things that lie on each other need a layer, or one would be seen through the other.
         Paint mix = layer ? paint == null ? new Paint() : paint : null;

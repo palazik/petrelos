@@ -30,6 +30,10 @@ public final class Draw {
     public static native void picture(Peer canvas, Peer picture, float left, float top, float right, float bottom,
         float toLeft, float toTop, float toRight, float toBottom, int[] paint, Object[] more);
     public static native void text(Peer canvas, Object text, int from, int to, float x, float y, int[] paint, Object[] more);
+    /** How far out of focus all that follows is, until this is 0 again. */
+    public static native void soften(Peer canvas, float radius);
+    /** The shadow of a shape, or of a box with round corners, that is this high. */
+    public static native void cast(Peer canvas, Peer path, float left, float top, float right, float bottom, float radius, float high, int around, int lamp);
     public static native float textWidth(Object text, int from, int to, int[] paint);
     public static native Peer textPath(Object text, int from, int to, float x, float y, int[] paint);
     /** A canvas that only remembers. */
@@ -39,6 +43,8 @@ public final class Draw {
     public static native int levels(Peer tape);
     public static native Peer newNode();
     public static native void fillNode(Peer node, Peer tape);
+    /** What is drawn under a node, or null. */
+    public static native void shadeNode(Peer node, Peer tape);
     /** Its size, opacity, whether it is cut to a box, and that box; then a shape to cut it to, or null. */
     public static native void placeNode(Peer node, float[] matrix, float[] about, Peer shape);
     /** Each effect is three numbers: its kind (0 blurs, 1 moves, 2 changes colours) and what it needs. */

@@ -60,6 +60,16 @@ pub enum AndroidDraw {
         radius: f32,
         color: Color,
     },
+    /// A box whose edge is this soft to both sides.
+    Shadow {
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+        radius: f32,
+        soft: f32,
+        color: Color,
+    },
     Outline {
         x: f32,
         y: f32,

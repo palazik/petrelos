@@ -69,6 +69,16 @@ pub enum Draw {
         radius: f32,
         color: u32,
     },
+    /// A box whose edge is this soft to both sides.
+    Shadow {
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+        radius: f32,
+        soft: f32,
+        color: u32,
+    },
     Outline {
         x: f32,
         y: f32,

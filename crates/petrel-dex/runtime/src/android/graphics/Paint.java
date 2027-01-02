@@ -230,7 +230,9 @@ public class Paint {
     public float getShadowLayerDx() { return shadowX; }
     public float getShadowLayerDy() { return shadowY; }
     public int getShadowLayerColor() { return shadow; }
-    int shadow() { return shadow; }
+    /** The colour of the shadow, which is as faint as the paint if it says nothing of its own. */
+    int shadow() { return shadow >>> 24 == 255 ? getAlpha() << 24 | shadow & 0xffffff : shadow; }
+    BlurMaskFilter blur() { return mask instanceof BlurMaskFilter ? (BlurMaskFilter) mask : null; }
     float shadowX() { return shadowX; }
     float shadowY() { return shadowY; }
 

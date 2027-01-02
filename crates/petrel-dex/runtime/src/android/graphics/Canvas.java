@@ -225,14 +225,15 @@ public class Canvas {
         drawRect(box[0], box[1], box[2], box[3], full);
     }
 
-    /** Lines that a path effect changes, and shadows, are drawn as paths. */
-    private static boolean plain(Paint paint) { return paint.getPathEffect() == null && paint.shadow() == 0; }
+    /** Lines that a path effect changes, and things out of focus, are drawn as paths. */
+    private static boolean plain(Paint paint) { return paint.getPathEffect() == null && paint.blur() == null; }
 
     private static Paint shadow(Paint paint) {
         Paint out = new Paint(paint);
         out.clearShadowLayer();
         out.setShader(null);
         out.setColor(paint.shadow());
+        out.setMaskFilter(null);
         return out;
     }
 
@@ -240,9 +241,24 @@ public class Canvas {
         if (paint.shadow() != 0) {
             Path moved = new Path(path);
             moved.offset(paint.shadowX(), paint.shadowY());
+            Draw.soften(petrel, paint.getShadowLayerRadius());
             drawPath(moved, shadow(paint));
+            Draw.soften(petrel, 0);
         }
         if (paint.getPathEffect() != null && paint.getStyle() != Paint.Style.FILL) path = paint.getPathEffect().change(path);
+        BlurMaskFilter blur = paint.blur();
+        if (blur != null) {
+            boolean cut = blur.kind == BlurMaskFilter.Blur.INNER || blur.kind == BlurMaskFilter.Blur.OUTER;
+            if (cut) {
+                save();
+                Draw.clipPath(petrel, path.petrel, blur.kind == BlurMaskFilter.Blur.OUTER);
+            }
+            Draw.soften(petrel, blur.radius);
+            Draw.path(petrel, path.petrel, paint.petrel, paint.petrelMore());
+            Draw.soften(petrel, 0);
+            if (cut) restore();
+            if (blur.kind != BlurMaskFilter.Blur.SOLID) return;
+        }
         Draw.path(petrel, path.petrel, paint.petrel, paint.petrelMore());
     }
 
@@ -255,6 +271,12 @@ public class Canvas {
 
     private void box(float l, float t, float r, float b, float rx, float ry, Paint paint) {
         if (plain(paint)) {
+            if (paint.shadow() != 0) {
+                float x = paint.shadowX(), y = paint.shadowY();
+                Draw.soften(petrel, paint.getShadowLayerRadius());
+                box(l + x, t + y, r + x, b + y, rx, ry, shadow(paint));
+                Draw.soften(petrel, 0);
+            }
             Draw.box(petrel, Math.min(l, r), Math.min(t, b), Math.max(l, r), Math.max(t, b), rx, ry, paint.petrel, paint.petrelMore());
             return;
         }
@@ -387,8 +409,16 @@ public class Canvas {
 
     private void text(Object text, int start, int end, float x, float y, Paint paint) {
         if (paint.shadow() != 0) {
-            Paint shadow = shadow(paint);
-            Draw.text(petrel, text, start, end, x + paint.shadowX(), y + paint.shadowY(), shadow.petrel, null);
+            Draw.soften(petrel, paint.getShadowLayerRadius());
+            Draw.text(petrel, text, start, end, x + paint.shadowX(), y + paint.shadowY(), shadow(paint).petrel, null);
+            Draw.soften(petrel, 0);
+        }
+        BlurMaskFilter blur = paint.blur();
+        if (blur != null) {
+            Draw.soften(petrel, blur.radius);
+            Draw.text(petrel, text, start, end, x, y, paint.petrel, paint.petrelMore());
+            Draw.soften(petrel, 0);
+            if (blur.kind != BlurMaskFilter.Blur.SOLID) return;
         }
         Draw.text(petrel, text, start, end, x, y, paint.petrel, paint.petrelMore());
     }

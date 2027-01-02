@@ -80,6 +80,7 @@ pub mod draw {
     pub const CLIP: u8 = 4;
     pub const POP: u8 = 5;
     pub const LINE: u8 = 6;
+    pub const SHADOW: u8 = 7;
 }
 
 pub struct Message(Vec<u8>);

@@ -148,6 +148,26 @@ impl Painter {
                         }
                     })?
                 }
+                Draw::Shadow {
+                    x,
+                    y,
+                    w,
+                    h,
+                    radius,
+                    soft,
+                    color,
+                } => self.fill(
+                    Bounds(x - soft, y - soft, x + w + soft, y + h + soft),
+                    |u, v| {
+                        let radius = radius.min(w / 2.).min(h / 2.);
+                        let dx = (u - x - w / 2.).abs() - w / 2. + radius;
+                        let dy = (v - y - h / 2.).abs() - h / 2. + radius;
+                        let d = dx.max(0.).hypot(dy.max(0.)) + dx.max(dy).min(0.) - radius;
+                        let k = ((d + soft) / (2. * soft)).clamp(0., 1.);
+                        let seen = 1. - k * k * (3. - 2. * k);
+                        (((color >> 24) as f32 * seen + 0.5) as u32) << 24 | color & 0xff_ffff
+                    },
+                )?,
                 Draw::Circle {
                     x,
                     y,

@@ -672,3 +672,52 @@ fn files_are_opened_with_an_app_and_sent_to_it() {
     let says = phone.app.toast();
     assert_eq!(says.as_deref(), Some("The app has no use for this file"));
 }
+
+#[test]
+fn shadows_blurs_and_reveals_are_drawn() {
+    let mut phone = Phone::new(include_bytes!("apps/Shades.apk"), Store::default());
+    // Only what can be seen has a shadow: a dim one around it, and one below it.
+    let frame = phone.app.frame();
+    let shadows = frame.iter().filter_map(|draw| match *draw {
+        Draw::Shadow { x, y, w, h, .. } => Some((x, y, w, h)),
+        _ => None,
+    });
+    let shadows: Vec<_> = shadows.collect();
+    let [(x, y, w, h), (_, low, wide, _)] = shadows[..] else {
+        panic!("{shadows:?}");
+    };
+    assert_eq!((x, y, w, h), (48., 154., 54., 54.));
+    assert!(low > 156. && wide > 50.);
+    // What is blurred reaches over its edges.
+    let wide = |phone: &Phone| {
+        let pictures = phone.app.frame().iter().filter_map(|draw| match draw {
+            Draw::Picture { w, x, .. } => Some((*x, *w)),
+            _ => None,
+        });
+        pictures.collect::<Vec<_>>()
+    };
+    let [(x, w)] = wide(&phone)[..] else {
+        panic!("{:?}", wide(&phone));
+    };
+    assert!(x < 50. && w > 50.);
+    // The last one appears in a circle, and is a plain box in the end.
+    let green = |phone: &Phone| {
+        let mut all = phone.app.frame().iter();
+        all.any(|d| matches!(d, Draw::Rect { color, .. } if *color == 0xff00aa00))
+    };
+    phone.tap(300., 80.);
+    assert_eq!(wide(&phone).len(), 2);
+    assert!(!green(&phone));
+    phone.rest(300);
+    assert!(green(&phone));
+    phone.tap(225., 331.);
+    for line in [
+        "NORMAL soft soft full",
+        "SOLID soft 255 full",
+        "OUTER soft 0 0",
+        "INNER 0 soft full",
+        "shadow ff00ff00 0 red",
+    ] {
+        phone.has(line);
+    }
+}

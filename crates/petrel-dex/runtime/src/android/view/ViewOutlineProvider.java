@@ -7,7 +7,10 @@ public abstract class ViewOutlineProvider {
     public static final ViewOutlineProvider BACKGROUND = new ViewOutlineProvider() {
         public void getOutline(View view, Outline out) {
             if (view.getBackground() != null) view.getBackground().getOutline(out);
-            else out.setRect(0, 0, view.getWidth(), view.getHeight());
+            else {
+                out.setRect(0, 0, view.getWidth(), view.getHeight());
+                out.setAlpha(0);
+            }
         }
     };
     public static final ViewOutlineProvider BOUNDS = new ViewOutlineProvider() {
