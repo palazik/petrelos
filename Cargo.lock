@@ -1434,6 +1434,7 @@ dependencies = [
  "libc",
  "petrel-dex",
  "petrel-files",
+ "petrel-native",
  "petrel-render",
  "petrel-shell",
  "rustix 1.1.7",
@@ -1546,6 +1547,14 @@ dependencies = [
 [[package]]
 name = "petrel-motion"
 version = "0.0.1"
+
+[[package]]
+name = "petrel-native"
+version = "0.0.1"
+dependencies = [
+ "libc",
+ "petrel-dex",
+]
 
 [[package]]
 name = "petrel-net"

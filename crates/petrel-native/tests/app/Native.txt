@@ -1,0 +1,38 @@
+42
+2696.25
+first3 1099511627776 0.500000 Native 12 second -5 0.125
+hello you 3 34359738368 1.5 2.25 true x -7 -300, hello you -1 -2 0.5 -4.0 false y 8 9, 42, 0.500000, Native 99 you0.75, Native 0 null
+other, hello you -1 -2 0.5 -4.0 false y 8 9, 42, 0.500000, Native 99 you0.75, Native 0 null
+3628800
+7 15 97 223 8364 55357 56832 0 122,97,195,159,226,130,172,237,160,189,237,184,128,192,128,122 same other
+0 0 same same
+234562
+java.lang.StringIndexOutOfBoundsException
+[-1, 0, 3, 5, 1073741824]
+103.75
+2;3;-4;
+outside
+[three, null, one, last]
+java.io.IOException: from C
+java.lang.IllegalStateException: from Java
+kept
+java.lang.NoSuchMethodError
+java.lang.NoSuchFieldError
+no such thing
+[1000+][0100+][0010+][null][0001+]
+java.nio.DirectByteBuffer[pos=7 lim=16 cap=16] 16077 99 99 true false
+8005 99 -1
+-42|-0042|3.142|text|200|q|1099511627776|ff|1070.500000
+d caught below zero
+28 8
+now
+kept same 123
+1 4
+6
+nobody has it
+3
+[12, 23, 34]
+10000
+before
+java.lang.UnsatisfiedLinkError: not there
+once more
