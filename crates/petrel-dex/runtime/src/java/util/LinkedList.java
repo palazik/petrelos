@@ -146,4 +146,19 @@ public class LinkedList<E> extends AbstractList<E> implements List<E>, Deque<E>,
             public void remove() { all.remove(); }
         };
     }
+
+    private final class Back extends LinkedList<E> {
+        private LinkedList<E> real() { return LinkedList.this; }
+        public LinkedList<E> reversed() { return real(); }
+        public int size() { return real().size(); }
+        private int turned(int index) { if (index < 0 || index >= size()) throw outside(index); return size() - 1 - index; }
+        private IndexOutOfBoundsException outside(int index) { return new IndexOutOfBoundsException("Index: " + index + ", Size: " + size()); }
+        public E get(int index) { return real().get(turned(index)); }
+        public E set(int index, E item) { return real().set(turned(index), item); }
+        public void add(int index, E item) { if (index < 0 || index > size()) throw outside(index); real().add(size() - index, item); modCount = real().modCount; }
+        public E remove(int index) { E old = real().remove(turned(index)); modCount = real().modCount; return old; }
+        public void clear() { real().clear(); modCount = real().modCount; }
+    }
+
+    public LinkedList<E> reversed() { return new Back(); }
 }

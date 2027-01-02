@@ -23,8 +23,9 @@ public class DecimalFormatSymbols implements Cloneable, java.io.Serializable {
             point = ',';
             group = '\u00a0';
         }
-        currency = java.util.Currency.getInstance(locale).getSymbol();
-        code = java.util.Currency.getInstance(locale).getCurrencyCode();
+        String money = petrel.World.part(petrel.World.lands, locale.getCountry(), 1);
+        code = money == null || money.equals("---") ? "XXX" : money;
+        currency = petrel.World.sign(code, locale);
     }
 
     public static DecimalFormatSymbols getInstance() { return new DecimalFormatSymbols(); }
@@ -55,7 +56,10 @@ public class DecimalFormatSymbols implements Cloneable, java.io.Serializable {
     public static Locale[] getAvailableLocales() { return Locale.getAvailableLocales(); }
     public String getInternationalCurrencySymbol() { return code; }
     public java.util.Currency getCurrency() { return java.util.Currency.getInstance(code); }
-    public void setInternationalCurrencySymbol(String code) { this.code = code; }
+    public void setInternationalCurrencySymbol(String code) {
+        this.code = code;
+        if (petrel.World.money.containsKey(code)) currency = petrel.World.sign(code, locale);
+    }
 
     public void setCurrency(java.util.Currency one) {
         code = one.getCurrencyCode();

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package java.util;
 
-public interface Deque<E> extends Queue<E> {
+public interface Deque<E> extends Queue<E>, SequencedCollection<E> {
+    default Deque<E> reversed() { return new Turned.OfDeque<>(this); }
     void addFirst(E item);
     void addLast(E item);
     boolean offerFirst(E item);

@@ -14,8 +14,13 @@ public class Collections {
 
         public int size() { return all.size(); }
         public boolean contains(Object item) { return all.contains(item); }
+        public boolean add(E item) { throw new UnsupportedOperationException(); }
         public boolean remove(Object item) { throw new UnsupportedOperationException(); }
         public void clear() { throw new UnsupportedOperationException(); }
+        public boolean addAll(Collection<? extends E> more) { throw new UnsupportedOperationException(); }
+        public boolean removeAll(Collection<?> less) { throw new UnsupportedOperationException(); }
+        public boolean retainAll(Collection<?> less) { throw new UnsupportedOperationException(); }
+        public boolean removeIf(java.util.function.Predicate<? super E> test) { throw new UnsupportedOperationException(); }
         public Iterator<E> iterator() { return fixed(all.iterator()); }
     }
 
@@ -23,6 +28,7 @@ public class Collections {
         return new Iterator<E>() {
             public boolean hasNext() { return all.hasNext(); }
             public E next() { return all.next(); }
+            public void remove() { throw new UnsupportedOperationException(); }
         };
     }
 
@@ -48,6 +54,12 @@ public class Collections {
         public boolean remove(Object item) { throw new UnsupportedOperationException(); }
         public void clear() { throw new UnsupportedOperationException(); }
         public void sort(Comparator<? super E> order) { throw new UnsupportedOperationException(); }
+        public boolean addAll(Collection<? extends E> more) { throw new UnsupportedOperationException(); }
+        public boolean addAll(int index, Collection<? extends E> more) { throw new UnsupportedOperationException(); }
+        public boolean removeAll(Collection<?> less) { throw new UnsupportedOperationException(); }
+        public boolean retainAll(Collection<?> less) { throw new UnsupportedOperationException(); }
+        public boolean removeIf(java.util.function.Predicate<? super E> test) { throw new UnsupportedOperationException(); }
+        public void replaceAll(java.util.function.UnaryOperator<E> change) { throw new UnsupportedOperationException(); }
     }
 
     static class FixedMap<K, V> extends AbstractMap<K, V> {
@@ -62,6 +74,16 @@ public class Collections {
         public V get(Object key) { return all.get(key); }
         public V remove(Object key) { throw new UnsupportedOperationException(); }
         public void clear() { throw new UnsupportedOperationException(); }
+        public void putAll(Map<? extends K, ? extends V> more) { throw new UnsupportedOperationException(); }
+        public void replaceAll(java.util.function.BiFunction<? super K, ? super V, ? extends V> change) { throw new UnsupportedOperationException(); }
+        public V putIfAbsent(K key, V value) { throw new UnsupportedOperationException(); }
+        public boolean remove(Object key, Object value) { throw new UnsupportedOperationException(); }
+        public boolean replace(K key, V from, V to) { throw new UnsupportedOperationException(); }
+        public V replace(K key, V value) { throw new UnsupportedOperationException(); }
+        public V computeIfAbsent(K key, java.util.function.Function<? super K, ? extends V> make) { throw new UnsupportedOperationException(); }
+        public V computeIfPresent(K key, java.util.function.BiFunction<? super K, ? super V, ? extends V> change) { throw new UnsupportedOperationException(); }
+        public V compute(K key, java.util.function.BiFunction<? super K, ? super V, ? extends V> change) { throw new UnsupportedOperationException(); }
+        public V merge(K key, V value, java.util.function.BiFunction<? super V, ? super V, ? extends V> join) { throw new UnsupportedOperationException(); }
 
         public Set<Entry<K, V>> entrySet() {
             return new AbstractSet<Entry<K, V>>() {
@@ -110,13 +132,67 @@ public class Collections {
     public static <K, V> NavigableMap<K, V> synchronizedNavigableMap(NavigableMap<K, V> all) { return new Guarded.NavigableOf<>(all, null); }
     public static <T> SortedSet<T> synchronizedSortedSet(SortedSet<T> all) { return new Guarded.Sorted<>(all, null); }
     public static <T> NavigableSet<T> synchronizedNavigableSet(NavigableSet<T> all) { return new Guarded.Navigable<>(all, null); }
-    public static <T> Collection<T> checkedCollection(Collection<T> all, Class<T> type) { return all; }
-    public static <T> List<T> checkedList(List<T> all, Class<T> type) { return all; }
-    public static <T> Set<T> checkedSet(Set<T> all, Class<T> type) { return all; }
-    public static <T> SortedSet<T> checkedSortedSet(SortedSet<T> all, Class<T> type) { return all; }
-    public static <T> Queue<T> checkedQueue(Queue<T> all, Class<T> type) { return all; }
-    public static <K, V> Map<K, V> checkedMap(Map<K, V> all, Class<K> key, Class<V> value) { return all; }
-    public static <K, V> SortedMap<K, V> checkedSortedMap(SortedMap<K, V> all, Class<K> key, Class<V> value) { return all; }
+    public static <T> Collection<T> checkedCollection(Collection<T> all, Class<T> type) { return new Checked.Plain<>(all, type); }
+    public static <T> List<T> checkedList(List<T> all, Class<T> type) { return all instanceof RandomAccess ? new Checked.Quick<>(all, type) : new Checked.OfList<>(all, type); }
+    public static <T> Set<T> checkedSet(Set<T> all, Class<T> type) { return new Checked.OfSet<>(all, type); }
+    public static <T> SortedSet<T> checkedSortedSet(SortedSet<T> all, Class<T> type) { return new Checked.Sorted<>(all, type); }
+    public static <T> NavigableSet<T> checkedNavigableSet(NavigableSet<T> all, Class<T> type) { return new Checked.Navigable<>(all, type); }
+    public static <T> Queue<T> checkedQueue(Queue<T> all, Class<T> type) { return new Checked.OfQueue<>(all, type); }
+    public static <K, V> Map<K, V> checkedMap(Map<K, V> all, Class<K> key, Class<V> value) { return new Checked.OfMap<>(all, key, value); }
+    public static <K, V> SortedMap<K, V> checkedSortedMap(SortedMap<K, V> all, Class<K> key, Class<V> value) { return new Checked.SortedOf<>(all, key, value); }
+    public static <K, V> NavigableMap<K, V> checkedNavigableMap(NavigableMap<K, V> all, Class<K> key, Class<V> value) { return new Checked.NavigableOf<>(all, key, value); }
+
+    /** Fixed ones that can be turned. */
+    private static class FixedRow<E> extends Fixed<E> implements SequencedCollection<E> {
+        private final SequencedCollection<? extends E> row;
+        FixedRow(SequencedCollection<? extends E> row) { super(row); this.row = row; }
+        public SequencedCollection<E> reversed() { return new FixedRow<>(row.reversed()); }
+        public E getFirst() { return row.getFirst(); }
+        public E getLast() { return row.getLast(); }
+        public E removeFirst() { throw new UnsupportedOperationException(); }
+        public E removeLast() { throw new UnsupportedOperationException(); }
+    }
+
+    private static final class FixedRowSet<E> extends FixedSet<E> implements SequencedSet<E> {
+        private final SequencedSet<? extends E> row;
+        FixedRowSet(SequencedSet<? extends E> row) { super(row); this.row = row; }
+        public SequencedSet<E> reversed() { return new FixedRowSet<>(row.reversed()); }
+        public E getFirst() { return row.getFirst(); }
+        public E getLast() { return row.getLast(); }
+        public E removeFirst() { throw new UnsupportedOperationException(); }
+        public E removeLast() { throw new UnsupportedOperationException(); }
+    }
+
+    private static final class FixedRowMap<K, V> extends FixedMap<K, V> implements SequencedMap<K, V> {
+        private final SequencedMap<? extends K, ? extends V> row;
+        FixedRowMap(SequencedMap<? extends K, ? extends V> row) { super(row); this.row = row; }
+        public SequencedMap<K, V> reversed() { return new FixedRowMap<K, V>(row.reversed()); }
+        public Entry<K, V> pollFirstEntry() { throw new UnsupportedOperationException(); }
+        public Entry<K, V> pollLastEntry() { throw new UnsupportedOperationException(); }
+    }
+
+    public static <T> SequencedCollection<T> unmodifiableSequencedCollection(SequencedCollection<? extends T> all) { return new FixedRow<T>(all); }
+    public static <T> SequencedSet<T> unmodifiableSequencedSet(SequencedSet<? extends T> all) { return new FixedRowSet<T>(all); }
+    public static <K, V> SequencedMap<K, V> unmodifiableSequencedMap(SequencedMap<? extends K, ? extends V> all) { return new FixedRowMap<K, V>(all); }
+
+    public static <E> SequencedSet<E> newSequencedSetFromMap(SequencedMap<E, Boolean> map) {
+        if (!map.isEmpty()) throw new IllegalArgumentException("Map is non-empty");
+        return new RowSet<>(map);
+    }
+
+    private static final class RowSet<E> extends AbstractSet<E> implements SequencedSet<E> {
+        private final SequencedMap<E, Boolean> map;
+        RowSet(SequencedMap<E, Boolean> map) { this.map = map; }
+        public int size() { return map.size(); }
+        public boolean contains(Object item) { return map.containsKey(item); }
+        public boolean add(E item) { return map.put(item, Boolean.TRUE) == null; }
+        public boolean remove(Object item) { return map.remove(item) != null; }
+        public void clear() { map.clear(); }
+        public Iterator<E> iterator() { return map.keySet().iterator(); }
+        public void addFirst(E item) { map.putFirst(item, Boolean.TRUE); }
+        public void addLast(E item) { map.putLast(item, Boolean.TRUE); }
+        public SequencedSet<E> reversed() { return new RowSet<>(map.reversed()); }
+    }
 
     public static int indexOfSubList(List<?> all, List<?> part) {
         for (int i = 0; i + part.size() <= all.size(); i++) if (all.subList(i, i + part.size()).equals(part)) return i;
@@ -143,6 +219,7 @@ public class Collections {
     }
 
     public static <E> Set<E> newSetFromMap(final Map<E, Boolean> map) {
+        if (!map.isEmpty()) throw new IllegalArgumentException("Map is non-empty");
         return new AbstractSet<E>() {
             public int size() { return map.size(); }
             public boolean contains(Object item) { return map.containsKey(item); }
@@ -164,6 +241,7 @@ public class Collections {
     }
 
     public static <T> List<T> nCopies(int count, T item) {
+        if (count < 0) throw new IllegalArgumentException("List length = " + count);
         ArrayList<T> out = new ArrayList<>(count);
         for (int i = 0; i < count; i++) out.add(item);
         return unmodifiableList(out);
@@ -225,6 +303,10 @@ public class Collections {
         for (int i = list.size(); i > 1; i--) swap(list, i - 1, random.nextInt(i));
     }
 
+    public static void shuffle(List<?> list, java.util.random.RandomGenerator random) {
+        for (int i = list.size(); i > 1; i--) swap(list, i - 1, random.nextInt(i));
+    }
+
     public static void rotate(List<?> list, int by) {
         List<Object> all = (List<Object>) list;
         int size = all.size();
@@ -238,6 +320,7 @@ public class Collections {
     }
 
     public static <T> void copy(List<? super T> to, List<? extends T> from) {
+        if (from.size() > to.size()) throw new IndexOutOfBoundsException("Source does not fit in dest");
         for (int i = 0; i < from.size(); i++) to.set(i, from.get(i));
     }
 

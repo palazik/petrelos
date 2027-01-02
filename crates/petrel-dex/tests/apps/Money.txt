@@ -1,0 +1,120 @@
+countries: ADANDAndorra AEAREUnited Arab Emirates AFAFGAfghanistan AGATGAntigua & Barbuda AIAIAAnguilla ALALBAlbania AMARMArmenia AOAGOAngola AQATAAntarctica ARARGArgentina ASASMAmerican Samoa ATAUTAustria AUAUSAustralia AWABWAruba AXALAÅland Islands AZAZEAzerbaijan BABIHBosnia & Herzegovina BBBRBBarbados BDBGDBangladesh BEBELBelgium BFBFABurkina Faso BGBGRBulgaria BHBHRBahrain BIBDIBurundi BJBENBenin BLBLMSt. Barthélemy BMBMUBermuda BNBRNBrunei BOBOLBolivia BQBESCaribbean Netherlands BRBRABrazil BSBHSBahamas BTBTNBhutan BVBVTBouvet Island BWBWABotswana BYBLRBelarus BZBLZBelize CACANCanada CCCCKCocos (Keeling) Islands CDCODCongo - Kinshasa CFCAFCentral African Republic CGCOGCongo - Brazzaville CHCHESwitzerland CICIVCôte d’Ivoire CKCOKCook Islands CLCHLChile CMCMRCameroon CNCHNChina COCOLColombia CRCRICosta Rica CUCUBCuba CVCPVCape Verde CWCUWCuraçao CXCXRChristmas Island CYCYPCyprus CZCZECzechia DEDEUGermany DJDJIDjibouti DKDNKDenmark DMDMADominica DODOMDominican Republic DZDZAAlgeria ECECUEcuador EEESTEstonia EGEGYEgypt EHESHWestern Sahara ERERIEritrea ESESPSpain ETETHEthiopia FIFINFinland FJFJIFiji FKFLKFalkland Islands FMFSMMicronesia FOFROFaroe Islands FRFRAFrance GAGABGabon GBGBRUnited Kingdom GDGRDGrenada GEGEOGeorgia GFGUFFrench Guiana GGGGYGuernsey GHGHAGhana GIGIBGibraltar GLGRLGreenland GMGMBGambia GNGINGuinea GPGLPGuadeloupe GQGNQEquatorial Guinea GRGRCGreece GSSGSSouth Georgia & South Sandwich Islands GTGTMGuatemala GUGUMGuam GWGNBGuinea-Bissau GYGUYGuyana HKHKGHong Kong SAR China HMHMDHeard & McDonald Islands HNHNDHonduras HRHRVCroatia HTHTIHaiti HUHUNHungary IDIDNIndonesia IEIRLIreland ILISRIsrael IMIMNIsle of Man ININDIndia IOIOTBritish Indian Ocean Territory IQIRQIraq IRIRNIran ISISLIceland ITITAItaly JEJEYJersey JMJAMJamaica JOJORJordan JPJPNJapan KEKENKenya KGKGZKyrgyzstan KHKHMCambodia KIKIRKiribati KMCOMComoros KNKNASt. Kitts & Nevis KPPRKNorth Korea KRKORSouth Korea KWKWTKuwait KYCYMCayman Islands KZKAZKazakhstan LALAOLaos LBLBNLebanon LCLCASt. Lucia LILIELiechtenstein LKLKASri Lanka LRLBRLiberia LSLSOLesotho LTLTULithuania LULUXLuxembourg LVLVALatvia LYLBYLibya MAMARMorocco MCMCOMonaco MDMDAMoldova MEMNEMontenegro MFMAFSt. Martin MGMDGMadagascar MHMHLMarshall Islands MKMKDNorth Macedonia MLMLIMali MMMMRMyanmar (Burma) MNMNGMongolia MOMACMacao SAR China MPMNPNorthern Mariana Islands MQMTQMartinique MRMRTMauritania MSMSRMontserrat MTMLTMalta MUMUSMauritius MVMDVMaldives MWMWIMalawi MXMEXMexico MYMYSMalaysia MZMOZMozambique NANAMNamibia NCNCLNew Caledonia NENERNiger NFNFKNorfolk Island NGNGANigeria NINICNicaragua NLNLDNetherlands NONORNorway NPNPLNepal NRNRUNauru NUNIUNiue NZNZLNew Zealand OMOMNOman PAPANPanama PEPERPeru PFPYFFrench Polynesia PGPNGPapua New Guinea PHPHLPhilippines PKPAKPakistan PLPOLPoland PMSPMSt. Pierre & Miquelon PNPCNPitcairn Islands PRPRIPuerto Rico PSPSEPalestinian Territories PTPRTPortugal PWPLWPalau PYPRYParaguay QAQATQatar REREURéunion ROROURomania RSSRBSerbia RURUSRussia RWRWARwanda SASAUSaudi Arabia SBSLBSolomon Islands SCSYCSeychelles SDSDNSudan SESWESweden SGSGPSingapore SHSHNSt. Helena SISVNSlovenia SJSJMSvalbard & Jan Mayen SKSVKSlovakia SLSLESierra Leone SMSMRSan Marino SNSENSenegal SOSOMSomalia SRSURSuriname SSSSDSouth Sudan STSTPSão Tomé & Príncipe SVSLVEl Salvador SXSXMSint Maarten SYSYRSyria SZSWZEswatini TCTCATurks & Caicos Islands TDTCDChad TFATFFrench Southern Territories TGTGOTogo THTHAThailand TJTJKTajikistan TKTKLTokelau TLTLSTimor-Leste TMTKMTurkmenistan TNTUNTunisia TOTONTonga TRTURTürkiye TTTTOTrinidad & Tobago TVTUVTuvalu TWTWNTaiwan TZTZATanzania UAUKRUkraine UGUGAUganda UMUMIU.S. Outlying Islands USUSAUnited States UYURYUruguay UZUZBUzbekistan VAVATVatican City VCVCTSt. Vincent & Grenadines VEVENVenezuela VGVGBBritish Virgin Islands VIVIRU.S. Virgin Islands VNVNMVietnam VUVUTVanuatu WFWLFWallis & Futuna WSWSMSamoa YEYEMYemen YTMYTMayotte ZAZAFSouth Africa ZMZMBZambia ZWZWEZimbabwe 
+languages: aaaarAfar ababkAbkhazian aeaveAvestan afafrAfrikaans akakaAkan amamhAmharic anargAragonese araraArabic asasmAssamese avavaAvaric ayaymAymara azazeAzerbaijani babakBashkir bebelBelarusian bgbulBulgarian bhbihBihari bibisBislama bmbamBambara bnbenBangla bobodTibetan brbreBreton bsbosBosnian cacatCatalan cecheChechen chchaChamorro cocosCorsican crcreCree cscesCzech cuchuChurch Slavic cvchvChuvash cycymWelsh dadanDanish dedeuGerman dvdivDivehi dzdzoDzongkha eeeweEwe elellGreek enengEnglish eoepoEsperanto esspaSpanish etestEstonian eueusBasque fafasPersian fffulFula fifinFinnish fjfijFijian fofaoFaroese frfraFrench fyfryWestern Frisian gagleIrish gdglaScottish Gaelic glglgGalician gngrnGuarani gugujGujarati gvglvManx hahauHausa hehebHebrew hihinHindi hohmoHiri Motu hrhrvCroatian hthatHaitian Creole huhunHungarian hyhyeArmenian hzherHerero iainaInterlingua idindIndonesian ieileInterlingue igiboIgbo iiiiiSichuan Yi ikipkInupiaq inindIndonesian ioidoIdo isislIcelandic ititaItalian iuikuInuktitut iwhebHebrew jajpnJapanese jiyidYiddish jvjavJavanese kakatGeorgian kgkonKongo kikikKikuyu kjkuaKuanyama kkkazKazakh klkalKalaallisut kmkhmKhmer knkanKannada kokorKorean krkauKanuri kskasKashmiri kukurKurdish kvkomKomi kwcorCornish kykirKyrgyz lalatLatin lbltzLuxembourgish lglugGanda lilimLimburgish lnlinLingala lolaoLao ltlitLithuanian lulubLuba-Katanga lvlavLatvian mgmlgMalagasy mhmahMarshallese mimriMāori mkmkdMacedonian mlmalMalayalam mnmonMongolian momolMoldavian mrmarMarathi msmsaMalay mtmltMaltese mymyaBurmese nanauNauru nbnobNorwegian Bokmål ndndeNorth Ndebele nenepNepali ngndoNdonga nlnldDutch nnnnoNorwegian Nynorsk nonorNorwegian nrnblSouth Ndebele nvnavNavajo nynyaNyanja ocociOccitan ojojiOjibwa omormOromo ororiOdia osossOssetic papanPunjabi pipliPali plpolPolish pspusPashto ptporPortuguese ququeQuechua rmrohRomansh rnrunRundi roronRomanian rurusRussian rwkinKinyarwanda sasanSanskrit scsrdSardinian sdsndSindhi sesmeNorthern Sami sgsagSango sisinSinhala skslkSlovak slslvSlovenian smsmoSamoan snsnaShona sosomSomali sqsqiAlbanian srsrpSerbian sssswSwati stsotSouthern Sotho susunSundanese svsweSwedish swswaSwahili tatamTamil tetelTelugu tgtgkTajik ththaThai titirTigrinya tktukTurkmen tltglTagalog tntsnTswana totonTongan trturTurkish tstsoTsonga tttatTatar twtwiTwi tytahTahitian uguigUyghur ukukrUkrainian ururdUrdu uzuzbUzbek vevenVenda vivieVietnamese vovolVolapük wawlnWalloon wowolWolof xhxhoXhosa yiyidYiddish yoyorYoruba zazhaZhuang zhzhoChinese zuzulZulu 
+countries PART1_ALPHA2: [AD, AE, AF, AG, AI, AL, AM, AO, AQ, AR, AS, AT, AU, AW, AX, AZ, BA, BB, BD, BE, BF, BG, BH, BI, BJ, BL, BM, BN, BO, BQ, BR, BS, BT, BV, BW, BY, BZ, CA, CC, CD, CF, CG, CH, CI, CK, CL, CM, CN, CO, CR, CU, CV, CW, CX, CY, CZ, DE, DJ, DK, DM, DO, DZ, EC, EE, EG, EH, ER, ES, ET, FI, FJ, FK, FM, FO, FR, GA, GB, GD, GE, GF, GG, GH, GI, GL, GM, GN, GP, GQ, GR, GS, GT, GU, GW, GY, HK, HM, HN, HR, HT, HU, ID, IE, IL, IM, IN, IO, IQ, IR, IS, IT, JE, JM, JO, JP, KE, KG, KH, KI, KM, KN, KP, KR, KW, KY, KZ, LA, LB, LC, LI, LK, LR, LS, LT, LU, LV, LY, MA, MC, MD, ME, MF, MG, MH, MK, ML, MM, MN, MO, MP, MQ, MR, MS, MT, MU, MV, MW, MX, MY, MZ, NA, NC, NE, NF, NG, NI, NL, NO, NP, NR, NU, NZ, OM, PA, PE, PF, PG, PH, PK, PL, PM, PN, PR, PS, PT, PW, PY, QA, RE, RO, RS, RU, RW, SA, SB, SC, SD, SE, SG, SH, SI, SJ, SK, SL, SM, SN, SO, SR, SS, ST, SV, SX, SY, SZ, TC, TD, TF, TG, TH, TJ, TK, TL, TM, TN, TO, TR, TT, TV, TW, TZ, UA, UG, UM, US, UY, UZ, VA, VC, VE, VG, VI, VN, VU, WF, WS, YE, YT, ZA, ZM, ZW]
+countries PART1_ALPHA3: [ABW, AFG, AGO, AIA, ALA, ALB, AND, ARE, ARG, ARM, ASM, ATA, ATF, ATG, AUS, AUT, AZE, BDI, BEL, BEN, BES, BFA, BGD, BGR, BHR, BHS, BIH, BLM, BLR, BLZ, BMU, BOL, BRA, BRB, BRN, BTN, BVT, BWA, CAF, CAN, CCK, CHE, CHL, CHN, CIV, CMR, COD, COG, COK, COL, COM, CPV, CRI, CUB, CUW, CXR, CYM, CYP, CZE, DEU, DJI, DMA, DNK, DOM, DZA, ECU, EGY, ERI, ESH, ESP, EST, ETH, FIN, FJI, FLK, FRA, FRO, FSM, GAB, GBR, GEO, GGY, GHA, GIB, GIN, GLP, GMB, GNB, GNQ, GRC, GRD, GRL, GTM, GUF, GUM, GUY, HKG, HMD, HND, HRV, HTI, HUN, IDN, IMN, IND, IOT, IRL, IRN, IRQ, ISL, ISR, ITA, JAM, JEY, JOR, JPN, KAZ, KEN, KGZ, KHM, KIR, KNA, KOR, KWT, LAO, LBN, LBR, LBY, LCA, LIE, LKA, LSO, LTU, LUX, LVA, MAC, MAF, MAR, MCO, MDA, MDG, MDV, MEX, MHL, MKD, MLI, MLT, MMR, MNE, MNG, MNP, MOZ, MRT, MSR, MTQ, MUS, MWI, MYS, MYT, NAM, NCL, NER, NFK, NGA, NIC, NIU, NLD, NOR, NPL, NRU, NZL, OMN, PAK, PAN, PCN, PER, PHL, PLW, PNG, POL, PRI, PRK, PRT, PRY, PSE, PYF, QAT, REU, ROU, RUS, RWA, SAU, SDN, SEN, SGP, SGS, SHN, SJM, SLB, SLE, SLV, SMR, SOM, SPM, SRB, SSD, STP, SUR, SVK, SVN, SWE, SWZ, SXM, SYC, SYR, TCA, TCD, TGO, THA, TJK, TKL, TKM, TLS, TON, TTO, TUN, TUR, TUV, TWN, TZA, UGA, UKR, UMI, URY, USA, UZB, VAT, VCT, VEN, VGB, VIR, VNM, VUT, WLF, WSM, YEM, ZAF, ZMB, ZWE]
+countries PART3: [AIDJ, ANHH, BQAQ, BUMM, BYAA, CSHH, CSXX, CTKI, DDDE, DYBJ, FQHH, FXFR, GEHH, HVBF, JTUM, MIUM, NHVU, NQAQ, NTHH, PCHH, PUUM, PZPA, RHZW, SKIN, SUHH, TPTL, VDVN, WKUM, YDYE, YUCS, ZRCD]
+three of none: java.util.MissingResourceException: Couldn't find 3-letter language code for xx
+three of no place: java.util.MissingResourceException: Couldn't find 3-letter country code for XY
+three of three: fil||
+own de-DE: Deutsch|Deutschland|Deutsch (Deutschland)
+own fr-FR: français|France|français (France)
+own es-ES: español|España|español (España)
+own ru-RU: русский|Россия|русский (Россия)
+own uk-UA: українська|Україна|українська (Україна)
+own ja-JP: 日本語|日本|日本語 (日本)
+own ko-KR: 한국어|대한민국|한국어 (대한민국)
+own zh-Hans-CN: 中文|中国|中文 (简体，中国)
+own zh-TW: 中文|台灣|中文 (台灣)
+own pt-BR: português|Brasil|português (Brasil)
+own ar-EG: العربية|مصر|العربية (مصر)
+own pl-PL: polski|Polska|polski (Polska)
+own en-GB: English|United Kingdom|English (United Kingdom)
+own cs-CZ: čeština|Česko|čeština (Česko)
+defaults: en_USde_DEen_USfr_FRfr_FRfr_FR
+no default: class java.lang.NullPointerException
+no default kind: class java.lang.NullPointerException
+available: true true
+parse ja,en;q=0.4: [ja, en;q=0.4]
+AUTOSELECT_FILTERING ja,en;q=0.4: [en, en-US, en-Latn-US, EN-gb]
+EXTENDED_FILTERING ja,en;q=0.4: [en, en-US, en-Latn-US, EN-gb]
+IGNORE_EXTENDED_RANGES ja,en;q=0.4: [en, en-US, en-Latn-US, EN-gb]
+MAP_EXTENDED_RANGES ja,en;q=0.4: [en, en-US, en-Latn-US, EN-gb]
+REJECT_EXTENDED_RANGES ja,en;q=0.4: [en, en-US, en-Latn-US, EN-gb]
+locales ja,en;q=0.4: [en, en_US, en_US_#Latn, en_GB]
+lookup ja,en;q=0.4: en en
+parse Accept-Language: fr-CH, fr;q=0.9, en;q=0.8, de;q=0.7, *;q=0.5: [fr-ch, fr;q=0.9, en;q=0.8, de;q=0.7, *;q=0.5]
+AUTOSELECT_FILTERING Accept-Language: fr-CH, fr;q=0.9, en;q=0.8, de;q=0.7, *;q=0.5: [fr-CH, en, en-US, en-Latn-US, EN-gb, de-DE, de-Latn-DE, de-CH, he, zh-Hant, zh]
+EXTENDED_FILTERING Accept-Language: fr-CH, fr;q=0.9, en;q=0.8, de;q=0.7, *;q=0.5: [fr-CH, en, en-US, en-Latn-US, EN-gb, de-DE, de-Latn-DE, de-CH, he, zh-Hant, zh]
+IGNORE_EXTENDED_RANGES Accept-Language: fr-CH, fr;q=0.9, en;q=0.8, de;q=0.7, *;q=0.5: [fr-CH, en, en-US, en-Latn-US, EN-gb, de-DE, de-Latn-DE, de-CH, he, zh-Hant, zh]
+MAP_EXTENDED_RANGES Accept-Language: fr-CH, fr;q=0.9, en;q=0.8, de;q=0.7, *;q=0.5: [fr-CH, en, en-US, en-Latn-US, EN-gb, de-DE, de-Latn-DE, de-CH, he, zh-Hant, zh]
+REJECT_EXTENDED_RANGES Accept-Language: fr-CH, fr;q=0.9, en;q=0.8, de;q=0.7, *;q=0.5: [fr-CH, en, en-US, en-Latn-US, EN-gb, de-DE, de-Latn-DE, de-CH, he, zh-Hant, zh]
+locales Accept-Language: fr-CH, fr;q=0.9, en;q=0.8, de;q=0.7, *;q=0.5: [fr_CH, en, en_US, en_US_#Latn, en_GB, de_DE, de_DE_#Latn, de_CH, he, zh__#Hant, zh]
+lookup Accept-Language: fr-CH, fr;q=0.9, en;q=0.8, de;q=0.7, *;q=0.5: fr-CH fr_CH
+parse iw,en-US;q=0.5: [iw, he, en-us;q=0.5]
+AUTOSELECT_FILTERING iw,en-US;q=0.5: [he, en-US]
+EXTENDED_FILTERING iw,en-US;q=0.5: [he, en-US, en-Latn-US]
+IGNORE_EXTENDED_RANGES iw,en-US;q=0.5: [he, en-US]
+MAP_EXTENDED_RANGES iw,en-US;q=0.5: [he, en-US]
+REJECT_EXTENDED_RANGES iw,en-US;q=0.5: [he, en-US]
+locales iw,en-US;q=0.5: [he, en_US]
+lookup iw,en-US;q=0.5: he he
+parse de-AT,de-*;q=0.9,*-CH;q=0.1: [de-at, de-*;q=0.9, *-ch;q=0.1]
+AUTOSELECT_FILTERING de-AT,de-*;q=0.9,*-CH;q=0.1: [de-DE, de-Latn-DE, de-CH, fr-CH]
+EXTENDED_FILTERING de-AT,de-*;q=0.9,*-CH;q=0.1: [de-DE, de-Latn-DE, de-CH, fr-CH]
+IGNORE_EXTENDED_RANGES de-AT,de-*;q=0.9,*-CH;q=0.1: []
+MAP_EXTENDED_RANGES de-AT,de-*;q=0.9,*-CH;q=0.1: [de-DE, de-Latn-DE, de-CH, en, en-US, en-Latn-US, fr-CH, he, zh-Hant, zh, EN-gb]
+REJECT_EXTENDED_RANGES de-AT,de-*;q=0.9,*-CH;q=0.1: java.lang.IllegalArgumentException: An extended range "de-*" found in REJECT_EXTENDED_RANGES mode.
+locales de-AT,de-*;q=0.9,*-CH;q=0.1: [de_DE, de_DE_#Latn, de_CH, fr_CH]
+lookup de-AT,de-*;q=0.9,*-CH;q=0.1: de-DE de_DE
+parse en;q=0: [en;q=0.0]
+AUTOSELECT_FILTERING en;q=0: []
+EXTENDED_FILTERING en;q=0: []
+IGNORE_EXTENDED_RANGES en;q=0: []
+MAP_EXTENDED_RANGES en;q=0: []
+REJECT_EXTENDED_RANGES en;q=0: []
+locales en;q=0: []
+lookup en;q=0: null null
+parse en-*-US: [en-*-us]
+AUTOSELECT_FILTERING en-*-US: [en-US, en-Latn-US]
+EXTENDED_FILTERING en-*-US: [en-US, en-Latn-US]
+IGNORE_EXTENDED_RANGES en-*-US: []
+MAP_EXTENDED_RANGES en-*-US: [en-US]
+REJECT_EXTENDED_RANGES en-*-US: java.lang.IllegalArgumentException: An extended range "en-*-us" found in REJECT_EXTENDED_RANGES mode.
+locales en-*-US: [en_US, en_US_#Latn]
+lookup en-*-US: en-Latn-US en_US_#Latn
+parse zh-Hant-TW;q=0.3,zh: [zh, zh-hant-tw;q=0.3]
+AUTOSELECT_FILTERING zh-Hant-TW;q=0.3,zh: [zh-Hant, zh]
+EXTENDED_FILTERING zh-Hant-TW;q=0.3,zh: [zh-Hant, zh]
+IGNORE_EXTENDED_RANGES zh-Hant-TW;q=0.3,zh: [zh-Hant, zh]
+MAP_EXTENDED_RANGES zh-Hant-TW;q=0.3,zh: [zh-Hant, zh]
+REJECT_EXTENDED_RANGES zh-Hant-TW;q=0.3,zh: [zh-Hant, zh]
+locales zh-Hant-TW;q=0.3,zh: [zh__#Hant, zh]
+lookup zh-Hant-TW;q=0.3,zh: zh zh
+bad wish : java.lang.IllegalArgumentException: range=
+bad wish en;q=2: java.lang.IllegalArgumentException: weight=2.0 for language range "en". It must be between 0.0 and 1.0.
+bad wish en;q=x: java.lang.IllegalArgumentException: weight="x" for language range "en"
+bad wish e_n: java.lang.IllegalArgumentException: range=e_n
+bad wish en-toolongpart: java.lang.IllegalArgumentException: range=en-toolongpart
+bad wish 1n: java.lang.IllegalArgumentException: range=1n
+bad wish en,,de: java.lang.IllegalArgumentException: range=
+bad wish en;q=-1: java.lang.IllegalArgumentException: weight=-1.0 for language range "en". It must be between 0.0 and 1.0.
+bad range: java.lang.IllegalArgumentException: range=a_b
+bad weight: java.lang.IllegalArgumentException: weight=1.5
+range: en-us1.0truetrue
+equivalents: [zh-cn, zh-hans-cn, yue;q=0.5, en;q=0.1] [zh, zh-hans]
+USD: USD 840 840 2 $ US Dollar true
+EUR: EUR 978 978 2 € Euro true
+JPY: JPY 392 392 0 ¥ Japanese Yen true
+GBP: GBP 826 826 2 £ British Pound true
+KWD: KWD 414 414 3 KWD Kuwaiti Dinar true
+CLF: CLF 990 990 4 CLF Chilean Unit of Account (UF) true
+XXX: XXX 999 999 -1 ¤ Unknown Currency true
+XAU: XAU 959 959 -1 XAU Gold true
+DEM: DEM 276 276 2 DEM German Mark true
+PLN: PLN 985 985 2 PLN Polish Zloty true
+INR: INR 356 356 2 ₹ Indian Rupee true
+BRL: BRL 986 986 2 R$ Brazilian Real true
+ALL: ALL 8 008 2 ALL Albanian Lek true
+no money ZZZ: java.lang.IllegalArgumentException: The input currency code: "ZZZ" is not a valid ISO 4217 code
+no money : java.lang.IllegalArgumentException: The input currency code: "" must have a length of 3 characters
+no money EURO: java.lang.IllegalArgumentException: The input currency code: "EURO" must have a length of 3 characters
+null money: class java.lang.NullPointerException
+money of US: USD
+money of DE: EUR
+money of JP: JPY
+money of AQ: null
+money of XX: java.lang.IllegalArgumentException: The country of the input locale: "_XX" is not a valid ISO 3166 country code
+money of : java.lang.IllegalArgumentException: The country of the input locale: "" is not a valid ISO 3166 country code
+money of CH: CHF
+money of PL: PLN
+signs: zł$US$￥£₽

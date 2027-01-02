@@ -33,26 +33,37 @@ public class HashMap<K, V> extends AbstractMap<K, V> implements Cloneable, java.
 
     private Node<K, V>[] table;
     private int size;
+    private float load = 0.75f;
     int changes;
 
     public HashMap() {
-        this(8);
+        this(16);
     }
 
     @SuppressWarnings("unchecked")
     public HashMap(int capacity) {
         if (capacity < 0) throw new IllegalArgumentException("Illegal initial capacity: " + capacity);
-        int room = 16;
+        int room = 1;
         while (room < capacity && room < 1 << 20) room <<= 1;
         table = new Node[room];
     }
 
     public HashMap(int capacity, float load) {
         this(capacity);
+        if (!(load > 0)) throw new IllegalArgumentException("Illegal load factor: " + load);
+        this.load = load;
+    }
+
+    /** With room for so many. */
+    public static <K, V> HashMap<K, V> newHashMap(int count) { return new HashMap<>(room(count)); }
+
+    static int room(int count) {
+        if (count < 0) throw new IllegalArgumentException("Negative number of mappings: " + count);
+        return (int) Math.ceil(count / 0.75);
     }
 
     public HashMap(Map<? extends K, ? extends V> other) {
-        this(other.size() * 2);
+        this((int) (other.size() / 0.75f + 1));
         putAll(other);
     }
 
@@ -95,10 +106,16 @@ public class HashMap<K, V> extends AbstractMap<K, V> implements Cloneable, java.
             used(node);
             return old;
         }
-        if (size >= table.length * 3 / 4) grow();
         int hash = hash(key), spot = hash & table.length - 1;
-        table[spot] = node = new Node<>(key, hash, value, table[spot]);
-        size++;
+        node = new Node<>(key, hash, value, null);
+        Node<K, V> last = table[spot];
+        if (last == null) {
+            table[spot] = node;
+        } else {
+            while (last.next != null) last = last.next;
+            last.next = node;
+        }
+        if (++size > (int) (table.length * load)) grow();
         changes++;
         added(node);
         return null;
@@ -106,14 +123,23 @@ public class HashMap<K, V> extends AbstractMap<K, V> implements Cloneable, java.
 
     @SuppressWarnings("unchecked")
     private void grow() {
-        Node<K, V>[] larger = new Node[table.length * 2];
-        for (Node<K, V> first : table) {
-            while (first != null) {
-                Node<K, V> next = first.next;
-                int spot = first.hash & larger.length - 1;
-                first.next = larger[spot];
-                larger[spot] = first;
-                first = next;
+        int length = table.length;
+        Node<K, V>[] larger = new Node[length * 2];
+        for (int i = 0; i < length; i++) {
+            // Each place becomes two, and all stay in their order.
+            Node<K, V> low = null, high = null, next;
+            for (Node<K, V> node = table[i]; node != null; node = next) {
+                next = node.next;
+                node.next = null;
+                if ((node.hash & length) == 0) {
+                    if (low == null) larger[i] = node;
+                    else low.next = node;
+                    low = node;
+                } else {
+                    if (high == null) larger[i + length] = node;
+                    else high.next = node;
+                    high = node;
+                }
             }
         }
         table = larger;

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package java.util;
 
-public class LinkedHashMap<K, V> extends HashMap<K, V> {
+public class LinkedHashMap<K, V> extends HashMap<K, V> implements SequencedMap<K, V> {
     private Node<K, V> first, last;
     private final boolean byUse;
 
@@ -15,11 +15,11 @@ public class LinkedHashMap<K, V> extends HashMap<K, V> {
     }
 
     public LinkedHashMap(int capacity, float load) {
-        this(capacity);
+        this(capacity, load, false);
     }
 
     public LinkedHashMap(int capacity, float load, boolean byUse) {
-        super(capacity);
+        super(capacity, load);
         this.byUse = byUse;
     }
 
@@ -68,9 +68,11 @@ public class LinkedHashMap<K, V> extends HashMap<K, V> {
         return new LinkedHashMap<>(this);
     }
 
-    Iterator<Entry<K, V>> walk() {
+    Iterator<Entry<K, V>> walk() { return walk(false); }
+
+    private Iterator<Entry<K, V>> walk(boolean back) {
         return new Iterator<Entry<K, V>>() {
-            private Node<K, V> next = first, given;
+            private Node<K, V> next = back ? last : first, given;
             private int expected = changes;
 
             public boolean hasNext() {
@@ -81,7 +83,7 @@ public class LinkedHashMap<K, V> extends HashMap<K, V> {
                 if (changes != expected) throw new ConcurrentModificationException();
                 if (next == null) throw new NoSuchElementException();
                 given = next;
-                next = next.after;
+                next = back ? next.before : next.after;
                 return given;
             }
 
@@ -94,4 +96,26 @@ public class LinkedHashMap<K, V> extends HashMap<K, V> {
             }
         };
     }
+
+    public static <K, V> LinkedHashMap<K, V> newLinkedHashMap(int count) { return new LinkedHashMap<>(HashMap.room(count)); }
+
+    private V move(K key, V value, boolean front) {
+        boolean had = containsKey(key);
+        V old = put(key, value);
+        Node<K, V> node = node(key);
+        if (node == null || !had && !front) return old;
+        removed(node);
+        if (front && first != null) {
+            node.before = null;
+            node.after = first;
+            first = first.before = node;
+        } else {
+            append(node);
+        }
+        return old;
+    }
+
+    public V putFirst(K key, V value) { return move(key, value, true); }
+    public V putLast(K key, V value) { return move(key, value, false); }
+    public SequencedMap<K, V> reversed() { return new Turned.OfMap<>(this, () -> walk(true)); }
 }

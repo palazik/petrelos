@@ -19,6 +19,19 @@ public final class ServiceLoader<S> implements Iterable<S> {
         loaded = false;
     }
 
+    /** A maker that is known, and that makes its thing when it is asked. */
+    public interface Provider<S> extends Supplier<S> {
+        Class<? extends S> type();
+        S get();
+    }
+
+    public java.util.stream.Stream<Provider<S>> stream() {
+        return found().stream().map(one -> new Provider<S>() {
+            @SuppressWarnings("unchecked") public Class<? extends S> type() { return (Class<? extends S>) one.getClass(); }
+            public S get() { return one; }
+        });
+    }
+
     private synchronized List<S> found() {
         if (loaded) return all;
         loaded = true;
@@ -38,7 +51,6 @@ public final class ServiceLoader<S> implements Iterable<S> {
     }
 
     public Iterator<S> iterator() { return Collections.unmodifiableList(found()).iterator(); }
-    public java.util.stream.Stream<S> petrelStream() { return found().stream(); }
     public Optional<S> findFirst() { return found().isEmpty() ? Optional.<S>empty() : Optional.of(found().get(0)); }
     public String toString() { return "java.util.ServiceLoader[" + service.getName() + "]"; }
 }

@@ -32,7 +32,8 @@ public class WeakHashMap<K, V> extends AbstractMap<K, V> {
 
     public WeakHashMap() {}
 
-    public WeakHashMap(int capacity) {}
+    public WeakHashMap(int capacity) { if (capacity < 0) throw new IllegalArgumentException("Illegal Initial Capacity: " + capacity); }
+    public static <K, V> WeakHashMap<K, V> newWeakHashMap(int count) { return new WeakHashMap<>(HashMap.room(count)); }
 
     private static Weak weak(Object key) {
         return new Weak(key == null ? NULL : key);

@@ -226,13 +226,16 @@ public class TreeMap<K, V> extends AbstractMap<K, V> implements NavigableMap<K, 
         return entry.getKey();
     }
 
+    /** What is handed out alone does not write through. */
+    private static <K, V> Entry<K, V> still(Entry<K, V> entry) { return entry == null ? null : new SimpleImmutableEntry<>(entry); }
+
     private Entry<K, V> take(Entry<K, V> entry) {
         if (entry != null) remove(entry.getKey());
         return entry;
     }
 
-    public Entry<K, V> firstEntry() { return row(backwards ? end() - 1 : start()); }
-    public Entry<K, V> lastEntry() { return row(backwards ? start() : end() - 1); }
+    public Entry<K, V> firstEntry() { return still(row(backwards ? end() - 1 : start())); }
+    public Entry<K, V> lastEntry() { return still(row(backwards ? start() : end() - 1)); }
     public K firstKey() { return some(firstEntry()); }
     public K lastKey() { return some(lastEntry()); }
     public Entry<K, V> pollFirstEntry() { return take(firstEntry()); }
@@ -246,10 +249,10 @@ public class TreeMap<K, V> extends AbstractMap<K, V> implements NavigableMap<K, 
         return row(Math.max(rows.before(key, !also), start()));
     }
 
-    public Entry<K, V> lowerEntry(K key) { return backwards ? over(key, false) : under(key, false); }
-    public Entry<K, V> floorEntry(K key) { return backwards ? over(key, true) : under(key, true); }
-    public Entry<K, V> ceilingEntry(K key) { return backwards ? under(key, true) : over(key, true); }
-    public Entry<K, V> higherEntry(K key) { return backwards ? under(key, false) : over(key, false); }
+    public Entry<K, V> lowerEntry(K key) { return still(backwards ? over(key, false) : under(key, false)); }
+    public Entry<K, V> floorEntry(K key) { return still(backwards ? over(key, true) : under(key, true)); }
+    public Entry<K, V> ceilingEntry(K key) { return still(backwards ? under(key, true) : over(key, true)); }
+    public Entry<K, V> higherEntry(K key) { return still(backwards ? under(key, false) : over(key, false)); }
     public K lowerKey(K key) { return key(lowerEntry(key)); }
     public K floorKey(K key) { return key(floorEntry(key)); }
     public K ceilingKey(K key) { return key(ceilingEntry(key)); }

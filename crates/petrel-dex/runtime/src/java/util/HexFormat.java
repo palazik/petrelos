@@ -74,6 +74,15 @@ public final class HexFormat {
         return out.toString();
     }
 
+    public <A extends Appendable> A toHexDigits(A out, byte value) {
+        try {
+            out.append(digits(value, 2));
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e.getMessage(), e);
+        }
+        return out;
+    }
+
     public String toHexDigits(byte value) { return digits(value, 2); }
     public String toHexDigits(char value) { return digits(value, 4); }
     public String toHexDigits(short value) { return digits(value, 4); }

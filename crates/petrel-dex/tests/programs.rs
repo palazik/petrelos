@@ -62,6 +62,9 @@ programs! {
     papers_is_as_in_java "Papers"
     turns_is_as_in_java "Turns"
     finds_is_as_in_java "Finds"
+    places_is_as_in_java "Places"
+    money_is_as_in_java "Money"
+    heaps_is_as_in_java "Heaps"
 }
 
 #[test]
