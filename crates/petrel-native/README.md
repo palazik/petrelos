@@ -13,7 +13,9 @@ If nobody has a function that a library wants, the library still loads. The app 
 
 ## What is missing
 
-Files, the network, `libandroid` (assets, windows, sensors), OpenGL ES, sound, and `libz` are not there yet. Libraries that make code while they run do not work, and will not soon: no memory of an app's process can become code. Libraries for 32-bit processors do not work, as the phone's processor cannot run them.
+Files work (`src/files.rs`): an app's process has none, so a file that a library opens is fetched from the machine into memory that the kernel treats as a file, and given back when it is closed or synced.
+
+The network, `libandroid` (assets, windows, sensors), OpenGL ES, sound, and `libz` are not there yet. Libraries that make code while they run do not work, and will not soon: no memory of an app's process can become code. Libraries for 32-bit processors do not work, as the phone's processor cannot run them.
 
 ## Safety
 

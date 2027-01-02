@@ -12,6 +12,7 @@ use libc::{pthread_cond_t, pthread_mutex_t, pthread_rwlock_t, size_t, timespec};
 use petrel_dex::{Answer, Ask};
 
 use crate::call::{List, any};
+use crate::files;
 use crate::jni::text;
 use crate::talk::{ask, attached, give_up, lock, say, value};
 
@@ -21,6 +22,7 @@ type Text = *const c_char;
 /// What C has but the `libc` crate does not, or only for some systems.
 mod there {
     use super::*;
+    /// What a file of C does when it is read or written.
     #[repr(C)]
     pub struct Cookie {
         pub read: Option<unsafe extern "C" fn(*mut c_void, *mut c_char, size_t) -> isize>,
@@ -58,7 +60,9 @@ mod there {
     }
 }
 
-fn fail(error: c_int) -> c_int {
+pub use there::{Cookie, fopencookie};
+
+pub fn fail(error: c_int) -> c_int {
     // SAFETY: this is the calling thread's own place for errors.
     unsafe { *libc::__errno_location() = error };
     -1
@@ -184,7 +188,13 @@ fn printer(number: usize) -> *mut File {
     std::ptr::with_exposed_provenance_mut(files[number])
 }
 
-fn heard(number: c_int, bytes: &[u8]) {
+/// Which of the first three files this is, if it is one.
+pub fn printer_number(file: *mut File) -> Option<c_int> {
+    let file = self::file(file);
+    (0..3).find(|&i| printer(i) == file).map(|i| i as c_int)
+}
+
+pub fn heard(number: c_int, bytes: &[u8]) {
     let (level, tag) = if number == 2 {
         (5, "stderr")
     } else {
@@ -260,18 +270,6 @@ unsafe extern "C" fn setbuf(to: *mut File, at: *mut c_char) {
     // SAFETY: as above.
     unsafe { libc::setbuf(file(to).cast(), at) };
 }
-unsafe extern "C" fn write(number: c_int, at: *const c_void, size: size_t) -> isize {
-    if number == 1 || number == 2 {
-        // SAFETY: as above.
-        heard(number, unsafe {
-            std::slice::from_raw_parts(at.cast(), size)
-        });
-        return size as isize;
-    }
-    // SAFETY: as above.
-    unsafe { libc::write(number, at, size) }
-}
-
 // ---- Ends ----
 
 static LAST: Mutex<String> = Mutex::new(String::new());
@@ -373,8 +371,8 @@ checked! {
     strlen_chk(at: Text; most) -> size_t = libc::strlen(at), 0;
     strchr_chk(at: Text, what: c_int; _most) -> *mut c_char = libc::strchr(at, what), 0;
     strrchr_chk(at: Text, what: c_int; _most) -> *mut c_char = libc::strrchr(at, what), 0;
-    read_chk(number: c_int, to: *mut c_void, n: size_t; most) -> isize = libc::read(number, to, n), n;
-    write_chk(number: c_int, from: *const c_void, n: size_t; most) -> isize = write(number, from, n), n;
+    read_chk(number: c_int, to: *mut c_void, n: size_t; most) -> isize = files::read(number, to, n), n;
+    write_chk(number: c_int, from: *const c_void, n: size_t; most) -> isize = files::write(number, from, n), n;
 }
 unsafe extern "C" fn strncpy_chk2(
     to: *mut c_char,
@@ -840,7 +838,7 @@ extern "C" fn user() -> u32 {
     OWNER
 }
 /// As `android.os.Process.myUid` says it.
-const OWNER: u32 = 10_000;
+pub const OWNER: u32 = 10_000;
 
 fn property(name: &str) -> String {
     if !attached() {
@@ -914,7 +912,7 @@ extern "C" fn api_level() -> c_int {
 
 // ---- Chance, texts and numbers ----
 
-fn chance() -> u64 {
+pub fn chance() -> u64 {
     let mut out = [0; 8];
     // SAFETY: there is room for so much.
     unsafe { libc::getrandom(out.as_mut_ptr().cast(), 8, 0) };
@@ -926,7 +924,7 @@ extern "C" fn random() -> u32 {
 extern "C" fn random_below(most: u32) -> u32 {
     ((u128::from(chance()) * u128::from(most)) >> 64) as u32
 }
-unsafe extern "C" fn random_bytes(out: *mut c_void, size: size_t) -> c_int {
+pub unsafe extern "C" fn random_bytes(out: *mut c_void, size: size_t) -> c_int {
     let mut done = 0;
     while done < size {
         // SAFETY: there is room for so much.
@@ -1034,15 +1032,8 @@ static LETTERS_AT: Pointer = Pointer(LETTERS.as_ptr().cast());
 static NAME_AT: Pointer = Pointer(c"app_process64".as_ptr().cast());
 static GUARD: AtomicU64 = AtomicU64::new(0);
 
-// ---- Files that are not there ----
+// ---- What does not exist here ----
 
-extern "C" fn no_file() -> c_int {
-    fail(libc::ENOENT)
-}
-extern "C" fn no_file_at() -> *mut c_void {
-    fail(libc::ENOENT);
-    std::ptr::null_mut()
-}
 /// Names of computers are not looked up for libraries: there is no network in an app's process.
 extern "C" fn no_network() -> c_int {
     -4
@@ -1050,9 +1041,8 @@ extern "C" fn no_network() -> c_int {
 extern "C" fn no_network_why(_: c_int) -> Text {
     c"No address associated with hostname".as_ptr()
 }
-unsafe extern "C" fn close_tagged(number: c_int, _: u64) -> c_int {
-    // SAFETY: as above.
-    unsafe { libc::close(number) }
+extern "C" fn close_tagged(number: c_int, _: u64) -> c_int {
+    crate::files::close(number)
 }
 extern "C" fn no_tag() -> u64 {
     0
@@ -1101,7 +1091,6 @@ pub fn find(name: &str) -> Option<usize> {
         "fflush" | "fflush_unlocked" => fflush,
         "setvbuf" => setvbuf,
         "setbuf" => setbuf,
-        "write" => write,
         "android_set_abort_message" => set_last,
         "exit" | "_exit" | "_Exit" | "quick_exit" => exit,
         "__assert" => assertion,
@@ -1211,12 +1200,63 @@ pub fn find(name: &str) -> Option<usize> {
         "strtoull_l" => strtoull_l,
         "__errno" => libc::__errno_location,
         "__tls_get_addr" => crate::tls::get,
-        "open" | "open64" | "__open_2" | "openat" | "openat64" | "__openat_2" | "creat" | "creat64"
-            | "stat" | "stat64" | "lstat" | "lstat64" | "fstatat" | "fstatat64" | "access" | "faccessat"
-            | "mkdir" | "mkdirat" | "rmdir" | "unlink" | "unlinkat" | "rename" | "renameat" | "remove"
-            | "chmod" | "truncate" | "truncate64" | "statfs" | "statfs64" | "statvfs" | "statvfs64"
-            | "readlink" | "readlinkat" | "__readlink_chk" | "__readlinkat_chk" => no_file,
-        "fopen" | "fopen64" | "freopen" | "freopen64" | "opendir" | "tmpfile" | "tmpfile64" => no_file_at,
+        "open" | "open64" | "__open_2" => files::open,
+        "openat" | "openat64" | "__openat_2" => files::open_at,
+        "creat" | "creat64" => files::create,
+        "close" => files::close,
+        "read" => files::read,
+        "write" => files::write,
+        "readv" => files::read_parts,
+        "writev" => files::write_parts,
+        "pwrite" | "pwrite64" => files::write_at,
+        "lseek" | "lseek64" => files::seek,
+        "ftruncate" | "ftruncate64" => files::cut,
+        "truncate" | "truncate64" => files::cut_path,
+        "fsync" | "fdatasync" => files::sync,
+        "msync" => files::sync_memory,
+        "mmap" | "mmap64" => files::map,
+        "dup" => files::dup,
+        "dup2" | "dup3" => files::dup_to,
+        "fcntl" => files::control,
+        "stat" | "stat64" | "lstat" | "lstat64" => files::stat,
+        "fstatat" | "fstatat64" => files::stat_at,
+        "fstat" | "fstat64" => files::stat_open,
+        "access" => files::access,
+        "faccessat" => files::access_at,
+        "chmod" | "utime" | "utimes" | "lutimes" => files::rights,
+        "utimensat" => files::times,
+        "fchmod" | "futimens" | "futimes" | "fchown" | "chown" | "lchown" => nothing,
+        "mkdir" => files::make,
+        "mkdirat" => files::make_at,
+        "rmdir" => files::remove_folder,
+        "unlink" => files::unlink,
+        "unlinkat" => files::unlink_at,
+        "remove" => files::remove,
+        "rename" => files::rename,
+        "renameat" => files::rename_at,
+        "realpath" => files::real_path,
+        "readlink" | "readlinkat" | "__readlink_chk" | "__readlinkat_chk" | "symlink" | "link" => files::no_link,
+        "statvfs" | "statvfs64" => files::room,
+        "statfs" | "statfs64" => files::old_room,
+        "fstatvfs" | "fstatvfs64" => files::room_open,
+        "fstatfs" | "fstatfs64" => files::old_room_open,
+        "mkstemp" | "mkstemp64" => files::temporary,
+        "mkostemp" | "mkostemp64" => files::temporary_with,
+        "mkstemps" | "mkstemps64" => files::temporary_ends,
+        "mkostemps" | "mkostemps64" => files::temporary_after,
+        "mkdtemp" => files::temporary_folder,
+        "getcwd" | "__getcwd_chk" => files::current,
+        "opendir" => files::open_folder,
+        "fdopendir" => files::open_folder_number,
+        "readdir" | "readdir64" => files::read_folder,
+        "readdir_r" | "readdir64_r" => files::read_folder_into,
+        "rewinddir" => files::rewind_folder,
+        "dirfd" => files::number_of_folder,
+        "closedir" => files::close_folder,
+        "fopen" | "fopen64" => files::stream,
+        "fdopen" => files::stream_for,
+        "tmpfile" | "tmpfile64" => files::nameless,
+        "fileno" | "fileno_unlocked" => files::number_of_stream,
         "getaddrinfo" | "getnameinfo" | "android_getaddrinfofornetwork" => no_network,
         "freeaddrinfo" => finalize,
         "gai_strerror" => no_network_why,

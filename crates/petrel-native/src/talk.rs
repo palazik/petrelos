@@ -3,7 +3,7 @@
 //! While it does, it asks the machine for everything that has to do with Java, and waits for the
 //! answer. So the machine never runs code that it does not know on a stack of its own.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock};
@@ -103,6 +103,17 @@ pub struct Line {
 
 thread_local! {
     static LINE: Cell<Option<&'static Line>> = const { Cell::new(None) };
+    /// This thread has only asked for something of ours, and does not know that it can talk to Java.
+    static QUIET: Cell<bool> = const { Cell::new(false) };
+    static LEAVES: RefCell<Option<Leaves>> = const { RefCell::new(None) };
+}
+
+/// Says goodbye when a thread ends that a library has made.
+struct Leaves;
+impl Drop for Leaves {
+    fn drop(&mut self) {
+        detach();
+    }
 }
 
 impl Line {
@@ -163,15 +174,16 @@ fn run(start: Start) -> u64 {
 
 /// Whether the thread that asks may talk to Java.
 pub fn attached() -> bool {
-    LINE.get().is_some()
+    LINE.get().is_some() && !QUIET.get()
 }
 
 /// What a library wants to know, on the thread that it runs on.
 pub fn ask(ask: Ask) -> Reply {
-    match LINE.get() {
-        Some(line) => line.ask(ask),
-        None => give_up("a thread used JNI without being attached"),
-    }
+    let line = LINE.get().unwrap_or_else(|| {
+        QUIET.set(true);
+        join("native")
+    });
+    line.ask(ask)
 }
 
 /// Ends the app, because a library cannot go on.
@@ -212,7 +224,7 @@ fn shared() -> &'static Shared {
 
 /// A line for the log, from any thread.
 pub fn say(level: u8, tag: &str, text: &str) {
-    if attached() {
+    if LINE.get().is_some() {
         ask(Ask::Log(level, tag.to_owned(), text.to_owned()));
     } else {
         let mut said = lock(&shared().said);
@@ -227,17 +239,26 @@ pub fn attach(name: &str) -> bool {
     if attached() {
         return false;
     }
+    if !QUIET.replace(false) {
+        join(name);
+    }
+    true
+}
+
+fn join(name: &str) -> &'static Line {
     let (shared, line) = (shared(), Line::new());
     LINE.set(Some(line));
+    LEAVES.with_borrow_mut(|leaves| *leaves = Some(Leaves));
     // The numbers of the machine's own threads count from the other end.
     let number = u64::MAX / 2 - shared.count.fetch_add(1, Ordering::Relaxed);
     lock(&shared.guests).push((number, name.to_owned(), line));
     wake();
     // From here on there is somebody to talk to: the Java thread starts to listen.
-    true
+    line
 }
 
 pub fn detach() {
+    QUIET.set(false);
     if let Some(line) = LINE.take() {
         line.say(Ask::Gone);
     }

@@ -81,6 +81,7 @@ public class Native implements Runnable {
     static native int perThread();
     static native String refs(Object[] many);
     static native String library();
+    static native String files(String folder);
 
     public void run() {
         step(() -> add(40, 2));
@@ -145,6 +146,18 @@ public class Native implements Runnable {
         });
         step(() -> { Object[] many = new Object[5000]; Arrays.fill(many, "x"); return refs(many); });
         step(() -> library());
+        step(() -> {
+            java.io.File folder = java.io.File.createTempFile("native", "");
+            folder.delete();
+            folder.mkdir();
+            String said = files(folder.getPath());
+            java.io.File left = new java.io.File(folder, "a/two");
+            said += "|" + new String(java.nio.file.Files.readAllBytes(left.toPath())) + "|" + Arrays.toString(folder.list());
+            left.delete();
+            new java.io.File(folder, "a").delete();
+            folder.delete();
+            return said;
+        });
         step(() -> { System.loadLibrary("nowhere"); return "found"; });
         step(() -> { System.loadLibrary("native"); return "once more"; });
     }

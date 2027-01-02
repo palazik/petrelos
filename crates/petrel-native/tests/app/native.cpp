@@ -313,3 +313,56 @@ J(jstring, refs, jclass, jobjectArray many) {
 }
 
 J(jstring, library, jclass) { return text(env, before.text); }
+
+#include <dirent.h>
+#include <fcntl.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+J(jstring, files, jclass, jstring folder) {
+    std::string at = text(env, folder), out;
+    auto say = [&](const auto &what) {
+        if constexpr (std::is_arithmetic_v<std::decay_t<decltype(what)>>) out += std::to_string(what) + " ";
+        else out += std::string(what) + " ";
+    };
+    auto is = [&](const std::string &name) {
+        struct stat about;
+        if (stat((at + name).c_str(), &about)) return std::string(strerror(errno));
+        return S_ISDIR(about.st_mode) ? std::string("folder") : std::to_string(about.st_size);
+    };
+    say(is("/a")), say(mkdir((at + "/a").c_str(), 0700)), say(mkdir((at + "/a").c_str(), 0700)), say(is("/a"));
+    FILE *file = fopen((at + "/a/one").c_str(), "w");
+    fprintf(file, "line %d\nline %s\n", 1, "two");
+    say(ftell(file)), fclose(file), say(is("/a/one"));
+    file = fopen((at + "/a/one").c_str(), "a+");
+    fputs("three", file), fseek(file, 5, SEEK_SET);
+    char line[100];
+    while (fgets(line, sizeof line, file)) line[strcspn(line, "\n")] = 0, say(line);
+    say(feof(file)), fclose(file);
+    // Two openings of one file, each with a place of its own.
+    int a = open((at + "/a/one").c_str(), O_RDWR), b = open((at + "/a/one").c_str(), O_RDONLY);
+    char some[8] = {};
+    say(read(a, some, 4)), say(some), say(lseek(b, -5, SEEK_END)), say(read(b, some, 7)), say(some), say(write(a, "!", 1));
+    lseek(b, 0, SEEK_SET), say(read(b, some, 7)), say(some), say(write(b, "?", 1)), say(strerror(errno));
+    void *mapped = mmap(nullptr, 4096, PROT_READ | PROT_WRITE, MAP_SHARED, a, 0);
+    memcpy(mapped, "LINE", 4), munmap(mapped, 4096);
+    ftruncate(a, 9), fsync(a), close(a), close(b), say(is("/a/one"));
+    say(rename((at + "/a/one").c_str(), (at + "/a/two").c_str())), say(is("/a/one")), say(is("/a/two"));
+    say(rmdir((at + "/a").c_str()));
+    std::vector<std::string> names;
+    DIR *all = opendir(at.c_str());
+    while (dirent *one = readdir(all)) names.push_back(one->d_name);
+    closedir(all), std::sort(names.begin(), names.end());
+    for (auto &name : names) say(name);
+    say(open((at + "/a/none").c_str(), O_RDONLY)), say(open((at + "/a/two").c_str(), O_CREAT | O_EXCL | O_RDWR, 0600));
+    char made[200];
+    snprintf(made, sizeof made, "%s/madeXXXXXX", at.c_str());
+    int c = mkstemp(made);
+    say(c > 2), say(pwrite(c, "xyz", 3, 2)), close(c);
+    std::thread([&] { say(is(made + at.size())), say(unlink(made)), say(is(made + at.size())); }).join();
+    unsigned chance = 0;
+    int d = open("/dev/urandom", O_RDONLY);
+    say(read(d, &chance, sizeof chance)), close(d);
+    return text(env, out + (chance ? "chance" : "nothing"));
+}

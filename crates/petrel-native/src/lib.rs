@@ -8,6 +8,7 @@ mod c;
 mod call;
 mod dl;
 mod elf;
+mod files;
 mod jni;
 mod names;
 mod talk;

@@ -24,6 +24,8 @@ const MEMORY: u64 = 1 << 30;
 const MEMORY_WITH_LIBRARIES: u64 = 4 << 30;
 /// What an app with libraries may have open: nothing but pipes and the like.
 const OPEN: u64 = 64;
+/// How large a file may be that is only memory.
+const FILE: u64 = 256 << 20;
 /// All apps are the same user for the kernel, and it counts the threads of all of them together.
 const THREADS: u64 = 4096;
 
@@ -38,7 +40,7 @@ pub fn lock(empty: &Path) -> Step {
     limit(&[
         (Resource::As, MEMORY_WITH_LIBRARIES),
         (Resource::Core, 0),
-        (Resource::Fsize, 0),
+        (Resource::Fsize, FILE),
         (Resource::Nofile, OPEN),
         (Resource::Nproc, THREADS),
     ])?;
@@ -91,6 +93,7 @@ pub fn seal(libraries: bool) -> Step {
     if !libraries {
         limit(&[
             (Resource::As, MEMORY),
+            (Resource::Fsize, 0),
             (Resource::Nofile, 8),
             (Resource::Nproc, 0),
         ])?;
@@ -162,7 +165,7 @@ const FIRST_CALLS: [libc::c_long; 3] = [
     libc::SYS_eventfd2,
 ];
 /// What libraries need besides: to rest, to have threads, and to wait for several things at once.
-const LIBRARY_CALLS: [libc::c_long; 16] = [
+const LIBRARY_CALLS: [libc::c_long; 33] = [
     libc::SYS_nanosleep,
     libc::SYS_clock_nanosleep,
     libc::SYS_clock_getres,
@@ -179,6 +182,24 @@ const LIBRARY_CALLS: [libc::c_long; 16] = [
     libc::SYS_epoll_ctl,
     libc::SYS_epoll_pwait,
     libc::SYS_uname,
+    // Files that are only memory.
+    libc::SYS_memfd_create,
+    libc::SYS_dup,
+    libc::SYS_dup3,
+    libc::SYS_lseek,
+    libc::SYS_pread64,
+    libc::SYS_pwrite64,
+    libc::SYS_ftruncate,
+    libc::SYS_fstat,
+    libc::SYS_newfstatat,
+    libc::SYS_fsync,
+    libc::SYS_msync,
+    libc::SYS_flock,
+    libc::SYS_timerfd_create,
+    libc::SYS_timerfd_settime,
+    libc::SYS_timerfd_gettime,
+    libc::SYS_getrusage,
+    libc::SYS_getcpu,
 ];
 
 /// The kernel's little language for filters, as in linux/bpf_common.h.
@@ -187,6 +208,7 @@ mod code {
     pub const READ: u16 = 0x20;
     pub const IS: u16 = 0x15;
     pub const HAS: u16 = 0x45;
+    pub const OVER: u16 = 0x25;
     pub const RETURN: u16 = 0x06;
 }
 
@@ -250,7 +272,8 @@ fn second(libraries: bool) -> Vec<libc::sock_filter> {
     lines
 }
 
-/// Threads, but no processes, and signals to this process only.
+/// Threads, but no processes, and signals to this process only. Of what can be done with something
+/// open, only the first eight things and one more: the next ones send signals to others.
 fn threads() -> Vec<libc::sock_filter> {
     vec![
         line(code::IS, 0, 4, libc::SYS_clone as u32),
@@ -261,6 +284,12 @@ fn threads() -> Vec<libc::sock_filter> {
         // The newer call hides what it wants behind a pointer. Without it the older one is used.
         line(code::IS, 0, 1, libc::SYS_clone3 as u32),
         refuse(libc::ENOSYS),
+        line(code::IS, 0, 5, libc::SYS_fcntl as u32),
+        line(code::READ, 0, 0, 16 + 8),
+        line(code::IS, 1, 0, libc::F_DUPFD_CLOEXEC as u32),
+        line(code::OVER, 1, 0, libc::F_SETLKW as u32),
+        ALLOW,
+        refuse(libc::EPERM),
         line(code::IS, 0, 4, libc::SYS_tgkill as u32),
         line(code::READ, 0, 0, 16),
         line(code::IS, 0, 1, std::process::id()),

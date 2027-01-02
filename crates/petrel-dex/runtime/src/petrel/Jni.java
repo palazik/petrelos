@@ -67,6 +67,36 @@ public final class Jni {
         return null;
     }
 
+    // Files, for which libraries have no other way. Nothing comes back if it does not work.
+    private static Object fileLook(Object path) {
+        java.io.File file = new java.io.File((String) path);
+        return file.exists() ? (file.isDirectory() ? 1 : 0) + " " + file.length() + " " + file.lastModified() : null;
+    }
+
+    private static Object fileRead(Object path) throws java.io.IOException {
+        return java.nio.file.Files.readAllBytes(java.nio.file.Paths.get((String) path));
+    }
+
+    private static Object fileWrite(Object path, Object bytes) throws java.io.IOException {
+        try (java.io.FileOutputStream out = new java.io.FileOutputStream((String) path)) {
+            out.write((byte[]) bytes);
+        }
+        return path;
+    }
+
+    private static Object fileMake(Object path) { return new java.io.File((String) path).mkdir() ? path : null; }
+    private static Object fileRemove(Object path) { return new java.io.File((String) path).delete() ? path : null; }
+    private static Object fileMove(Object from, Object to) { return new java.io.File((String) from).renameTo(new java.io.File((String) to)) ? to : null; }
+
+    /** The names in a folder, each with a letter for its kind before it and a slash behind it. */
+    private static Object fileList(Object path) {
+        java.io.File[] all = new java.io.File((String) path).listFiles();
+        if (all == null) return null;
+        StringBuilder out = new StringBuilder();
+        for (java.io.File one : all) out.append(one.isDirectory() ? 'd' : 'f').append(one.getName()).append('/');
+        return out.toString();
+    }
+
     private static Object property(Object name) {
         switch ((String) name) {
             case "ro.build.version.sdk": return String.valueOf(android.os.Build.VERSION.SDK_INT);
