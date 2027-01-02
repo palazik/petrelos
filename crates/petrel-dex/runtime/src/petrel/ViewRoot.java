@@ -66,6 +66,7 @@ public final class ViewRoot implements ViewParent {
         view.petrelDetach();
         attached = false;
         handler.removeCallbacksAndMessages(null);
+        early = null;
     }
 
     private boolean isPanel() { return params.type >= WindowManager.LayoutParams.FIRST_SUB_WINDOW && params.type <= WindowManager.LayoutParams.LAST_SUB_WINDOW; }
@@ -82,6 +83,30 @@ public final class ViewRoot implements ViewParent {
     }
 
     private Canvas picture;
+    /** What waits for the first layout: an app asks there how large its views became. */
+    private ArrayList<Runnable> early = new ArrayList<>(4);
+
+    public void post(Runnable task) {
+        synchronized (this) {
+            if (early != null) {
+                early.add(task);
+                return;
+            }
+        }
+        handler.post(task);
+    }
+
+    public void forget(Runnable task) {
+        synchronized (this) {
+            if (early != null) while (early.remove(task)) { }
+        }
+        handler.removeCallbacks(task);
+    }
+
+    private synchronized void begin() {
+        for (Runnable one : early) handler.post(one);
+        early = null;
+    }
 
     public void dirty() { Screen.changed(); }
     private final Runnable next = () -> {
@@ -150,6 +175,7 @@ public final class ViewRoot implements ViewParent {
             if (params.softInputMode != 0 && (params.softInputMode & 15) == WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE && view.findFocus() != null) Keyboard.show(view.findFocus());
         }
         observer.dispatchOnGlobalLayout();
+        if (early != null) begin();
         Screen.changed();
     }
 

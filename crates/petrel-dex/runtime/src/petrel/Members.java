@@ -39,6 +39,38 @@ public final class Members {
     private static native long call(int number, Object object, Object[] args, boolean chosen);
     private static native Object callObject(int number, Object object, Object[] args, boolean chosen);
 
+    static native String marks(Class<?> type, int kind, int number, int seen);
+    public static native Class<?> proxyClass(String descriptor, Class<?>[] types);
+
+    /** Something was called on an object that `Proxy` made. The machine comes here. */
+    private static Object proxied(Object self, int number, long[] raw, Object[] refs) throws Throwable {
+        Method method = new Method(number);
+        Class<?>[] types = method.getParameterTypes();
+        for (int i = 0; i < types.length; i++) {
+            if (types[i].isPrimitive()) refs[i] = box(types[i] == long.class ? 'J' : types[i] == boolean.class ? 'Z' : Character.toUpperCase(types[i].getName().charAt(0)), raw[i]);
+        }
+        Object out;
+        try {
+            out = java.lang.reflect.Proxy.petrelHandler(self).invoke(self, method, refs.length == 0 ? null : refs);
+        } catch (RuntimeException | Error plain) {
+            throw plain;
+        } catch (Throwable error) {
+            for (Class<?> known : method.getExceptionTypes()) {
+                if (known.isInstance(error)) throw error;
+            }
+            throw new java.lang.reflect.UndeclaredThrowableException(error);
+        }
+        Class<?> type = method.getReturnType();
+        if (out != null && !type.isPrimitive()) type.cast(out);
+        if (out == null && type.isPrimitive() && type != void.class) throw new NullPointerException(method + " returned null");
+        return out;
+    }
+
+    private static long proxiedRaw(Object self, int number, long[] raw, Object[] refs) throws Throwable {
+        String shape = methodShape(number);
+        return raw(shape.charAt(shape.length() - 1), proxied(self, number, raw, refs));
+    }
+
     public static Method[] methods(Class<?> type) {
         ArrayList<Method> out = new ArrayList<>();
         for (int number : methods((Object) type)) {

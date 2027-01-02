@@ -63,6 +63,26 @@ public class BitSet implements Cloneable, java.io.Serializable {
         return from;
     }
 
+    public static BitSet valueOf(long[] words) {
+        BitSet out = new BitSet();
+        out.words = words.clone();
+        return out;
+    }
+
+    public static BitSet valueOf(byte[] bytes) {
+        BitSet out = new BitSet(8 * bytes.length);
+        for (int i = 0; i < 8 * bytes.length; i++) if ((bytes[i / 8] >> i % 8 & 1) != 0) out.set(i);
+        return out;
+    }
+
+    public byte[] toByteArray() {
+        byte[] out = new byte[(length() + 7) / 8];
+        for (int i = nextSetBit(0); i >= 0; i = nextSetBit(i + 1)) out[i / 8] |= 1 << i % 8;
+        return out;
+    }
+
+    public long[] toLongArray() { return Arrays.copyOf(words, (length() + 63) / 64); }
+
     private void grow(BitSet other) {
         if (words.length < other.words.length) words = Arrays.copyOf(words, other.words.length);
     }

@@ -1,0 +1,49 @@
+outside[1, 2]1099511627776 0.5 -1.25x-2trueclass java.lang.StringFIELD@test.Mirrors.One("a \"b\"")[p, q]
+interface test.Mirrors$Named true true false true
+1 null @test.Mirrors.Passed() [Passed][]
+@test.Mirrors.One("field")[One]
+[Many][@test.Mirrors.One("first"), @test.Mirrors.One("second")]@test.Mirrors.Many({@test.Mirrors.One("first"), @test.Mirrors.One("second")})
+[One]
+[]
+[Named, Passed]
+[class java.io.IOException, class java.lang.IllegalStateException]true
+made[Passed]0.5null
+RUNTIME true[interface java.lang.annotation.Annotation]
+test.Mirrors Mirrors test.Mirrors null null null falsefalsefalse public
+test.Mirrors$Below Below test.Mirrors.Below class test.Mirrors class test.Mirrors null falsefalsetrue static
+test.Mirrors$Calls Calls test.Mirrors.Calls class test.Mirrors class test.Mirrors null falsefalsetrue abstract static interface
+test.Mirrors$1Here Here null null class test.Mirrors private void test.Mirrors.classes() falsetruefalse 
+test.Mirrors$1  null null class test.Mirrors private void test.Mirrors.classes() truefalsefalse 
+java.util.Map$Entry Entry java.util.Map.Entry interface java.util.Map interface java.util.Map null falsefalsetrue public abstract static interface
+int int int null null null falsefalsefalse public abstract final
+[Ljava.lang.String; String[] java.lang.String[] null null null falsefalsefalse public abstract final
+[[Ltest.Mirrors$Below; Below[][] test.Mirrors.Below[][] null null null falsefalsefalse abstract final
+[Base, Below, Calls, Hidden, Many, Named, One, Passed]
+Calls.add [1, 8589934592, 2.5, 1.5, true, z, -3, 300]
+8589934593
+Base.hello [you]
+Base.twice [8]
+Comparable.compareTo [b]
+Object.hashCode -
+Object.toString -
+Object.equals [I am one]
+Object.equals [null]
+Object.toString -
+Calls.list [[4], [[n], null]]
+Calls.half [3.0]
+Hello you5-199truefalseI am one11.5
+Calls.nothing -
+Calls.fails [0]
+java.io.IOException 
+Calls.fails [1]
+java.lang.reflect.UndeclaredThrowableException java.lang.InterruptedException: unknown
+Calls.fails [2]
+java.lang.NullPointerException 
+Calls.fails [3]
+java.lang.ClassCastException 
+true truetruetruefalse
+Base.hello [again]
+Hello again
+true 4
+[c, b, a]
+java.lang.String is not an interface

@@ -135,6 +135,7 @@ public abstract class Calendar implements java.io.Serializable, Cloneable, Compa
     }
 
     public final boolean isSet(int field) { return isSet[field]; }
+    public final java.time.Instant toInstant() { return java.time.Instant.ofEpochMilli(getTimeInMillis()); }
     public TimeZone getTimeZone() { return zone; }
 
     public void setTimeZone(TimeZone zone) {

@@ -156,8 +156,25 @@ public class GregorianCalendar extends Calendar {
         }
         long hour = latest(HOUR_OF_DAY, HOUR, AM_PM) == HOUR_OF_DAY ? fields[HOUR_OF_DAY] : fields[HOUR] + 12 * fields[AM_PM];
         long local = days * DAY + hour * 3600000 + fields[MINUTE] * 60000L + fields[SECOND] * 1000L + fields[MILLISECOND];
-        int offset = stamps[ZONE_OFFSET] > 1 ? fields[ZONE_OFFSET] + fields[DST_OFFSET] : getTimeZone().getOffset(local);
+        int offset = stamps[ZONE_OFFSET] > 1 ? fields[ZONE_OFFSET] + fields[DST_OFFSET] : ahead(local);
         time = local - offset;
+    }
+
+    /** How far a time of the clock is ahead. One that comes twice is the later one, and one that is left out is later as well. */
+    private int ahead(long local) {
+        TimeZone zone = getTimeZone();
+        int plain = zone.getRawOffset(), offset = zone.getOffset(local - plain);
+        return zone.getOffset(local - offset) == offset ? offset : plain;
+    }
+
+    public java.time.ZonedDateTime toZonedDateTime() { return java.time.ZonedDateTime.ofInstant(toInstant(), getTimeZone().toZoneId()); }
+
+    public static GregorianCalendar from(java.time.ZonedDateTime time) {
+        GregorianCalendar out = new GregorianCalendar(TimeZone.getTimeZone(time.getZone()));
+        out.setFirstDayOfWeek(MONDAY);
+        out.setMinimalDaysInFirstWeek(4);
+        out.setTimeInMillis(time.toInstant().toEpochMilli());
+        return out;
     }
 
     public void add(int field, int amount) {
@@ -170,7 +187,7 @@ public class GregorianCalendar extends Calendar {
             int day = Math.min(fields[DATE], daysInMonth(y, m));
             long millis = Math.floorMod(time + getTimeZone().getOffset(time), DAY);
             long local = day(y, m, day) * DAY + millis;
-            setTimeInMillis(local - getTimeZone().getOffset(local));
+            setTimeInMillis(local - ahead(local));
             return;
         }
         long unit;

@@ -55,4 +55,10 @@ public class Shader {
         out.set(local);
         return local != null && !local.isIdentity();
     }
+
+    static int[] ints(long[] colors) {
+        int[] out = new int[colors.length];
+        for (int i = 0; i < out.length; i++) out[i] = Color.toArgb(colors[i]);
+        return out;
+    }
 }

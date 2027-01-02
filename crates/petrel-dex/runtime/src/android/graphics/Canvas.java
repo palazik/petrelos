@@ -191,6 +191,8 @@ public class Canvas {
         return quickReject(box);
     }
 
+    public void drawColor(long color) { drawColor(Color.toArgb(color)); }
+    public void drawColor(long color, BlendMode mode) { drawColor(Color.toArgb(color), mode); }
     public void drawColor(int color) { Draw.color(petrel, color, 3); }
     public void drawColor(int color, PorterDuff.Mode mode) { Draw.color(petrel, color, mode.petrel); }
     public void drawColor(int color, BlendMode mode) { drawColor(color, mode.mode()); }

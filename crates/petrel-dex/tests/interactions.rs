@@ -161,6 +161,29 @@ fn stopwatch() {
     assert_eq!(phone.app.next_wake(), None);
 }
 
+/// A film goes on by itself, as often as the app wants, and then nothing moves any more.
+#[test]
+fn films() {
+    let mut phone = open!("Films");
+    phone.rest(1000);
+    for line in [
+        "24 16 image/gif",
+        "6 4",
+        "240 true true true true",
+        "24x16 true",
+        "size true",
+        "next after 40",
+        "next after 160",
+        "next after 240",
+        "next after 280",
+        "next after 400",
+        "over false false",
+    ] {
+        phone.has(line);
+    }
+    assert_eq!(phone.app.next_wake(), None);
+}
+
 #[test]
 fn target() {
     let mut phone = open!("Target");

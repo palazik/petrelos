@@ -456,6 +456,7 @@ impl Vm {
                             } else {
                                 &args[..count]
                             };
+                            self.called = method;
                             *result = attempt!(native(self, args));
                             pc += 3;
                             continue;
@@ -580,31 +581,51 @@ impl Vm {
                     attempt_init(self, class, stack, top)?;
                     continue;
                 }
-                Stop::Call(method, args) => {
-                    let m = &self.methods[method as usize];
-                    if args.len() != m.ins as usize {
-                        return Err("argument count".into());
-                    }
-                    if let Some(native) = m.native {
+                Stop::Call(mut method, mut args) => {
+                    // A native may ask for another method, which may be a native as well.
+                    let ended = loop {
+                        let m = &self.methods[method as usize];
+                        if args.len() != m.ins as usize {
+                            return Err("argument count".into());
+                        }
+                        if m.native.is_none()
+                            && m.code_at == 0
+                            && let Err(other) = self.load(method)
+                        {
+                            break Err(other);
+                        }
+                        let Some(native) = self.methods[method as usize].native else {
+                            self.save(pc + 3);
+                            break self.enter_method(method, &args, stack, top, 0);
+                        };
+                        self.called = method;
                         match native(self, &args) {
+                            Err(Stop::Call(other, more)) => (method, args) = (other, more),
                             Ok(value) => {
                                 *result = value;
                                 self.save(pc + 3);
-                                continue;
+                                break Ok(());
                             }
-                            Err(Stop::Wait(state)) => {
-                                self.save(pc + 3);
-                                *result = 0;
-                                return Ok(Ended::Rests(state));
-                            }
-                            Err(other) => Some(other),
+                            Err(other) => break Err(other),
                         }
-                    } else {
-                        self.save(pc + 3);
-                        match self.enter_method(method, &args, stack, top, 0) {
-                            Ok(()) => continue,
-                            Err(other) => Some(other),
+                    };
+                    match ended {
+                        Ok(()) => continue,
+                        Err(Stop::Wait(state)) => {
+                            self.save(pc + 3);
+                            *result = 0;
+                            return Ok(Ended::Rests(state));
                         }
+                        Err(Stop::Again(state)) => {
+                            self.save(pc);
+                            return Ok(Ended::Rests(state));
+                        }
+                        Err(Stop::Init(class)) => {
+                            self.save(pc);
+                            attempt_init(self, class, stack, top)?;
+                            continue;
+                        }
+                        Err(other) => Some(other),
                     }
                 }
                 other => Some(other),

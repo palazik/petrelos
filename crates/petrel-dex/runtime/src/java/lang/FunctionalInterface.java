@@ -1,4 +1,4 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package java.lang;
 
-public @interface FunctionalInterface {}
+@java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.RUNTIME) public @interface FunctionalInterface {}

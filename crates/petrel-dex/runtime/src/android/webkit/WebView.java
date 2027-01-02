@@ -361,6 +361,11 @@ public class WebView extends AbsoluteLayout {
     }
 
     public void clearMatches() { looked = ""; if (page.getText() instanceof Spannable) android.text.Selection.removeSelection((Spannable) page.getText()); }
+    /** Libraries look for more abilities behind this. There are none. */
+    static Object getFactory() { return new Object(); }
+    public static ClassLoader getWebViewClassLoader() { return ClassLoader.getSystemClassLoader(); }
+    public static android.content.pm.PackageInfo getCurrentWebViewPackage() { return null; }
+    public android.os.Looper getWebViewLooper() { return android.os.Looper.getMainLooper(); }
     public static String findAddress(String text) { return null; }
     public HitTestResult getHitTestResult() { return new HitTestResult(); }
     public void clearCache(boolean all) {}

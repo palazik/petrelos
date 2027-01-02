@@ -12,6 +12,7 @@ public final class Field extends AccessibleObject implements Member {
         this.number = number;
     }
 
+    java.lang.annotation.Annotation[] petrelMarks() { return petrel.Marks.of(owner, petrel.Marks.FIELD, number); }
     public Class<?> getDeclaringClass() { return owner; }
     public int petrelNumber() { return number; }
     public String getName() { return Members.fieldName(owner, number); }

@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package java.util;
 
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.zone.ZoneRules;
+
 /** A fixed distance to Greenwich. The rules of summer times are not known here. */
 public abstract class TimeZone implements java.io.Serializable, Cloneable {
     public static final int SHORT = 0;
@@ -38,11 +42,59 @@ public abstract class TimeZone implements java.io.Serializable, Cloneable {
             if (id.charAt(3) == '-') minutes = -minutes;
             return new SimpleTimeZone(minutes * 60000, "GMT" + text(minutes, true));
         }
-        if (id.equals(getDefault().id)) return chosen;
-        return new SimpleTimeZone(0, id.equals("UTC") || id.equals("Etc/UTC") ? id : "GMT");
+        if (id.equals(getDefault().id)) return (TimeZone) chosen.clone();
+        ZoneRules rules = id.equals("UTC") || id.equals("GMT") ? null : ZoneRules.petrelNamed(id);
+        return rules == null ? new SimpleTimeZone(0, id.equals("UTC") ? id : "GMT") : new Place(id, rules);
     }
 
-    public static String[] getAvailableIDs() { return new String[] {"UTC", "GMT", getDefault().id}; }
+    public static TimeZone getTimeZone(ZoneId zone) {
+        String id = zone.getId();
+        return getTimeZone(id.equals("Z") ? "UTC" : id.startsWith("+") || id.startsWith("-") ? "GMT" + id : id.startsWith("UTC") && id.length() > 3 ? "GMT" + id.substring(3) : id);
+    }
+
+    public ZoneId toZoneId() {
+        try {
+            return ZoneId.of(id);
+        } catch (java.time.DateTimeException e) {
+            return ZoneId.ofOffset("GMT", java.time.ZoneOffset.ofTotalSeconds(getRawOffset() / 1000));
+        }
+    }
+
+    public static String[] getAvailableIDs() { return ZoneRules.petrelNames().clone(); }
+
+    public static String[] getAvailableIDs(int offset) {
+        java.util.ArrayList<String> out = new java.util.ArrayList<>();
+        for (String id : ZoneRules.petrelNames()) {
+            if (getTimeZone(id).getRawOffset() == offset) out.add(id);
+        }
+        return out.toArray(new String[0]);
+    }
+
+    /** One that is known by its name. */
+    private static final class Place extends TimeZone {
+        private final ZoneRules rules;
+
+        Place(String id, ZoneRules rules) {
+            setID(id);
+            this.rules = rules;
+        }
+
+        public int getRawOffset() { return rules.getStandardOffset(Instant.ofEpochMilli(System.currentTimeMillis())).getTotalSeconds() * 1000; }
+        public void setRawOffset(int millis) { throw new UnsupportedOperationException(); }
+        public int getOffset(long time) { return rules.getOffset(Instant.ofEpochMilli(time)).getTotalSeconds() * 1000; }
+
+        public int getOffset(int era, int year, int month, int day, int weekday, int millis) {
+            long local = java.time.LocalDate.of(era == 0 ? 1 - year : year, month + 1, day).toEpochDay() * 86400000 + millis;
+            return getOffset(local - getRawOffset());
+        }
+
+        public boolean useDaylightTime() { return rules.nextTransition(Instant.ofEpochMilli(System.currentTimeMillis())) != null; }
+        public boolean observesDaylightTime() { return useDaylightTime(); }
+        public boolean inDaylightTime(Date date) { return rules.isDaylightSavings(Instant.ofEpochMilli(date.getTime())); }
+        public int getDSTSavings() { return useDaylightTime() ? 3600000 : 0; }
+        public Object clone() { return new Place(getID(), rules); }
+        public boolean hasSameRules(TimeZone other) { return other instanceof Place && rules.equals(((Place) other).rules); }
+    }
 
     public String getID() { return id; }
     public void setID(String id) { this.id = id; }

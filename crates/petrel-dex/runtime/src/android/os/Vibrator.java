@@ -15,5 +15,12 @@ public class Vibrator {
     }
 
     public void vibrate(VibrationEffect effect) { vibrate(effect.millis); }
+    public void vibrate(VibrationEffect effect, VibrationAttributes attributes) { vibrate(effect); }
+    public void vibrate(VibrationEffect effect, android.media.AudioAttributes attributes) { vibrate(effect); }
+    public int getId() { return 0; }
+    public int areAllEffectsSupported(int... effects) { return 0; }
+    public boolean areAllPrimitivesSupported(int... kinds) { return false; }
+    public boolean[] arePrimitivesSupported(int... kinds) { return new boolean[kinds.length]; }
+    public int[] getPrimitiveDurations(int... kinds) { return new int[kinds.length]; }
     public void cancel() {}
 }

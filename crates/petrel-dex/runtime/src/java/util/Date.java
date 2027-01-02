@@ -55,6 +55,15 @@ public class Date implements java.io.Serializable, Cloneable, Comparable<Date> {
     public int getHours() { return part(Calendar.HOUR_OF_DAY); }
     public int getMinutes() { return part(Calendar.MINUTE); }
     public int getSeconds() { return part(Calendar.SECOND); }
+    public static Date from(java.time.Instant instant) {
+        try {
+            return new Date(instant.toEpochMilli());
+        } catch (ArithmeticException e) {
+            throw new IllegalArgumentException(e);
+        }
+    }
+
+    public java.time.Instant toInstant() { return java.time.Instant.ofEpochMilli(time); }
     public int getTimezoneOffset() { return -TimeZone.getDefault().getOffset(time) / 60000; }
     public void setYear(int value) { setPart(Calendar.YEAR, value + 1900); }
     public void setMonth(int value) { setPart(Calendar.MONTH, value); }

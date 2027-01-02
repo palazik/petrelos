@@ -36,5 +36,5 @@ public final class Method extends Executable {
 
     public boolean isBridge() { return (Members.methodFlags(number) & 0x40) != 0; }
     public boolean isDefault() { return getDeclaringClass().isInterface() && !Modifier.isAbstract(getModifiers()); }
-    public Object getDefaultValue() { return null; }
+    public Object getDefaultValue() { return petrel.Marks.byDefault(getDeclaringClass(), this); }
 }

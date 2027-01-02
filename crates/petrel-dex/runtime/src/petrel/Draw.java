@@ -54,7 +54,11 @@ public final class Draw {
     public static native Peer newPicture(int width, int height, boolean opaque);
     public static native Peer copyPicture(Peer picture);
     public static native Peer readPicture(String name);
-    public static native Peer decodePicture(byte[] bytes, int start, int count);
+    public static native Peer decodePicture(byte[] bytes, int start, int count, int part);
+    public static native String aboutPicture(byte[] bytes, int start, int count, int[] found);
+    public static native Peer openFilm(byte[] bytes, int start, int count);
+    public static native int[] filmTimes(Peer film);
+    public static native Peer filmNext(Peer film);
     public static native int pictureWidth(Peer picture);
     public static native int pictureHeight(Peer picture);
     public static native long identity(Peer picture);

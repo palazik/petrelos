@@ -283,7 +283,7 @@ fn picture_native(name: &str) -> Option<Native> {
         // A picture from a file in the package, or nothing if it is of an unknown kind.
         "readPicture" => |vm, a| {
             let data = vm.apk.files.file(&vm.text(a[0])?);
-            match data.and_then(|data| crate::picture(&data)) {
+            match data.and_then(|data| crate::picture(&data, 1)) {
                 Ok(picture) => vm.peer(Own::Picture(picture)),
                 Err(text) => {
                     let name = vm.text(a[0])?;
@@ -292,14 +292,58 @@ fn picture_native(name: &str) -> Option<Native> {
                 }
             }
         },
+        // What kind of file it is, or nothing. Width, height, and whether it moves go into the numbers.
+        "aboutPicture" => |vm, a| {
+            let data = file(vm, a)?;
+            let Ok(about) = crate::about(&data) else {
+                return Ok(0);
+            };
+            let found = [about.width as i32, about.height as i32, about.moving.into()];
+            let Body::Ints(out) = vm.body(a[3])? else {
+                return Err(BAD.into());
+            };
+            out.get_mut(..3).ok_or(BAD)?.copy_from_slice(&found);
+            vm.string(about.kind)
+        },
         "decodePicture" => |vm, a| {
-            let bytes = vm.bytes(a[0])?;
-            let part = range(a[1], a[1].saturating_add(a[2]), bytes.len(), ARRAY)?;
-            let data: Vec<u8> = bytes[part].iter().map(|&b| b as u8).collect();
-            match crate::picture(&data) {
+            let data = file(vm, a)?;
+            match crate::picture(&data, a[3].max(1) as u32) {
                 Ok(picture) => vm.peer(Own::Picture(picture)),
-                Err(_) => Ok(0),
+                Err(text) => {
+                    vm.problem(format!("A picture was not read: {text}"));
+                    Ok(0)
+                }
             }
+        },
+        "openFilm" => |vm, a| match crate::film::film(file(vm, a)?) {
+            Ok(film) => vm.peer(Own::Film(film)),
+            Err(_) => Ok(0),
+        },
+        // For how long each picture is shown, and how often it all runs again.
+        "filmTimes" => |vm, a| {
+            let Own::Film(film) = vm.own(a[0])? else {
+                return Err(BAD.into());
+            };
+            let mut times = film.times().to_vec();
+            times.push(film.again());
+            let class = vm.class("[I")?;
+            vm.add(class, Body::Ints(times)).map(i64::from)
+        },
+        "filmNext" => |vm, a| {
+            let Own::Film(film) = vm.own_mut(a[0])? else {
+                return Err(BAD.into());
+            };
+            let (width, height) = film.size();
+            let Ok(pixels) = film.next() else {
+                return Ok(0);
+            };
+            let picture = Picture {
+                identity: picture_id(),
+                width,
+                height,
+                rgba: pixels.into(),
+            };
+            vm.peer(Own::Picture(picture))
         },
         "pictureWidth" => |vm, a| Ok(vm.picture(a[0])?.width.into()),
         "pictureHeight" => |vm, a| Ok(vm.picture(a[0])?.height.into()),
@@ -314,6 +358,13 @@ fn picture_native(name: &str) -> Option<Native> {
         },
         _ => return None,
     })
+}
+
+/// A part of an array of bytes: the array, where it starts, and how long it is.
+fn file(vm: &Vm, a: &[i64]) -> Out<Vec<u8>> {
+    let bytes = vm.bytes(a[0])?;
+    let part = range(a[1], a[1].saturating_add(a[2]), bytes.len(), ARRAY)?;
+    Ok(bytes[part].iter().map(|&b| b as u8).collect())
 }
 
 /// Copies colours between a picture and an array: the array, where it starts, how far its rows are

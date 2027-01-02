@@ -1,4 +1,4 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package java.lang.annotation;
 
-public @interface Documented {}
+@Retention(RetentionPolicy.RUNTIME) public @interface Documented {}

@@ -144,6 +144,8 @@ public class Paint {
     public Style getStyle() { return Style.values()[petrel[STYLE]]; }
     public void setStyle(Style style) { petrel[STYLE] = style.ordinal(); }
     public int getColor() { return petrel[COLOR]; }
+    public long getColorLong() { return Color.pack(getColor()); }
+    public void setColor(long color) { setColor(Color.toArgb(color)); }
     public void setColor(int color) { petrel[COLOR] = color; }
     public int getAlpha() { return petrel[COLOR] >>> 24; }
     public void setAlpha(int alpha) { petrel[COLOR] = petrel[COLOR] & 0xffffff | alpha << 24; }

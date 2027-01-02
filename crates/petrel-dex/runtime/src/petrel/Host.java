@@ -23,6 +23,9 @@ public final class Host {
     public static native long now();
     public static native long epoch();
     /** How many minutes the clock here is ahead of Greenwich. */
+    /** Names of time zones in lines, and the changes of one of them as `java.time.zone.ZoneRules` reads them. */
+    public static native String zones();
+    public static native String zone(String name);
     public static native int ahead();
     public static native long nanos();
 

@@ -37,6 +37,7 @@ public class TypedArray implements AutoCloseable {
         return kind < 0 ? TypedValue.TYPE_NULL : kind;
     }
 
+    /** Also if it was set to `@empty`, which is counted but is no value. */
     private boolean known(int index) {
         int kind = data[index * WIDTH];
         return kind > 0 || kind == 0 && data[index * WIDTH + 1] == 1;
@@ -216,15 +217,15 @@ public class TypedArray implements AutoCloseable {
     }
 
     public boolean getValue(int index, TypedValue out) {
-        if (!known(index)) return false;
+        if (kind(index) == TypedValue.TYPE_NULL) return false;
         out.setTo(value(index));
         if (out.type == TypedValue.TYPE_STRING) out.string = getText(index);
         return true;
     }
 
     public int getType(int index) { return kind(index); }
-    public boolean hasValue(int index) { return known(index); }
-    public boolean hasValueOrEmpty(int index) { return data[index * WIDTH] >= 0; }
+    public boolean hasValue(int index) { return kind(index) != TypedValue.TYPE_NULL; }
+    public boolean hasValueOrEmpty(int index) { return known(index); }
 
     public TypedValue peekValue(int index) {
         TypedValue out = new TypedValue();

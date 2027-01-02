@@ -300,7 +300,9 @@ fn main() -> Result<()> {
         Store::default(),
         Box::new(Font),
     )?;
-    app.log();
+    for line in app.log() {
+        eprintln!("log {line}");
+    }
     let mut output = "frame.png".to_string();
     let mut now = 0;
     // How long the frames took that changed something, in milliseconds.

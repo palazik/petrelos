@@ -1,0 +1,336 @@
+to 
+size 0
+stream true
+from true
+from true
+from true
+to mQ==
+size 4
+stream true
+from true
+from true
+from true
+to GDQ=
+size 4
+stream true
+from true
+from true
+from true
+to WpTJ
+size 4
+stream true
+from true
+from true
+from true
+to OQt3Ag
+size 6
+stream true
+from true
+from true
+from true
+to CdMqWV0=
+size 8
+stream true
+from true
+from true
+from true
+to QfSz5ZJH
+size 8
+stream true
+from true
+from true
+from true
+to BRlLtV3Ksw==
+size 12
+stream true
+from true
+from true
+from true
+to oUfh8+mO~6B7ff65A~v+eT2fzt~UrIC400V~5cTKrxZv~wu3OpPsb~ZeJApOlE~sx0HBebI~txz4vfyX~xpZpMFiy~Lt0UefGV~MpfhyCFB~pqRtmTZM~9GGzF8mf~7mFMxadL~Ap+PgU44~2TmVtpSq~IVCEeJHX~Xajd3cRk~NK/rUHga
+size java.lang.IllegalArgumentException: Output byte array is too small for encoding all input bytes
+stream true
+from java.lang.IllegalArgumentException: Illegal base64 character 7e
+from java.lang.IllegalArgumentException: Illegal base64 character 2b
+from true
+to s6PzcH6reUcLo8iFtmxJmADaZBoipCDumYnsmFkB5BbJw4-_euIqAKQXTGS1FE3GmDHC1en4x9yxw6J22gPFxTR92HKLI0JzFJ626bsP9fQRGgIcmgFoqYEY
+size java.lang.IllegalArgumentException: Output byte array is too small for encoding all input bytes
+stream true
+from java.lang.IllegalArgumentException: Illegal base64 character 2d
+from true
+from false
+to CTlaMhMBjr3iMrabRj3/6UxzupyZYMgLaiFMx7Bn+QKVsBgKmOuo/Om/ioGbAfVSnrwg76zU2VphZllarF5QXNY=
+size java.lang.IllegalArgumentException: Output byte array is too small for encoding all input bytes
+stream true
+from true
+from java.lang.IllegalArgumentException: Illegal base64 character 2f
+from true
+to 2vLOcUGaZRJQD8vBguHvMHIcjVf87oDu_QetQWVTVYW3YxVXgoJmJR3ppZIqCFdBODQMaX-pgv3y4eAx7vxjalkLlLPt5wv-t8bo0piPSdhnuDMcljEOVs8gGU31HNbq7AlYudcuy1NBjhNKI92E3EN8slE=
+size java.lang.IllegalArgumentException: Output byte array is too small for encoding all input bytes
+stream true
+from java.lang.IllegalArgumentException: Illegal base64 character 5f
+from true
+from java.lang.IllegalArgumentException: Input byte array has wrong 4-byte ending unit
+to ZCTnvTOi4GNuvbvB1Yb51tbJPiIKXQEQJhq6XJdvfQeyu8Z5h4xi1DMoGcw=
+size java.lang.IllegalArgumentException: Output byte array is too small for encoding all input bytes
+stream true
+from true
+from true
+from true
+to AbJIR+r6~jrv+QeG+~WMmTb3BX~AZhzbQCJ~Y6fy8MAL~4w==
+size java.lang.IllegalArgumentException: Output byte array is too small for encoding all input bytes
+stream true
+from java.lang.IllegalArgumentException: Illegal base64 character 7e
+from java.lang.IllegalArgumentException: Illegal base64 character 2b
+from true
+to SSpY58xXkcdYIY9rigzVbZ14_3J7-QtksKhLVJHB9YQPf43AJmIZnw4zrxecZolGUCRCTMiULbW5z98U04BiAQjWu9K1SMBuc4dmhHsKXPn5WQjV702MfEaMwAhm4cRmYw2PSbhicGiDIW16rChvMqo2VapoTg-FBw
+size java.lang.IllegalArgumentException: Output byte array is too small for encoding all input bytes
+stream true
+from java.lang.IllegalArgumentException: Illegal base64 character 5f
+from true
+from false
+to Nk0DhoBV1mnAOszI678j/5pbHG7+Wu7Tb+eNfjY9NvT330bw8kIN2K8P9Vymr4kRos6YPFFqYqI1rjvn70cM0QSbzhUISDIaWLw0lYCazznBam+0VItie9M=
+size java.lang.IllegalArgumentException: Output byte array is too small for encoding all input bytes
+stream true
+from true
+from java.lang.IllegalArgumentException: Illegal base64 character 2f
+from true
+to HNde0VBLecrKKBc2zpjcx5rgfinPG6c0CmBRy2awRi7k-ApxaxudTpUFiysdu33i8UZ_9N1ObWdcJ3MI11tE52SJbYyP3cQJ
+size java.lang.IllegalArgumentException: Output byte array is too small for encoding all input bytes
+stream true
+from java.lang.IllegalArgumentException: Illegal base64 character 2d
+from true
+from false
+to qlzRZDI70zNvA7VikZ/uktImLWqH3pqDBsw4ww4Yv3roRdp96pEsvMjq8k0zhM09U2qmep5TkG2t|RIAu81lFL/6eZCFL
+size java.lang.IllegalArgumentException: Output byte array is too small for encoding all input bytes
+stream true
+from java.lang.IllegalArgumentException: Illegal base64 character d
+from java.lang.IllegalArgumentException: Illegal base64 character 2f
+from true
+to EQvIzEum~KMfeESKT~difDup6N~GCdGsqZU~rd83foFJ~117AaNhP~HuzZlQ==
+size java.lang.IllegalArgumentException: Output byte array is too small for encoding all input bytes
+stream true
+from java.lang.IllegalArgumentException: Illegal base64 character 7e
+from java.lang.IllegalArgumentException: Illegal base64 character 7e
+from true
+to 5oSI8LRJghjQfkeEB6idNY35lmUVZQo3JBlbmRm39aaXnCyuXShNjN0atVx6xiJPtcoxpKz_-MMr4RHLceJBFrcrqITIMyjNZOb0EMcqZM5ju5eiZSSs-vOouY-qYDAMiAuDT6ViW7KQjVeX
+size java.lang.IllegalArgumentException: Output byte array is too small for encoding all input bytes
+stream true
+from java.lang.IllegalArgumentException: Illegal base64 character 5f
+from true
+from false
+to UhMVF+FvyPexMEV6688PJt4=
+size 24
+stream true
+from true
+from java.lang.IllegalArgumentException: Illegal base64 character 2b
+from true
+to P9u6Jir3A04QuorICQRDno0OW7g=
+size 28
+stream true
+from true
+from true
+from true
+to pJUwXQ7/KG6FW0MqeiNl/4Pd6rWIbAvjI/n2khxHIPNXcYwaEDk/CCfOt/QTD2DpYegzKUyTXZkG|4vl00JGUAYltjgJxmOUmIWnot25h5ou2yGMpCcWthjjgspgVdKWvXynJ+PUt9eEh68uno64TDmKG|HfS1xWCxtOo=
+size java.lang.IllegalArgumentException: Output byte array is too small for encoding all input bytes
+stream true
+from java.lang.IllegalArgumentException: Illegal base64 character d
+from java.lang.IllegalArgumentException: Illegal base64 character 2f
+from true
+to FKfLwucx~MfkJfjy8~8ecYPZgp~+8QN9cFR~5WI9/yip~aNZ0GhvH~k/A=
+size java.lang.IllegalArgumentException: Output byte array is too small for encoding all input bytes
+stream true
+from java.lang.IllegalArgumentException: Illegal base64 character 7e
+from java.lang.IllegalArgumentException: Illegal base64 character 7e
+from true
+to Olz1ZQ
+size 6
+stream true
+from true
+from true
+from true
+yt_p|t java.lang.IllegalArgumentException: Illegal base64 character 5f
+yt_p|t java.lang.IllegalArgumentException: Illegal base64 character a
+yt_p|t [-54, -38, 109]
+~s java.lang.IllegalArgumentException: Illegal base64 character 7e
+~s java.lang.IllegalArgumentException: Illegal base64 character 7e
+~s java.lang.IllegalArgumentException: Last unit does not have enough valid bits
+_jjdCun_= java.lang.IllegalArgumentException: Illegal base64 character 5f
+_jjdCun_= java.lang.IllegalArgumentException: Input byte array has wrong 4-byte ending unit
+_jjdCun_= java.lang.IllegalArgumentException: Input byte array has wrong 4-byte ending unit
+uvi= [-70, -8]
+uvi= [-70, -8]
+uvi= [-70, -8]
+hemBvq= java.lang.IllegalArgumentException: Input byte array has wrong 4-byte ending unit
+hemBvq= java.lang.IllegalArgumentException: Input byte array has wrong 4-byte ending unit
+hemBvq= java.lang.IllegalArgumentException: Input byte array has wrong 4-byte ending unit
+BCfmwv_ms java.lang.IllegalArgumentException: Illegal base64 character 5f
+BCfmwv_ms java.lang.IllegalArgumentException: Last unit does not have enough valid bits
+BCfmwv_ms [4, 39, -26, -62, -7, -84]
+axj= [107, 24]
+axj= [107, 24]
+axj= [107, 24]
+gz [-125]
+gz [-125]
+gz [-125]
+ofA [-95, -16]
+ofA [-95, -16]
+ofA [-95, -16]
+ojw+xk/== java.lang.IllegalArgumentException: Input byte array has incorrect ending byte at 8
+ojw+xk/== java.lang.IllegalArgumentException: Illegal base64 character 2b
+ojw+xk/== [-94, 60, 62, -58, 79]
++f==f java.lang.IllegalArgumentException: Input byte array has incorrect ending byte at 4
++f==f java.lang.IllegalArgumentException: Illegal base64 character 2b
++f==f java.lang.IllegalArgumentException: Input byte array has incorrect ending byte at 5
+wkj =hbg= java.lang.IllegalArgumentException: Illegal base64 character 20
+wkj =hbg= java.lang.IllegalArgumentException: Illegal base64 character 20
+wkj =hbg= java.lang.IllegalArgumentException: Input byte array has incorrect ending byte at 6
+h/yahrz_x java.lang.IllegalArgumentException: Illegal base64 character 5f
+h/yahrz_x java.lang.IllegalArgumentException: Illegal base64 character 2f
+h/yahrz_x [-121, -4, -102, -122, -68, -15]
+B= java.lang.IllegalArgumentException: Last unit does not have enough valid bits
+B= java.lang.IllegalArgumentException: Last unit does not have enough valid bits
+B= java.lang.IllegalArgumentException: Last unit does not have enough valid bits
+lbivzfp= [-107, -72, -81, -51, -6]
+lbivzfp= [-107, -72, -81, -51, -6]
+lbivzfp= [-107, -72, -81, -51, -6]
+~qrn= java.lang.IllegalArgumentException: Illegal base64 character 7e
+~qrn= java.lang.IllegalArgumentException: Illegal base64 character 7e
+~qrn= [-86, -71]
+qajldr [-87, -88, -27, 118]
+qajldr [-87, -88, -27, 118]
+qajldr [-87, -88, -27, 118]
+Bs= java.lang.IllegalArgumentException: Input byte array has wrong 4-byte ending unit
+Bs= java.lang.IllegalArgumentException: Input byte array has wrong 4-byte ending unit
+Bs= java.lang.IllegalArgumentException: Input byte array has wrong 4-byte ending unit
+ikllkwwn [-118, 73, 101, -109, 12, 39]
+ikllkwwn [-118, 73, 101, -109, 12, 39]
+ikllkwwn [-118, 73, 101, -109, 12, 39]
+ doaAhf_= java.lang.IllegalArgumentException: Illegal base64 character 20
+ doaAhf_= java.lang.IllegalArgumentException: Illegal base64 character 20
+ doaAhf_= java.lang.IllegalArgumentException: Input byte array has wrong 4-byte ending unit
+=l java.lang.IllegalArgumentException: Input byte array has wrong 4-byte ending unit
+=l java.lang.IllegalArgumentException: Input byte array has wrong 4-byte ending unit
+=l java.lang.IllegalArgumentException: Input byte array has wrong 4-byte ending unit
+pip= [-90, 42]
+pip= [-90, 42]
+pip= [-90, 42]
+ []
+ []
+ []
+iao== java.lang.IllegalArgumentException: Input byte array has incorrect ending byte at 4
+iao== java.lang.IllegalArgumentException: Input byte array has incorrect ending byte at 4
+iao== [-119, -86]
+ []
+ []
+ []
+ []
+ []
+ []
+v/p=a java.lang.IllegalArgumentException: Input byte array has incorrect ending byte at 4
+v/p=a java.lang.IllegalArgumentException: Illegal base64 character 2f
+v/p=a java.lang.IllegalArgumentException: Input byte array has incorrect ending byte at 5
+= java.lang.IllegalArgumentException: Input byte[] should at least have 2 bytes for base64 bytes
+= java.lang.IllegalArgumentException: Input byte[] should at least have 2 bytes for base64 bytes
+= java.lang.IllegalArgumentException: Input byte array has wrong 4-byte ending unit
+qm [-86]
+qm [-86]
+qm [-86]
+|ii=Cjikl= java.lang.IllegalArgumentException: Illegal base64 character a
+|ii=Cjikl= java.lang.IllegalArgumentException: Illegal base64 character a
+|ii=Cjikl= java.lang.IllegalArgumentException: Input byte array has wrong 4-byte ending unit
+/9ujro= java.lang.IllegalArgumentException: Input byte array has wrong 4-byte ending unit
+/9ujro= java.lang.IllegalArgumentException: Illegal base64 character 2f
+/9ujro= java.lang.IllegalArgumentException: Input byte array has wrong 4-byte ending unit
+= java.lang.IllegalArgumentException: Input byte[] should at least have 2 bytes for base64 bytes
+= java.lang.IllegalArgumentException: Input byte[] should at least have 2 bytes for base64 bytes
+= java.lang.IllegalArgumentException: Input byte array has wrong 4-byte ending unit
+pmvzsyk [-90, 107, -13, -77, 41]
+pmvzsyk [-90, 107, -13, -77, 41]
+pmvzsyk [-90, 107, -13, -77, 41]
+ode [-95, -41]
+ode [-95, -41]
+ode [-95, -41]
+m java.lang.IllegalArgumentException: Input byte[] should at least have 2 bytes for base64 bytes
+m java.lang.IllegalArgumentException: Input byte[] should at least have 2 bytes for base64 bytes
+m java.lang.IllegalArgumentException: Last unit does not have enough valid bits
+ar-C9x java.lang.IllegalArgumentException: Illegal base64 character 2d
+ar-C9x [106, -65, -126, -9]
+ar-C9x java.lang.IllegalArgumentException: Last unit does not have enough valid bits
+vkfaq java.lang.IllegalArgumentException: Last unit does not have enough valid bits
+vkfaq java.lang.IllegalArgumentException: Last unit does not have enough valid bits
+vkfaq java.lang.IllegalArgumentException: Last unit does not have enough valid bits
+yyyC~ |_e= java.lang.IllegalArgumentException: Illegal base64 character 7e
+yyyC~ |_e= java.lang.IllegalArgumentException: Illegal base64 character 7e
+yyyC~ |_e= java.lang.IllegalArgumentException: Last unit does not have enough valid bits
+fxchAdf= [127, 23, 33, 1, -41]
+fxchAdf= [127, 23, 33, 1, -41]
+fxchAdf= [127, 23, 33, 1, -41]
++up [-6, -22]
++up java.lang.IllegalArgumentException: Illegal base64 character 2b
++up [-6, -22]
+lz= java.lang.IllegalArgumentException: Input byte array has wrong 4-byte ending unit
+lz= java.lang.IllegalArgumentException: Input byte array has wrong 4-byte ending unit
+lz= java.lang.IllegalArgumentException: Input byte array has wrong 4-byte ending unit
+uk=nixk java.lang.IllegalArgumentException: Input byte array has wrong 4-byte ending unit
+uk=nixk java.lang.IllegalArgumentException: Input byte array has wrong 4-byte ending unit
+uk=nixk java.lang.IllegalArgumentException: Input byte array has wrong 4-byte ending unit
+t-b/k_h java.lang.IllegalArgumentException: Illegal base64 character 2d
+t-b/k_h java.lang.IllegalArgumentException: Illegal base64 character 2f
+t-b/k_h java.lang.IllegalArgumentException: Last unit does not have enough valid bits
+|iBznlq java.lang.IllegalArgumentException: Illegal base64 character a
+|iBznlq java.lang.IllegalArgumentException: Illegal base64 character a
+|iBznlq [-120, 28, -25, -106]
+vv [-66]
+vv [-66]
+vv [-66]
+kz [-109]
+kz [-109]
+kz [-109]
+uAkztu [-72, 9, 51, -74]
+uAkztu [-72, 9, 51, -74]
+uAkztu [-72, 9, 51, -74]
+ c java.lang.IllegalArgumentException: Illegal base64 character 20
+ c java.lang.IllegalArgumentException: Illegal base64 character 20
+ c java.lang.IllegalArgumentException: Last unit does not have enough valid bits
+iwqf~w= java.lang.IllegalArgumentException: Illegal base64 character 7e
+iwqf~w= java.lang.IllegalArgumentException: Illegal base64 character 7e
+iwqf~w= java.lang.IllegalArgumentException: Last unit does not have enough valid bits
+ []
+ []
+ []
+pyao= java.lang.IllegalArgumentException: Input byte array has wrong 4-byte ending unit
+pyao= java.lang.IllegalArgumentException: Input byte array has wrong 4-byte ending unit
+pyao= java.lang.IllegalArgumentException: Input byte array has wrong 4-byte ending unit
+hjxaopAd= java.lang.IllegalArgumentException: Input byte array has wrong 4-byte ending unit
+hjxaopAd= java.lang.IllegalArgumentException: Input byte array has wrong 4-byte ending unit
+hjxaopAd= java.lang.IllegalArgumentException: Input byte array has wrong 4-byte ending unit
+|kzmx+-mh= java.lang.IllegalArgumentException: Illegal base64 character a
+|kzmx+-mh= java.lang.IllegalArgumentException: Illegal base64 character a
+|kzmx+-mh= [-109, 57, -79, -6, 104]
+p/ [-89]
+p/ java.lang.IllegalArgumentException: Illegal base64 character 2f
+p/ [-89]
+gdB-x java.lang.IllegalArgumentException: Illegal base64 character 2d
+gdB-x java.lang.IllegalArgumentException: Last unit does not have enough valid bits
+gdB-x [-127, -48, 113]
+xnvvCq-zj java.lang.IllegalArgumentException: Illegal base64 character 2d
+xnvvCq-zj java.lang.IllegalArgumentException: Last unit does not have enough valid bits
+xnvvCq-zj [-58, 123, -17, 10, -84, -29]
+fxa=q= java.lang.IllegalArgumentException: Input byte array has incorrect ending byte at 4
+fxa=q= java.lang.IllegalArgumentException: Input byte array has incorrect ending byte at 4
+fxa=q= java.lang.IllegalArgumentException: Input byte array has incorrect ending byte at 5
+ []
+ []
+ []
+kpkxC= java.lang.IllegalArgumentException: Last unit does not have enough valid bits
+kpkxC= java.lang.IllegalArgumentException: Last unit does not have enough valid bits
+kpkxC= java.lang.IllegalArgumentException: Last unit does not have enough valid bits
+a9_uht=bs java.lang.IllegalArgumentException: Illegal base64 character 5f
+a9_uht=bs java.lang.IllegalArgumentException: Input byte array has wrong 4-byte ending unit
+a9_uht=bs java.lang.IllegalArgumentException: Last unit does not have enough valid bits
+read hello world
+read hello world!
+read hello w
+read A
+read 
+line java.lang.IllegalArgumentException: Illegal base64 line separator character 0x41

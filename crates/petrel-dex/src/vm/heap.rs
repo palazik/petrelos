@@ -29,6 +29,7 @@ pub(super) enum Own {
     Pattern(Arc<regex::Pattern>),
     Theme(Box<native::resources::Theme>),
     Zip(native::zip::Zip),
+    Film(Box<dyn crate::film::Film>),
 }
 
 pub(super) struct Obj {
@@ -49,6 +50,7 @@ impl Body {
             Self::Refs(v) => v.capacity() * 4,
             Self::Own(own) => match &**own {
                 Own::Picture(p) => p.rgba.len(),
+                Own::Film(film) => film.weight(),
                 Own::Path(path) => path.size(),
                 Own::Canvas(canvas) => canvas.size(),
                 Own::Pattern(pattern) => pattern.size(),

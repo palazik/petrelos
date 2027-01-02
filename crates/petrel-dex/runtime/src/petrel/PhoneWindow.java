@@ -48,7 +48,7 @@ public final class PhoneWindow extends Window implements Menus.Callback {
 
     public PhoneWindow(Context context) {
         super(context);
-        inflater = LayoutInflater.from(context).cloneInContext(context);
+        inflater = LayoutInflater.from(context);
     }
 
     /** The view at the top of the window. It asks the owner first, and then its children. */

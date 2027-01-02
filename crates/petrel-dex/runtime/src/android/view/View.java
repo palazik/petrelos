@@ -1759,7 +1759,7 @@ public class View implements Drawable.Callback, KeyEvent.Callback, Accessibility
                 more.waiting = null;
             }
             if (more.later != null) {
-                for (Runnable one : more.later) root.handler.post(one);
+                for (Runnable one : more.later) root.post(one);
                 more.later = null;
             }
         }
@@ -1844,7 +1844,12 @@ public class View implements Drawable.Callback, KeyEvent.Callback, Accessibility
     public boolean post(Runnable task) { return postDelayed(task, 0); }
 
     public boolean postDelayed(Runnable task, long delay) {
-        if (root != null) return root.handler.postDelayed(task, delay);
+        ViewRoot root = this.root;
+        if (root != null && delay > 0) return root.handler.postDelayed(task, delay);
+        if (root != null) {
+            root.post(task);
+            return true;
+        }
         if (more().later == null) more.later = new ArrayList<>(2);
         more.later.add(delay <= 0 ? task : () -> postDelayed(task, delay));
         return true;
@@ -1856,7 +1861,7 @@ public class View implements Drawable.Callback, KeyEvent.Callback, Accessibility
     public boolean removeCallbacks(Runnable task) {
         if (task == null) return true;
         if (root != null) {
-            root.handler.removeCallbacks(task);
+            root.forget(task);
             Choreographer.getInstance().petrelRemove(task);
         }
         if (more != null && more.later != null) more.later.remove(task);
@@ -2448,6 +2453,26 @@ public class View implements Drawable.Callback, KeyEvent.Callback, Accessibility
     public int getImportantForAutofill() { return IMPORTANT_FOR_AUTOFILL_AUTO; }
     public final boolean isImportantForAutofill() { return false; }
     public int getAutofillType() { return AUTOFILL_TYPE_NONE; }
+    public final android.view.autofill.AutofillId getAutofillId() {
+        if (autofillId == null) autofillId = new android.view.autofill.AutofillId(generateViewId());
+        return autofillId;
+    }
+
+    private android.view.autofill.AutofillId autofillId;
+
+    public void setAutofillId(android.view.autofill.AutofillId id) { autofillId = id; }
+    public android.view.autofill.AutofillValue getAutofillValue() { return null; }
+    public void autofill(android.view.autofill.AutofillValue value) {}
+    public void dispatchProvideAutofillStructure(ViewStructure structure, int flags) { onProvideAutofillStructure(structure, flags); }
+    public void onProvideAutofillStructure(ViewStructure structure, int flags) {}
+    public void onProvideAutofillVirtualStructure(ViewStructure structure, int flags) {}
+    public void dispatchProvideStructure(ViewStructure structure) { onProvideStructure(structure); }
+    public void onProvideStructure(ViewStructure structure) {}
+    public void onProvideVirtualStructure(ViewStructure structure) {}
+    public final android.view.contentcapture.ContentCaptureSession getContentCaptureSession() { return null; }
+    public void setContentCaptureSession(android.view.contentcapture.ContentCaptureSession session) {}
+    public void setFrameContentVelocity(float pixels) {}
+    public float getFrameContentVelocity() { return -1; }
     public void setImportantForContentCapture(int mode) {}
     public int getImportantForContentCapture() { return 0; }
     public final boolean isImportantForContentCapture() { return false; }

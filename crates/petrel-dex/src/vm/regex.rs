@@ -628,6 +628,8 @@ fn letter(c: u32, case: bool) -> Node {
 fn property(name: &str) -> Read<Set> {
     let ascii = |sets: Vec<Set>| Set::Any(sets);
     let (upper, lower) = (Set::Range(65, 90), Set::Range(97, 122));
+    // `script=Latin`, `sc=Latin` and `IsLatin` are the same.
+    let name = name.split_once('=').map_or(name, |(_, of)| of);
     let name = name.strip_prefix("Is").unwrap_or(name);
     Ok(match name {
         "Lower" => lower,
@@ -662,15 +664,48 @@ fn property(name: &str) -> Read<Set> {
             Set::Range(0x20a0, 0x20cf),
             Set::Range(0x2100, 0x2bff),
         ]),
-        "Latin" | "LATIN" => ascii(vec![upper, lower, Set::Range(0xc0, 0x24f)]),
-        "Cyrillic" | "InCyrillic" | "CYRILLIC" => Set::Range(0x400, 0x52f),
-        "Greek" | "InGreek" => Set::Range(0x370, 0x3ff),
-        "Han" | "InCJKUnifiedIdeographs" => ascii(vec![
+        "Latin" | "LATIN" | "Latn" => ascii(vec![upper, lower, Set::Range(0xc0, 0x24f)]),
+        "Cyrillic" | "InCyrillic" | "CYRILLIC" | "Cyrl" => Set::Range(0x400, 0x52f),
+        "Greek" | "InGreek" | "GREEK" | "Grek" => Set::Range(0x370, 0x3ff),
+        "Han" | "HAN" | "Hani" | "Ideographic" | "InCJKUnifiedIdeographs" => ascii(vec![
             Set::Range(0x3400, 0x9fff),
             Set::Range(0x20000, 0x2ffff),
         ]),
-        "Arabic" | "InArabic" => Set::Range(0x600, 0x6ff),
-        "Hebrew" | "InHebrew" => Set::Range(0x590, 0x5ff),
+        "Arabic" | "InArabic" | "ARABIC" | "Arab" => ascii(vec![
+            Set::Range(0x600, 0x6ff),
+            Set::Range(0x750, 0x77f),
+            Set::Range(0x8a0, 0x8ff),
+            Set::Range(0xfb50, 0xfdff),
+            Set::Range(0xfe70, 0xfefc),
+        ]),
+        "Hiragana" | "InHiragana" | "HIRAGANA" | "Hira" => Set::Range(0x3041, 0x309f),
+        "Katakana" | "InKatakana" | "KATAKANA" | "Kana" => ascii(vec![
+            Set::Range(0x30a1, 0x30ff),
+            Set::Range(0x31f0, 0x31ff),
+            Set::Range(0xff66, 0xff9d),
+        ]),
+        "Hangul" | "HANGUL" | "Hang" => ascii(vec![
+            Set::Range(0x1100, 0x11ff),
+            Set::Range(0x3131, 0x318e),
+            Set::Range(0xac00, 0xd7a3),
+        ]),
+        "InHangulSyllables" => Set::Range(0xac00, 0xd7af),
+        "Thai" | "InThai" | "THAI" => Set::Range(0xe01, 0xe5b),
+        "Devanagari" | "InDevanagari" | "DEVANAGARI" | "Deva" => Set::Range(0x900, 0x97f),
+        "Armenian" | "InArmenian" | "ARMENIAN" => Set::Range(0x531, 0x58f),
+        "Georgian" | "InGeorgian" | "GEORGIAN" => Set::Range(0x10a0, 0x10ff),
+        "InBasicLatin" | "InBasic_Latin" | "InBASIC_LATIN" => Set::Range(0, 127),
+        "InLatin1Supplement" | "InLatin-1Supplement" => Set::Range(0x80, 0xff),
+        "InGeneralPunctuation" => Set::Range(0x2000, 0x206f),
+        "InEmoticons" => Set::Range(0x1f600, 0x1f64f),
+        "Emoji_Presentation" | "Extended_Pictographic" | "EMOJI_PRESENTATION" => ascii(vec![
+            Set::Range(0x231a, 0x231b),
+            Set::Range(0x2600, 0x27bf),
+            Set::Range(0x2b50, 0x2b55),
+            Set::Range(0x1f1e6, 0x1f1ff),
+            Set::Range(0x1f300, 0x1faff),
+        ]),
+        "Hebrew" | "InHebrew" | "HEBREW" | "Hebr" => Set::Range(0x590, 0x5ff),
         _ => return Err(format!("the pattern has an unknown kind of letters {name}")),
     })
 }

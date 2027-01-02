@@ -171,6 +171,12 @@ public final class Bitmap implements android.os.Parcelable {
 
     public int getWidth() { return width; }
     public int getHeight() { return height; }
+    public ColorSpace getColorSpace() { return config == Config.ALPHA_8 ? null : ColorSpace.get(ColorSpace.Named.SRGB); }
+    public void setColorSpace(ColorSpace space) { if (space == null) throw new NullPointerException("The colorSpace cannot be set to null"); }
+    public static Bitmap createBitmap(int width, int height, Config config, boolean alpha, ColorSpace space) { return createBitmap(width, height, config); }
+    public static Bitmap createBitmap(android.util.DisplayMetrics metrics, int width, int height, Config config, boolean alpha, ColorSpace space) { return createBitmap(width, height, config); }
+    public static Bitmap createBitmap(android.util.DisplayMetrics metrics, int width, int height, Config config, boolean alpha) { return createBitmap(width, height, config); }
+    public Color getColor(int x, int y) { return Color.valueOf(getPixel(x, y)); }
     public Config getConfig() { return config; }
     public void setConfig(Config config) {}
     public boolean isMutable() { return mutable; }

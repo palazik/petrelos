@@ -532,7 +532,7 @@ impl Vm {
 }
 
 impl Class {
-    fn empty(name: Name) -> Self {
+    pub(super) fn empty(name: Name) -> Self {
         Self {
             name,
             sup: 0,

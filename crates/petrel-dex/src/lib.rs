@@ -4,6 +4,7 @@
 #![forbid(unsafe_code)]
 mod archive;
 mod dex;
+mod film;
 mod image;
 mod manifest;
 mod net;
@@ -20,7 +21,7 @@ pub use store::Store;
 pub use vm::app::{App, Clock, Draw, Measure, Outline, Screen, Touch, draw_icon};
 pub use wish::{Document, Opened, Wish};
 
-use image::{encode, picture, picture_id};
+use image::{about, encode, picture, picture_id};
 
 pub type Error = String;
 type Result<T> = std::result::Result<T, Error>;

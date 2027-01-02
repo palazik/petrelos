@@ -193,6 +193,7 @@ public final class Settings {
             SHOW_BATTERY_PERCENT = "status_bar_show_battery_percent",
             SCREEN_FLASH_NOTIFICATION = "screen_flash_notification",
             SCREEN_FLASH_NOTIFICATION_COLOR = "screen_flash_notification_color_global", BLUETOOTH_ON = "bluetooth_on";
+        public static final Uri DEFAULT_RINGTONE_URI = getUriFor(RINGTONE), DEFAULT_NOTIFICATION_URI = getUriFor(NOTIFICATION_SOUND), DEFAULT_ALARM_ALERT_URI = getUriFor(ALARM_ALERT);
         public static boolean canWrite(Context context) { return false; }
         public static final int SCREEN_BRIGHTNESS_MODE_MANUAL = 0, SCREEN_BRIGHTNESS_MODE_AUTOMATIC = 1;
         private System() {}

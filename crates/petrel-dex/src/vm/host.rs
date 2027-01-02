@@ -142,7 +142,8 @@ impl Host {
             opens: String::new(),
             draws_icon: false,
             icon: None,
-            log: None,
+            // Otherwise it begins when somebody asks for it first.
+            log: std::env::var_os("LOG").map(|_| vec![]),
             nanos: 0,
         })
     }

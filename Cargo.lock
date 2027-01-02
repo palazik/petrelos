@@ -1462,10 +1462,12 @@ name = "petrel-dex"
 version = "0.0.1"
 dependencies = [
  "aes",
+ "image-webp",
  "miniz_oxide 0.8.9",
  "png",
  "sha1",
  "sha2",
+ "zune-jpeg",
 ]
 
 [[package]]

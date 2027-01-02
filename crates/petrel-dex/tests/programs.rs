@@ -37,6 +37,18 @@ fn java_says_what_a_real_jdk_says() {
             include_bytes!("apps/Scripts.apk"),
             include_str!("apps/Scripts.txt"),
         ),
+        (
+            include_bytes!("apps/Codes.apk"),
+            include_str!("apps/Codes.txt"),
+        ),
+        (
+            include_bytes!("apps/Times.apk"),
+            include_str!("apps/Times.txt"),
+        ),
+        (
+            include_bytes!("apps/Mirrors.apk"),
+            include_str!("apps/Mirrors.txt"),
+        ),
     ] {
         let said = run(apk).unwrap().problems().join("\n");
         for (ours, real) in said.lines().zip(text.lines()) {

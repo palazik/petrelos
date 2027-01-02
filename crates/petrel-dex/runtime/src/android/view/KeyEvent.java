@@ -316,4 +316,13 @@ public class KeyEvent extends InputEvent {
     }
 
     public String toString() { return "KeyEvent { action=" + (action == 0 ? "ACTION_DOWN" : "ACTION_UP") + ", keyCode=" + keyCodeToString(code) + ", repeatCount=" + repeat + " }"; }
+
+    public boolean getKeyData(KeyCharacterMap.KeyData out) {
+        out.displayLabel = getDisplayLabel();
+        out.number = getNumber();
+        if (out.displayLabel == 0) return false;
+        out.meta[0] = (char) getUnicodeChar(0);
+        out.meta[1] = (char) getUnicodeChar(META_SHIFT_ON);
+        return true;
+    }
 }

@@ -119,12 +119,12 @@ public final class Math {
         return nextUp(v) - v;
     }
 
-    private static ArithmeticException tooLarge() {
-        return new ArithmeticException("overflow");
+    private static ArithmeticException tooLarge(boolean wide) {
+        return new ArithmeticException(wide ? "long overflow" : "integer overflow");
     }
 
     public static int toIntExact(long v) {
-        if (v != (int) v) throw tooLarge();
+        if (v != (int) v) throw tooLarge(false);
         return (int) v;
     }
 
@@ -136,19 +136,19 @@ public final class Math {
 
     public static long addExact(long a, long b) {
         long sum = a + b;
-        if (((a ^ sum) & (b ^ sum)) < 0) throw tooLarge();
+        if (((a ^ sum) & (b ^ sum)) < 0) throw tooLarge(true);
         return sum;
     }
 
     public static long subtractExact(long a, long b) {
         long rest = a - b;
-        if (((a ^ b) & (a ^ rest)) < 0) throw tooLarge();
+        if (((a ^ b) & (a ^ rest)) < 0) throw tooLarge(true);
         return rest;
     }
 
     public static long multiplyExact(long a, long b) {
         long all = a * b;
-        if (a != 0 && (all / a != b || a == -1 && b == Long.MIN_VALUE)) throw tooLarge();
+        if (a != 0 && (all / a != b || a == -1 && b == Long.MIN_VALUE)) throw tooLarge(true);
         return all;
     }
 

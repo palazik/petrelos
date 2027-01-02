@@ -10,6 +10,20 @@ public class KeyCharacterMap {
         public UnavailableException(String text) { super(text); }
     }
 
+    public static class KeyData {
+        public static final int META_LENGTH = 4;
+        public char displayLabel, number;
+        public char[] meta = new char[META_LENGTH];
+    }
+
+    /** A letter with the sign that was typed before it, or 0. */
+    public static int getDeadChar(int sign, int letter) {
+        int mark = "`\u00b4^~\u00a8\u00af\u02d8\u02da\u00b8".indexOf(sign);
+        if (mark < 0) return 0;
+        String one = java.text.Normalizer.normalize("" + (char) letter + "\u0300\u0301\u0302\u0303\u0308\u0304\u0306\u030a\u0327".charAt(mark), java.text.Normalizer.Form.NFC);
+        return one.length() == 1 ? one.charAt(0) : 0;
+    }
+
     public static KeyCharacterMap load(int device) { return new KeyCharacterMap(); }
     public int get(int code, int meta) { return new KeyEvent(0, 0, 0, code, 0, meta).getUnicodeChar(); }
     public char getNumber(int code) { return new KeyEvent(0, code).getNumber(); }

@@ -59,6 +59,12 @@ public final class URI implements Comparable<URI>, java.io.Serializable {
     public boolean isAbsolute() { return scheme != null; }
     public boolean isOpaque() { return path == null; }
 
+    public String getRawUserInfo() {
+        String all = getRawAuthority();
+        int at = all == null ? -1 : all.lastIndexOf('@');
+        return at < 0 ? null : all.substring(0, at);
+    }
+
     public String getUserInfo() {
         int at = authority == null ? -1 : authority.lastIndexOf('@');
         return at < 0 ? null : decode(authority.substring(0, at));

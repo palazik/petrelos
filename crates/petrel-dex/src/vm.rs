@@ -130,6 +130,8 @@ pub struct Vm {
     host: Host,
     /// Methods that were looked up by the class of an object: class, method, and what it has instead.
     chosen: Vec<(Id, u32, u32)>,
+    /// The method whose native was called last.
+    called: u32,
     /// Classes that the natives need often.
     known: Known,
 }
@@ -201,6 +203,7 @@ impl Vm {
             ticking: false,
             host,
             chosen: vec![(0, 0, 0); 1024],
+            called: 0,
             known: Known::default(),
         };
         vm.heap.due = 12 << 20;

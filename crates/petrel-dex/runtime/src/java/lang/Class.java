@@ -9,6 +9,7 @@ import java.lang.reflect.Modifier;
 import java.lang.reflect.Type;
 import java.lang.reflect.TypeVariable;
 import java.util.ArrayList;
+import petrel.Marks;
 import petrel.Members;
 
 /** A class as an object. All that is known about it is asked from the machine. */
@@ -46,15 +47,24 @@ public final class Class<T> implements java.io.Serializable, Type, java.lang.ref
         return (isInterface() ? "interface " : isPrimitive() ? "" : "class ") + getName();
     }
 
-    public int getModifiers() { return flags() & 0xffff & ~0x20; }
+    public int getModifiers() {
+        if (isArray()) {
+            Class<?> part = this;
+            while (part.isArray()) part = part.part();
+            return part.getModifiers() & 7 | Modifier.FINAL | Modifier.ABSTRACT;
+        }
+        int source = Marks.innerFlags(this);
+        return (source < 0 ? flags() : source) & 0xffff & ~0x20;
+    }
+
     public boolean isArray() { return part() != null; }
     public boolean isPrimitive() { return descriptor().length() == 1; }
     public boolean isInterface() { return (flags() & Modifier.INTERFACE) != 0; }
     public boolean isEnum() { return (flags() & 0x4000) != 0 && getSuperclass() == Enum.class; }
     public boolean isAnnotation() { return (flags() & 0x2000) != 0; }
     public boolean isSynthetic() { return (flags() & 0x1000) != 0; }
-    public boolean isAnonymousClass() { return getSimpleName().isEmpty(); }
-    public boolean isLocalClass() { return false; }
+    public boolean isAnonymousClass() { return "".equals(Marks.innerName(this)); }
+    public boolean isLocalClass() { return Marks.around(this) instanceof java.lang.reflect.Executable && !isAnonymousClass(); }
     public boolean isMemberClass() { return getDeclaringClass() != null; }
     public Class<?> getComponentType() { return part(); }
     public Class<? super T> getSuperclass() { return isInterface() || isPrimitive() ? null : above(); }
@@ -71,16 +81,20 @@ public final class Class<T> implements java.io.Serializable, Type, java.lang.ref
 
     public String getSimpleName() {
         if (isArray()) return part().getSimpleName() + "[]";
-        String name = getName();
-        name = name.substring(name.lastIndexOf('.') + 1);
-        name = name.substring(name.lastIndexOf('$') + 1);
-        int i = 0;
-        while (i < name.length() && Character.isDigit(name.charAt(i))) i++;
-        return name.substring(i);
+        String name = Marks.innerName(this);
+        return name != null ? name : getName().substring(getName().lastIndexOf('.') + 1);
     }
 
     public String getCanonicalName() {
-        return isArray() ? part().getCanonicalName() + "[]" : getName().replace('$', '.');
+        if (isArray()) {
+            String part = part().getCanonicalName();
+            return part == null ? null : part + "[]";
+        }
+        String inner = Marks.innerName(this);
+        if (inner == null) return getName();
+        Object around = Marks.around(this);
+        String outer = around instanceof Class ? ((Class<?>) around).getCanonicalName() : null;
+        return inner.isEmpty() || outer == null ? null : outer + "." + inner;
     }
 
     public String getTypeName() {
@@ -88,22 +102,23 @@ public final class Class<T> implements java.io.Serializable, Type, java.lang.ref
     }
 
     public Class<?> getDeclaringClass() {
-        String name = getName();
-        int mark = name.lastIndexOf('$');
-        if (mark <= 0) return null;
-        try {
-            return forName(name.substring(0, mark), false, null);
-        } catch (ClassNotFoundException e) {
-            return null;
-        }
+        Object around = Marks.around(this);
+        return around instanceof Class && !isAnonymousClass() ? (Class<?>) around : null;
     }
 
     public Class<?> getEnclosingClass() {
-        return getDeclaringClass();
+        Object around = Marks.around(this);
+        return around instanceof java.lang.reflect.Executable ? ((java.lang.reflect.Executable) around).getDeclaringClass() : (Class<?>) around;
     }
 
     public Method getEnclosingMethod() {
-        return null;
+        Object around = Marks.around(this);
+        return around instanceof Method ? (Method) around : null;
+    }
+
+    public Constructor<?> getEnclosingConstructor() {
+        Object around = Marks.around(this);
+        return around instanceof Constructor ? (Constructor<?>) around : null;
     }
 
     @SuppressWarnings("unchecked")
@@ -260,13 +275,22 @@ public final class Class<T> implements java.io.Serializable, Type, java.lang.ref
         return Members.variables(this);
     }
 
-    public Annotation[] getAnnotations() { return new Annotation[0]; }
-    public Annotation[] getDeclaredAnnotations() { return new Annotation[0]; }
-    public <A extends Annotation> A getAnnotation(Class<A> type) { return null; }
-    public boolean isAnnotationPresent(Class<? extends Annotation> type) { return false; }
+    public Annotation[] getAnnotations() { return Marks.all(this); }
+    public Annotation[] getDeclaredAnnotations() { return Marks.own(this); }
+    public <A extends Annotation> A getAnnotation(Class<A> type) { return java.lang.reflect.AnnotatedElement.petrelFind(Marks.all(this), type); }
+    public boolean isAnnotationPresent(Class<? extends Annotation> type) { return getAnnotation(type) != null; }
 
-    public Class<?>[] getDeclaredClasses() { return new Class<?>[0]; }
-    public Class<?>[] getClasses() { return new Class<?>[0]; }
+    public Class<?>[] getDeclaredClasses() { return Marks.members(this); }
+
+    public Class<?>[] getClasses() {
+        ArrayList<Class<?>> all = new ArrayList<>();
+        for (Class<?> next = this; next != null; next = next.getSuperclass()) {
+            for (Class<?> member : next.getDeclaredClasses()) {
+                if (Modifier.isPublic(member.getModifiers())) all.add(member);
+            }
+        }
+        return all.toArray(new Class<?>[0]);
+    }
 
     public java.io.InputStream getResourceAsStream(String name) {
         if (!name.startsWith("/")) name = getPackageName().replace('.', '/') + "/" + name;

@@ -44,6 +44,13 @@ pub(crate) struct Dex {
     shapes: Vec<OnceLock<Name>>,
 }
 
+/// Writes a text with its length, counted as Java counts.
+fn lettered(out: &mut String, text: &str) {
+    out.push_str(&text.encode_utf16().count().to_string());
+    out.push(':');
+    out.push_str(text);
+}
+
 /// A member of a class, as its definition lists it.
 pub(crate) struct Member {
     pub index: usize,
@@ -321,32 +328,33 @@ impl Dex {
         })
     }
 
-    /// The source signature of a class, a field or a method, from its annotations. `kind` is 0 for the
-    /// class itself, 1 for a field and 2 for a method.
-    pub fn signature(&self, def: &ClassDef, kind: usize, index: usize) -> Result<String> {
+    /// Where the annotations of something are, 0 if it has none. `kind` is 0 for the class itself, 1 for a
+    /// field, 2 for a method and 3 for the parameters of a method.
+    fn annotated(&self, def: &ClassDef, kind: usize, index: usize) -> Result<usize> {
         let b = &self.data[..];
         let dir = def.annotations;
         if dir == 0 {
-            return Ok(String::new());
+            return Ok(0);
         }
-        let set = if kind == 0 {
-            b.int(dir)?
-        } else {
-            let fields = b.int(dir + 4)?;
-            let (from, count) = if kind == 1 {
-                (dir + 16, fields)
-            } else {
-                (dir + 16 + 8 * fields, b.int(dir + 8)?)
-            };
-            let mut found = 0;
-            for i in 0..count {
-                if b.int(from + 8 * i)? == index {
-                    found = b.int(from + 8 * i + 4)?;
-                    break;
-                }
+        if kind == 0 {
+            return b.int(dir);
+        }
+        let mut from = dir + 16;
+        for before in 1..kind {
+            from += 8 * b.int(dir + 4 * before)?;
+        }
+        for i in 0..b.int(dir + 4 * kind)? {
+            if b.int(from + 8 * i)? == index {
+                return b.int(from + 8 * i + 4);
             }
-            found
-        };
+        }
+        Ok(0)
+    }
+
+    /// The source signature of a class, a field or a method, from its annotations.
+    pub fn signature(&self, def: &ClassDef, kind: usize, index: usize) -> Result<String> {
+        let b = &self.data[..];
+        let set = self.annotated(def, kind, index)?;
         if set == 0 {
             return Ok(String::new());
         }
@@ -371,6 +379,128 @@ impl Dex {
             return Ok(out);
         }
         Ok(String::new())
+    }
+
+    /// All annotations of something, as a text that `petrel.Marks` reads. `seen` is 1 for those of the app
+    /// and 2 for those that the compiler made for the machine.
+    pub fn annotations(
+        &self,
+        def: &ClassDef,
+        kind: usize,
+        index: usize,
+        seen: u8,
+    ) -> Result<String> {
+        let b = &self.data[..];
+        let at = self.annotated(def, kind, index)?;
+        let mut out = String::new();
+        if at == 0 {
+            return Ok(out);
+        }
+        if kind != 3 {
+            self.annotation_set(at, seen, &mut out)?;
+            return Ok(out);
+        }
+        let count = b.int(at)?.min(256);
+        for i in 0..count {
+            out.push('[');
+            match b.int(at + 4 + 4 * i)? {
+                0 => {}
+                set => self.annotation_set(set, seen, &mut out)?,
+            }
+            out.push(']');
+        }
+        Ok(out)
+    }
+
+    fn annotation_set(&self, set: usize, seen: u8, out: &mut String) -> Result<()> {
+        let b = &self.data[..];
+        for i in 0..b.int(set)? {
+            let mut p = b.int(set + 4 + 4 * i)?;
+            if b.byte(p)? == seen {
+                p += 1;
+                self.annotation(&mut p, out, 0)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn annotation(&self, p: &mut usize, out: &mut String, depth: usize) -> Result<()> {
+        let b = &self.data[..];
+        out.push('@');
+        lettered(out, &self.ty(leb(b, p, false)?)?);
+        for _ in 0..leb(b, p, false)? {
+            out.push('=');
+            lettered(out, &self.text(leb(b, p, false)?)?);
+            self.written(p, out, depth + 1)?;
+        }
+        out.push(';');
+        Ok(())
+    }
+
+    /// Writes one value. Each begins with the letter of its kind.
+    fn written(&self, p: &mut usize, out: &mut String, depth: usize) -> Result<()> {
+        if depth > 32 || out.len() > 1 << 20 {
+            return Err(BAD.into());
+        }
+        let b = &self.data[..];
+        let head = b.byte(*p)?;
+        let kind = head & 31;
+        match kind {
+            28 => {
+                *p += 1;
+                out.push('[');
+                for _ in 0..leb(b, p, false)? {
+                    self.written(p, out, depth + 1)?;
+                }
+                out.push(']');
+            }
+            29 => {
+                *p += 1;
+                self.annotation(p, out, depth)?;
+            }
+            // Fields, methods and the values of an enum.
+            21 | 22 | 25..=27 => {
+                let bytes = b.part(*p + 1, usize::from(head >> 5) + 1)?;
+                *p += 1 + bytes.len();
+                let bytes = bytes.iter().rev();
+                let index = bytes.fold(0usize, |all, &byte| all << 8 | usize::from(byte));
+                let (owner, name, ty) = match kind {
+                    25 | 27 => self.field(index)?,
+                    26 => self.method(index)?,
+                    _ => return Err(BAD.into()),
+                };
+                out.push(if kind == 26 { 'm' } else { 'e' });
+                for part in [&owner, &name, &ty] {
+                    lettered(out, part);
+                }
+            }
+            _ => match self.constant(p)? {
+                Constant::Number(_) if kind == 30 => out.push('N'),
+                Constant::Number(n) => {
+                    let letter = match kind {
+                        0 => 'B',
+                        2 => 'S',
+                        3 => 'C',
+                        4 => 'I',
+                        6 => 'J',
+                        16 => 'F',
+                        17 => 'D',
+                        _ => 'Z',
+                    };
+                    out.push(letter);
+                    lettered(out, &n.to_string());
+                }
+                Constant::Text(i) => {
+                    out.push('s');
+                    lettered(out, &self.text(i)?);
+                }
+                Constant::Type(i) => {
+                    out.push('c');
+                    lettered(out, &self.ty(i)?);
+                }
+            },
+        }
+        Ok(())
     }
 
     /// The code of a method, checked from its first to its last instruction.

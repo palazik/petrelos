@@ -270,7 +270,7 @@ impl Reader<'_> {
         if value.kind != kind::STRING || name.ends_with(".xml") {
             return;
         }
-        match self.files.file(&name).and_then(|data| picture(&data)) {
+        match self.files.file(&name).and_then(|data| picture(&data, 1)) {
             Ok(icon) => self.info.icon = Some(icon),
             Err(why) => self.problems.push(format!("icon {name}: {why}")),
         }

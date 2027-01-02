@@ -347,6 +347,17 @@ public class Resources {
             WeakReference<Drawable.ConstantState> held = PICTURES.get(path);
             Drawable.ConstantState known = held == null ? null : held.get();
             if (known != null) return known.newDrawable(this);
+            if (id != 0 && (path.endsWith(".gif") || path.endsWith(".webp"))) {
+                byte[] bytes = Host.packed(path);
+                int[] about = new int[3];
+                if (bytes != null && petrel.Draw.aboutPicture(bytes, 0, bytes.length, about) != null && about[2] != 0) {
+                    try {
+                        return android.graphics.ImageDecoder.decodeDrawable(android.graphics.ImageDecoder.createSource(this, id));
+                    } catch (java.io.IOException e) {
+                        // Then it is shown as a still one below, if it can be read at all.
+                    }
+                }
+            }
             Peer pixels = petrel.Draw.readPicture(path);
             if (pixels == null) throw new NotFoundException("File " + path + " from drawable resource ID " + hex(id));
             int density = 0, target = metrics.densityDpi;

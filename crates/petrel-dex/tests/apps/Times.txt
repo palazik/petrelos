@@ -1,0 +1,78 @@
+2024-02-29 2025-02-28 2025-02-28 2023-12-31 THURSDAY true 29
+DateTimeException: Invalid date 'February 29' as '2023' is not a leap year
+DateTimeException: Invalid date 'APRIL 31'
+DateTimeException: Invalid value for MonthOfYear (valid values 1 - 12): 13
+P24Y29D 19782 3
+2024-02-23 2024-03-07 2024-02-05 2024-12-31
+23:59:30 00:00:30 23:00 12:00 01:02:03.000004 86370
+PT1H2M5.005S PT-1.5S PT25H57M4.5S PT-11H-59M-30S PT6H51M25.714285714S
+DateTimeParseException: Text cannot be parsed to a Duration
+P1Y2M25D P-1M
+2024-03-31T03:30+02:00[Europe/Berlin] 2024-10-27T02:30+02:00[Europe/Berlin] 2024-10-27T02:30+01:00[Europe/Berlin]
+Transition[Gap at 2050-03-27T02:00+01:00 to +02:00] Transition[Gap at 1980-04-06T02:00+01:00 to +02:00] true
+ZoneRulesException: Unknown time-zone ID: Europe/Nowhere
+DateTimeException: Invalid ID for region-based ZoneId, invalid format: a b
+DateTimeException: Zone offset hours not in valid range: value 19 is not in the range -18 to 18
+2023-11-14T22:13:20.123Z 2023-12-31T22:00:00Z +1000000000-12-31T23:59:59.999999999Z -1000000000-01-01T00:00:00Z 1970-01-01T00:00:00.000000001Z
+DateTimeParseException: Text '2024-1-5' could not be parsed at index 5
+DateTimeParseException: Text '2024-01-05T10:15:30.5x' could not be parsed, unparsed text found at index 21
+DateTimeParseException: Text '32/01/2024' could not be parsed: Invalid value for DayOfMonth (valid values 1 - 28/31): 32
+DateTimeParseException: Text '31/02/2024' could not be parsed: Invalid date 'FEBRUARY 31'
+00:00
+19:05
+IllegalArgumentException: Unknown pattern letter: b
+UnsupportedTemporalTypeException: Unsupported field: DayOfMonth
+Fri, 5 Jan 2024 03:04:05 +0200 2024-01-05T03:04:05Z
+2024-W09-4 2024-060 20240229 2024-02-29 2024-02-29
+Thursday, February 29, 2024
+February 29, 2024
+Feb 29, 2024
+2/29/24
+Feb 29, 2024, 3:04 PM
+MayMonDECEMBERMONDAY29
+2024-12-31 2024-02-29 2025-02 2023-02-28 2000
+WeekFields[SUNDAY,1] WeekFields[MONDAY,4] 9 1 2460370
+2023-11-14T23:13:20 2023-11-15T04:13:20+01:00[Europe/Berlin] 2023-11-14 1700000000000 2023-11-14T22:13:00Z
+2023-11-14T22:13:20Z 5000 1719828000000
+Value(YearOfEra,4,19,EXCEEDS_PAD)'-'Value(MonthOfYear,2)['-'Value(DayOfMonth,2)][' 'Value(HourOfDay,2)':'Value(MinuteOfHour,2)]
+2024-05-01
+ParseCaseSensitive(false)(Value(Year,4,10,EXCEEDS_PAD)'-'Value(MonthOfYear,2)'-'Value(DayOfMonth,2))'T'(Value(HourOfDay,2)':'Value(MinuteOfHour,2)[':'Value(SecondOfMinute,2)[Fraction(NanoOfSecond,0,9,DecimalPoint)]]) ParseCaseSensitive(false)(ParseCaseSensitive(false)(Value(Year,4,10,EXCEEDS_PAD)'-'Value(MonthOfYear,2)'-'Value(DayOfMonth,2))'T'(Value(HourOfDay,2)':'Value(MinuteOfHour,2)[':'Value(SecondOfMinute,2)[Fraction(NanoOfSecond,0,9,DecimalPoint)]]))ParseStrict(false)Offset(+HH:MM:ss,'Z')ParseStrict(true)
+yyyy-MM-dd HH:mm:ss.SSS: Value(YearOfEra,4,19,EXCEEDS_PAD)'-'Value(MonthOfYear,2)'-'Value(DayOfMonth,2)' 'Value(HourOfDay,2)':'Value(MinuteOfHour,2)':'Value(SecondOfMinute,2)'.'Fraction(NanoOfSecond,3,3)
+EEE, d MMM uuuu: Text(DayOfWeek,SHORT)','' 'Value(DayOfMonth)' 'Text(MonthOfYear,SHORT)' 'Value(Year,4,19,EXCEEDS_PAD)
+EEEE dd MMMM yy: Text(DayOfWeek)' 'Value(DayOfMonth,2)' 'Text(MonthOfYear)' 'ReducedValue(YearOfEra,2,2,2000-01-01)
+h:mm a: Value(ClockHourOfAmPm)':'Value(MinuteOfHour,2)' 'Text(AmPmOfDay,SHORT)
+hh:mm:ss a: Value(ClockHourOfAmPm,2)':'Value(MinuteOfHour,2)':'Value(SecondOfMinute,2)' 'Text(AmPmOfDay,SHORT)
+KK:k:kk: Value(HourOfAmPm,2)':'Value(ClockHourOfDay)':'Value(ClockHourOfDay,2)
+D DDD: Value(DayOfYear)' 'Value(DayOfYear,3)
+G y: Text(Era,SHORT)' 'Value(YearOfEra)
+GGGG yyyyy: Text(Era)' 'Value(YearOfEra,5,19,EXCEEDS_PAD)
+QQQ q QQ QQQQ: Text(QuarterOfYear,SHORT)' 'Value(QuarterOfYear)' 'Value(QuarterOfYear,2)' 'Text(QuarterOfYear)
+w ww W YYYY YY: Localized(WeekOfWeekBasedYear,1)' 'Localized(WeekOfWeekBasedYear,2)' 'Localized(WeekOfMonth,1)' 'Localized(WeekBasedYear,4,19,EXCEEDS_PAD)' 'Localized(ReducedValue(WeekBasedYear,2,2,2000-01-01))
+e c eee ccc: Localized(DayOfWeek,1)' 'Localized(DayOfWeek,1)' 'Text(DayOfWeek,SHORT)' 'Text(DayOfWeek,SHORT_STANDALONE)
+MMMMM EEEEE: Text(MonthOfYear,NARROW)' 'Text(DayOfWeek,NARROW)
+n N A: Value(NanoOfSecond,1,19,NOT_NEGATIVE)' 'Value(NanoOfDay,1,19,NOT_NEGATIVE)' 'Value(MilliOfDay,1,19,NOT_NEGATIVE)
+SSSSSS: Fraction(NanoOfSecond,6,6)
+ppppd|pppH: Pad(Value(DayOfMonth),4)'|'Pad(Value(HourOfDay),3)
+'it''s' yyyy: 'it''s'' 'Value(YearOfEra,4,19,EXCEEDS_PAD)
+XXX xxx ZZZZZ Z x X XXXXX: Offset(+HH:MM,'Z')' 'Offset(+HH:MM,'+00:00')' 'Offset(+HH:MM:ss,'Z')' 'Offset(+HHMM,'+0000')' 'Offset(+HHmm,'+00')' 'Offset(+HHmm,'Z')' 'Offset(+HH:MM:ss,'Z')
+O OOOO: LocalizedOffset(SHORT)' 'LocalizedOffset(FULL)
+VV: ZoneId()
+[VV][XXX] uuuu: [ZoneId()][Offset(+HH:MM,'Z')]' 'Value(Year,4,19,EXCEEDS_PAD)
+L LL LLL LLLL: Value(MonthOfYear)' 'Value(MonthOfYear,2)' 'Text(MonthOfYear,SHORT_STANDALONE)' 'Text(MonthOfYear,FULL_STANDALONE)
+F: Value(AlignedWeekOfMonth)
+yyyyMMddHHmmssSSS: Value(YearOfEra,4,19,EXCEEDS_PAD)Value(MonthOfYear,2)Value(DayOfMonth,2)Value(HourOfDay,2)Value(MinuteOfHour,2)Value(SecondOfMinute,2)Fraction(NanoOfSecond,3,3)
+u'-W'w: Value(Year)'-W'Localized(WeekOfWeekBasedYear,1)
+g: Value(ModifiedJulianDay)
+{Year=2024},ISO
+America/New_York-18000000truetrueAmerica/New_YorkGMTGMT+03:00
+1710048600000 0
+1730608200000 3600000
+1710052200000 1
+1730615400000 0
+1710055800000 3
+1730619000000 0
+1710055800000 3
+1730622600000 0
+1710059400000 4
+1730626200000 0
+until 500 -1405590114

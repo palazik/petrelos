@@ -18,11 +18,11 @@ public class Modifier {
     public static boolean isAbstract(int flags) { return (flags & ABSTRACT) != 0; }
 
     public static String toString(int flags) {
-        String[] names = {"public", "private", "protected", "static", "final", "synchronized", "volatile",
-            "transient", "native", "interface", "abstract"};
+        int[] order = {PUBLIC, PROTECTED, PRIVATE, ABSTRACT, STATIC, FINAL, TRANSIENT, VOLATILE, SYNCHRONIZED, NATIVE, STRICT, INTERFACE};
+        String[] names = {"public", "protected", "private", "abstract", "static", "final", "transient", "volatile", "synchronized", "native", "strictfp", "interface"};
         StringBuilder out = new StringBuilder();
         for (int i = 0; i < names.length; i++) {
-            if ((flags & 1 << i) != 0) out.append(out.length() > 0 ? " " : "").append(names[i]);
+            if ((flags & order[i]) != 0) out.append(out.length() > 0 ? " " : "").append(names[i]);
         }
         return out.toString();
     }

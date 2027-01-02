@@ -109,6 +109,13 @@ public class Arrays {
         System.arraycopy(from, 0, items, start, count);
     }
 
+    @SuppressWarnings({"unchecked", "rawtypes"}) public static int binarySearch(Object[] items, int start, int end, Object key) { return binarySearch(items, start, end, key, (Comparator) Comparator.naturalOrder()); }
+
+    public static <T> int binarySearch(T[] items, int start, int end, T key, Comparator<? super T> order) {
+        int at = Collections.binarySearch(asList(items).subList(start, end), key, order);
+        return at < 0 ? at - start : at + start;
+    }
+
     public static int binarySearch(Object[] items, Object key) {
         return Collections.binarySearch(asList(items), key, null);
     }

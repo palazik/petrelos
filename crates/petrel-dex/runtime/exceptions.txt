@@ -87,8 +87,6 @@ java.security.NoSuchAlgorithmException java.security.GeneralSecurityException
 java.security.InvalidKeyException java.security.GeneralSecurityException
 java.security.KeyManagementException java.security.GeneralSecurityException
 java.security.KeyStoreException java.security.GeneralSecurityException
-java.time.DateTimeException java.lang.RuntimeException
-java.time.format.DateTimeParseException java.time.DateTimeException
 org.json.JSONException java.lang.Exception
 org.xmlpull.v1.XmlPullParserException java.lang.Exception
 javax.xml.parsers.ParserConfigurationException java.lang.Exception

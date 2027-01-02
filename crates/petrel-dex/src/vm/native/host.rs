@@ -51,6 +51,16 @@ impl Vm {
     }
 }
 
+/// Made by `runtime/zones.py`, which says what it means.
+fn zones() -> &'static str {
+    static ZONES: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    ZONES.get_or_init(|| {
+        let text = miniz_oxide::inflate::decompress_to_vec(include_bytes!("../../zones.bin"));
+        let text = text.ok().and_then(|text| String::from_utf8(text).ok());
+        text.unwrap_or_default()
+    })
+}
+
 pub(super) fn find(name: &str) -> Option<Native> {
     world(name)
         .or_else(|| settings(name))
@@ -133,6 +143,20 @@ fn world(name: &str) -> Option<Native> {
         "ticking" => |vm, _| Ok(vm.ticking.into()),
         "now" => |vm, _| Ok(vm.clock()),
         "epoch" => |vm, _| Ok(vm.host.clock.epoch_ms.saturating_add(vm.clock())),
+        // Names of time zones, and what is known about one of them: 0 if nothing.
+        "zones" => |vm, _| {
+            let lines = zones().lines().filter_map(|line| line.split_once('\t'));
+            let names: Vec<_> = lines.flat_map(|(names, _)| names.split(' ')).collect();
+            vm.string(&names.join("\n"))
+        },
+        "zone" => |vm, a| {
+            let name = vm.text(a[0])?;
+            let mut lines = zones().lines().filter_map(|line| line.split_once('\t'));
+            match lines.find(|(names, _)| names.split(' ').any(|own| *own == *name)) {
+                Some((_, changes)) => vm.string(changes),
+                None => Ok(0),
+            }
+        },
         "ahead" => |vm, _| Ok(vm.host.clock.ahead.into()),
         "nanos" => |vm, _| {
             let now = vm.clock().saturating_mul(1_000_000);
@@ -263,7 +287,7 @@ fn world(name: &str) -> Option<Native> {
         },
         // Something did not work, and the app goes on.
         "problem" => |vm, a| {
-            let text = vm.text(a[0])?.chars().take(4000).collect();
+            let text = vm.text(a[0])?.chars().take(16_000).collect();
             vm.problem(text);
             Ok(0)
         },

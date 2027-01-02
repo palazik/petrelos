@@ -34,13 +34,22 @@ public class MediaPlayer {
 
     private OnErrorListener errors;
     private OnCompletionListener completion;
+    /** From `create`: it is ready, but what it plays cannot be heard, so it is over at once. */
+    private boolean silent;
+
+    private static MediaPlayer silent() {
+        android.util.Log.w("MediaPlayer", "PetrelOS cannot play sound yet");
+        MediaPlayer out = new MediaPlayer();
+        out.silent = true;
+        return out;
+    }
 
     public MediaPlayer() {}
     public MediaPlayer(Context context) {}
-    public static MediaPlayer create(Context context, int id) { return null; }
-    public static MediaPlayer create(Context context, int id, AudioAttributes attributes, int session) { return null; }
-    public static MediaPlayer create(Context context, Uri uri) { return null; }
-    public static MediaPlayer create(Context context, Uri uri, SurfaceHolder holder) { return null; }
+    public static MediaPlayer create(Context context, int id) { return silent(); }
+    public static MediaPlayer create(Context context, int id, AudioAttributes attributes, int session) { return silent(); }
+    public static MediaPlayer create(Context context, Uri uri) { return silent(); }
+    public static MediaPlayer create(Context context, Uri uri, SurfaceHolder holder) { return silent(); }
     public void setDataSource(String path) throws IOException {}
     public void setDataSource(FileDescriptor file) throws IOException {}
     public void setDataSource(FileDescriptor file, long from, long length) throws IOException {}
@@ -48,7 +57,7 @@ public class MediaPlayer {
     public void setDataSource(MediaDataSource source) {}
     public void setDataSource(Context context, Uri uri) throws IOException {}
     public void setDataSource(Context context, Uri uri, Map<String, String> headers) throws IOException {}
-    public void prepare() throws IOException { throw new IOException("PetrelOS cannot play sound yet"); }
+    public void prepare() throws IOException { if (!silent) throw new IOException("PetrelOS cannot play sound yet"); }
 
     public void prepareAsync() {
         new Handler(Looper.myLooper() == null ? Looper.getMainLooper() : Looper.myLooper()).post(() -> {
@@ -57,11 +66,18 @@ public class MediaPlayer {
     }
 
     private static IllegalStateException early() { return new IllegalStateException("The player is not prepared"); }
-    public void start() { throw early(); }
-    public void stop() { throw early(); }
-    public void pause() { throw early(); }
-    public void seekTo(int at) { throw early(); }
-    public void seekTo(long at, int mode) { throw early(); }
+
+    public void start() {
+        if (!silent) throw early();
+        new Handler(Looper.myLooper() == null ? Looper.getMainLooper() : Looper.myLooper()).post(() -> {
+            if (completion != null) completion.onCompletion(this);
+        });
+    }
+
+    public void stop() { if (!silent) throw early(); }
+    public void pause() { if (!silent) throw early(); }
+    public void seekTo(int at) { if (!silent) throw early(); }
+    public void seekTo(long at, int mode) { if (!silent) throw early(); }
     public boolean isPlaying() { return false; }
     public int getCurrentPosition() { return 0; }
     public int getDuration() { return -1; }

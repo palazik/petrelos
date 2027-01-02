@@ -26,6 +26,7 @@ public final class WindowInsets {
         public static int mandatorySystemGestures() { return 32; }
         public static int tappableElement() { return 64; }
         public static int displayCutout() { return 128; }
+        public static int systemOverlays() { return 512; }
         public static int systemBars() { return 7; }
     }
 
@@ -96,4 +97,7 @@ public final class WindowInsets {
     public int hashCode() { return left * 31 * 31 * 31 + top * 31 * 31 + right * 31 + bottom; }
     public String toString() { return "WindowInsets{systemWindowInsets=" + getSystemWindowInsets() + "}"; }
     List<Rect> none() { return Collections.emptyList(); }
+
+    public List<Rect> getBoundingRects(int types) { return Collections.emptyList(); }
+    public List<Rect> getBoundingRectsIgnoringVisibility(int types) { return Collections.emptyList(); }
 }
