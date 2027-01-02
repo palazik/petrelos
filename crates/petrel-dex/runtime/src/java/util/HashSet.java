@@ -17,11 +17,13 @@ public class HashSet<E> extends AbstractSet<E> implements Cloneable, java.io.Ser
     }
 
     public HashSet(int capacity, float load) {
-        this(capacity);
+        this(new HashMap<E, Object>(capacity, load));
     }
 
+    public static <E> HashSet<E> newHashSet(int count) { return new HashSet<>(HashMap.room(count)); }
+
     public HashSet(Collection<? extends E> other) {
-        this(other.size() * 2);
+        this(Math.max((int) (other.size() / 0.75f) + 1, 16));
         addAll(other);
     }
 

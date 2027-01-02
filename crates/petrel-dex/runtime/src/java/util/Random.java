@@ -1,8 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package java.util;
 
+import java.util.random.RandomGenerator;
+import java.util.stream.DoubleStream;
+import java.util.stream.IntStream;
+import java.util.stream.LongStream;
+
 /** The numbers that Java promises for each seed. */
-public class Random implements java.io.Serializable {
+public class Random implements RandomGenerator, java.io.Serializable {
     private static long count = 8682522807148012L;
 
     private long seed;
@@ -41,10 +46,6 @@ public class Random implements java.io.Serializable {
             value = bits % end;
         }
         return value;
-    }
-
-    public int nextInt(int start, int end) {
-        return start + nextInt(end - start);
     }
 
     public long nextLong() {
@@ -87,54 +88,35 @@ public class Random implements java.io.Serializable {
         return a * scale;
     }
 
-    private <T> java.util.Iterator<T> petrelMany(long count, java.util.function.Supplier<T> make) {
-        if (count < 0) throw new IllegalArgumentException("size must be non-negative");
-        return new java.util.Iterator<T>() {
-            private long left = count;
-            public boolean hasNext() { return left > 0; }
-            public T next() { left--; return make.get(); }
+    /** The same numbers as `from` gives, for whoever needs this class. */
+    public static Random from(RandomGenerator from) {
+        if (from instanceof Random) return (Random) from;
+        Objects.requireNonNull(from);
+        return new Random(0) {
+            private boolean ready = true;
+            public void setSeed(long seed) { if (ready) throw new UnsupportedOperationException(); }
+            protected int next(int bits) { return from.nextInt() >>> 32 - bits; }
+            public long nextLong() { return from.nextLong(); }
+            public int nextInt() { return from.nextInt(); }
+            public int nextInt(int end) { return from.nextInt(end); }
+            public boolean nextBoolean() { return from.nextBoolean(); }
+            public float nextFloat() { return from.nextFloat(); }
+            public double nextDouble() { return from.nextDouble(); }
+            public double nextGaussian() { return from.nextGaussian(); }
+            public void nextBytes(byte[] out) { from.nextBytes(out); }
         };
     }
 
-    private static void petrelRange(boolean fine) { if (!fine) throw new IllegalArgumentException("bound must be greater than origin"); }
-
-    private int petrelBetween(int start, int end) {
-        int r = nextInt(), n = end - start, m = n - 1;
-        if ((n & m) == 0) return (r & m) + start;
-        if (n > 0) {
-            for (int u = r >>> 1; u + m - (r = u % n) < 0; u = nextInt() >>> 1) { }
-            return r + start;
-        }
-        while (r < start || r >= end) r = nextInt();
-        return r;
-    }
-
-    private long petrelBetween(long start, long end) {
-        long r = nextLong(), n = end - start, m = n - 1;
-        if ((n & m) == 0) return (r & m) + start;
-        if (n > 0) {
-            for (long u = r >>> 1; u + m - (r = u % n) < 0; u = nextLong() >>> 1) { }
-            return r + start;
-        }
-        while (r < start || r >= end) r = nextLong();
-        return r;
-    }
-
-    private double petrelBetween(double start, double end) {
-        double r = nextDouble() * (end - start) + start;
-        return r >= end ? Math.nextDown(end) : r;
-    }
-
-    public java.util.stream.IntStream ints(long count) { return java.util.stream.IntStream.petrelOf(petrelMany(count, () -> nextInt())); }
-    public java.util.stream.IntStream ints() { return ints(Long.MAX_VALUE); }
-    public java.util.stream.IntStream ints(long count, int start, int end) { petrelRange(start < end); return java.util.stream.IntStream.petrelOf(petrelMany(count, () -> petrelBetween(start, end))); }
-    public java.util.stream.IntStream ints(int start, int end) { return ints(Long.MAX_VALUE, start, end); }
-    public java.util.stream.LongStream longs(long count) { return java.util.stream.LongStream.petrelOf(petrelMany(count, () -> nextLong())); }
-    public java.util.stream.LongStream longs() { return longs(Long.MAX_VALUE); }
-    public java.util.stream.LongStream longs(long count, long start, long end) { petrelRange(start < end); return java.util.stream.LongStream.petrelOf(petrelMany(count, () -> petrelBetween(start, end))); }
-    public java.util.stream.LongStream longs(long start, long end) { return longs(Long.MAX_VALUE, start, end); }
-    public java.util.stream.DoubleStream doubles(long count) { return java.util.stream.DoubleStream.petrelOf(petrelMany(count, () -> nextDouble())); }
-    public java.util.stream.DoubleStream doubles() { return doubles(Long.MAX_VALUE); }
-    public java.util.stream.DoubleStream doubles(long count, double start, double end) { petrelRange(start < end); return java.util.stream.DoubleStream.petrelOf(petrelMany(count, () -> petrelBetween(start, end))); }
-    public java.util.stream.DoubleStream doubles(double start, double end) { return doubles(Long.MAX_VALUE, start, end); }
+    public IntStream ints() { return RandomGenerator.super.ints(); }
+    public IntStream ints(long count) { return RandomGenerator.super.ints(count); }
+    public IntStream ints(int start, int end) { return RandomGenerator.super.ints(start, end); }
+    public IntStream ints(long count, int start, int end) { return RandomGenerator.super.ints(count, start, end); }
+    public LongStream longs() { return RandomGenerator.super.longs(); }
+    public LongStream longs(long count) { return RandomGenerator.super.longs(count); }
+    public LongStream longs(long start, long end) { return RandomGenerator.super.longs(start, end); }
+    public LongStream longs(long count, long start, long end) { return RandomGenerator.super.longs(count, start, end); }
+    public DoubleStream doubles() { return RandomGenerator.super.doubles(); }
+    public DoubleStream doubles(long count) { return RandomGenerator.super.doubles(count); }
+    public DoubleStream doubles(double start, double end) { return RandomGenerator.super.doubles(start, end); }
+    public DoubleStream doubles(long count, double start, double end) { return RandomGenerator.super.doubles(count, start, end); }
 }

@@ -332,6 +332,12 @@ impl Server {
             "/turn" => turn("plain"),
             _ if path.starts_with("/turn?") => plain("200 OK", "Nobody reads this."),
             "/circle" => turn("http://petrel.test/circle"),
+            "/locked" if head.contains("\r\nAuthorization: Basic bWU6aG9tZXBldHJlbC50ZXN0") => {
+                plain("200 OK", "It is open.")
+            }
+            "/locked" => {
+                b"HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"home\"\r\nContent-Length: 0\r\n\r\n".to_vec()
+            }
             "/echo" => plain("200 OK", &body.replace("\r\n", "|")),
             "/missing" => plain("404 Not Found", "Nothing here."),
             "/cut" => b"HTTP/1.1 200 OK\r\nContent-Length: 50\r\n\r\nhalf".to_vec(),
@@ -471,6 +477,7 @@ fn a_server_is_asked() {
         ("Safe", "It works. 22 CN=petrel.test"),
         ("Unsafe", "SSLHandshakeException"),
         ("Socket", "HTTP/1.1 200 OK petrel.test/192.0.2.1 7"),
+        ("Login", "It is open. 401"),
         ("Main", "NetworkOnMainThreadException"),
     ] {
         assert_eq!(phone.fetch(&mut server, label), said, "{label}");

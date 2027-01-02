@@ -145,6 +145,9 @@ public abstract class AbstractQueuedSynchronizer extends AbstractOwnableSynchron
     public final int getQueueLength() { synchronized (line) { return line.size(); } }
     public final Thread getFirstQueuedThread() { synchronized (line) { return line.isEmpty() ? null : line.get(0).thread; } }
 
+    /** Whether the one that waits longest will not share. */
+    final boolean petrelAloneFirst() { synchronized (line) { return !line.isEmpty() && !line.get(0).shared; } }
+
     public final boolean isQueued(Thread thread) {
         if (thread == null) throw new NullPointerException();
         return getQueuedThreads().contains(thread);

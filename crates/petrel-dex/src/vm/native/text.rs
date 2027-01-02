@@ -381,7 +381,11 @@ fn decode(vm: &mut Vm, a: &[i64]) -> Out {
 fn encode(vm: &mut Vm, a: &[i64]) -> Out {
     let units = vm.chars(a[0])?;
     let bytes: Vec<u8> = match a[1] {
-        0 => String::from_utf16_lossy(units).into_bytes(),
+        // Half a letter cannot be written, and Java puts a question mark there.
+        0 => char::decode_utf16(units.iter().copied())
+            .map(|c| c.unwrap_or('?'))
+            .collect::<String>()
+            .into_bytes(),
         kind @ (1 | 2) => {
             let most = if kind == 1 { 255 } else { 127 };
             let one = |&u: &u16| if u <= most { u as u8 } else { b'?' };

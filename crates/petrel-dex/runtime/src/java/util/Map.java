@@ -13,6 +13,9 @@ public interface Map<K, V> {
         boolean equals(Object other);
         int hashCode();
 
+        /** One that stays as it is. */
+        static <K, V> Entry<K, V> copyOf(Entry<? extends K, ? extends V> one) { return Map.entry(one.getKey(), one.getValue()); }
+
         static <K extends Comparable<? super K>, V> Comparator<Entry<K, V>> comparingByKey() {
             return (a, b) -> a.getKey().compareTo(b.getKey());
         }

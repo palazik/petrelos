@@ -267,6 +267,7 @@ public class CompletableFuture<T> implements Future<T>, CompletionStage<T> {
         return error instanceof CompletionException && error.getCause() != null ? error.getCause() : error;
     }
 
+    public State state() { return !done ? State.RUNNING : isCancelled() ? State.CANCELLED : error != null ? State.FAILED : State.SUCCESS; }
     public <U> CompletableFuture<U> newIncompleteFuture() { return new CompletableFuture<>(); }
     public Executor defaultExecutor() { return pool(); }
     public CompletableFuture<T> toCompletableFuture() { return this; }

@@ -58,6 +58,16 @@ pub(super) fn find(class: &str, name: &str, shape: &str) -> Option<Native> {
             let name = vm.text(a[1])?;
             Ok(pattern(vm, a[0])?.named(&name).map_or(-1, |i| i as i64))
         },
+        // One line for each name, with the number of its group behind it.
+        ("petrel/Pattern", "names") => |vm, a| {
+            let pattern = pattern(vm, a[0])?;
+            let names = pattern.names().iter();
+            vm.string(
+                &names
+                    .map(|n| format!("{}={}\n", n.0, n.1))
+                    .collect::<String>(),
+            )
+        },
         ("petrel/Pattern", "search") => search,
         ("java/lang/Runtime", "collect") => |vm, _| {
             // It happens at the next place where it can.
@@ -80,7 +90,8 @@ fn pattern(vm: &Vm, id: i64) -> Out<Arc<regex::Pattern>> {
     }
 }
 
-/// Looks for a pattern and writes where its groups are into an array.
+/// Looks for a pattern and writes where its groups are into an array. Returns 1 if it was found, plus 2 if
+/// more text could change that, plus 4 if it only fits at the end.
 fn search(vm: &mut Vm, a: &[i64]) -> Out {
     let pattern = pattern(vm, a[0])?;
     let text = vm.chars(a[1])?;
@@ -89,14 +100,17 @@ fn search(vm: &mut Vm, a: &[i64]) -> Out {
     let found = pattern.search(text, a[2] as usize, area, a[5] as u32, &mut steps);
     vm.spent += steps / 2;
     let found = found.map_err(|_| Stop::Raise("java/lang/StackOverflowError", String::new()))?;
-    let Some(groups) = found else { return Ok(0) };
+    let more = i64::from(found.hit) * 2 + i64::from(found.need) * 4;
+    let Some(groups) = found.groups else {
+        return Ok(more);
+    };
     let Body::Ints(out) = vm.body(a[6])? else {
         return Err(BAD.into());
     };
     for (out, group) in out.iter_mut().zip(groups) {
         *out = group.map_or(-1, |at| at as i32);
     }
-    Ok(1)
+    Ok(more + 1)
 }
 
 fn copy(vm: &mut Vm, a: &[i64]) -> Out {
@@ -199,6 +213,28 @@ fn thread(name: &str) -> Option<Native> {
             let class = vm.class("Ljava/lang/Thread;")?;
             let main = vm.named_method(class, "main", "()V").ok_or(BAD)?;
             vm.spawn(a[0], main, &[a[0]]).map(|i| i as i64)
+        },
+        "first" => |vm, _| Ok(vm.threads[0].as_ref().ok_or(BAD)?.object),
+        "trail" => |vm, a| {
+            let Some(Some(thread)) = vm.threads.get_mut(a[0] as usize) else {
+                return vm.trace_of(&[]);
+            };
+            let frames = std::mem::take(&mut thread.frames);
+            let out = vm.trace_of(&frames);
+            if let Some(Some(thread)) = vm.threads.get_mut(a[0] as usize) {
+                thread.frames = frames;
+            }
+            out
+        },
+        "pause" => |vm, a| {
+            let thread = vm.threads.get(a[0] as usize).and_then(Option::as_ref);
+            Ok(match thread.map(|t| t.state) {
+                Some(State::Until(at) | State::Park(at) | State::Wait(_, at, _)) => {
+                    if at == i64::MAX { 2 } else { 3 }
+                }
+                Some(State::Regain(..) | State::Free(_)) => 1,
+                _ => 0,
+            })
         },
         "rest" => |vm, a| {
             Err(Stop::Wait(State::Until(

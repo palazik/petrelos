@@ -4,73 +4,84 @@ package java.util.concurrent;
 public class FutureTask<V> implements RunnableFuture<V> {
     private static final int WAITING = 0, RUNNING = 1, DONE = 2, FAILED = 3, CANCELLED = 4;
 
-    private final Callable<V> task;
+    private Callable<V> task;
     private int state;
     private V result;
     private Throwable error;
     private Thread runner;
 
-    public FutureTask(Callable<V> task) {
-        this.task = java.util.Objects.requireNonNull(task);
-    }
-
-    public FutureTask(Runnable task, V result) {
-        this(Executors.callable(task, result));
-    }
+    public FutureTask(Callable<V> task) { this.task = java.util.Objects.requireNonNull(task); }
+    public FutureTask(Runnable task, V result) { this(Executors.callable(task, result)); }
 
     protected void done() {}
 
-    private void finish(int state, V result, Throwable error) {
+    private boolean finish(int state, V result, Throwable error) {
         synchronized (this) {
-            if (this.state >= DONE) return;
+            if (this.state >= DONE) return false;
             this.state = state;
             this.result = result;
             this.error = error;
+            // What it did may hold a lot, and nobody needs it any more.
+            task = null;
             notifyAll();
         }
         done();
+        return true;
     }
 
     protected void set(V result) { finish(DONE, result, null); }
     protected void setException(Throwable error) { finish(FAILED, null, error); }
 
-    private synchronized boolean start() {
-        if (state != WAITING) return false;
+    private synchronized Callable<V> start() {
+        if (state != WAITING) return null;
         state = RUNNING;
         runner = Thread.currentThread();
-        return true;
+        return task;
     }
 
+    private synchronized void rest() { runner = null; }
+
     public void run() {
-        if (!start()) return;
+        Callable<V> task = start();
+        if (task == null) return;
         try {
-            set(task.call());
-        } catch (Throwable e) {
-            setException(e);
+            V value;
+            try {
+                value = task.call();
+            } catch (Throwable e) {
+                setException(e);
+                return;
+            }
+            set(value);
         } finally {
-            runner = null;
+            rest();
         }
     }
 
     protected boolean runAndReset() {
-        if (!start()) return false;
+        Callable<V> task = start();
+        if (task == null) return false;
         try {
             task.call();
             synchronized (this) {
-                if (state == RUNNING) state = WAITING;
+                if (state != RUNNING) return false;
+                state = WAITING;
+                return true;
             }
         } catch (Throwable e) {
             setException(e);
+            return false;
+        } finally {
+            rest();
         }
-        return state == WAITING;
     }
 
     public boolean cancel(boolean interrupt) {
-        Thread runner = this.runner;
-        if (state >= DONE) return false;
-        finish(CANCELLED, null, null);
-        if (interrupt && runner != null) runner.interrupt();
-        return true;
+        synchronized (this) {
+            if (state >= DONE) return false;
+            if (interrupt && runner != null) runner.interrupt();
+        }
+        return finish(CANCELLED, null, null);
     }
 
     public boolean isCancelled() { return state == CANCELLED; }
@@ -95,5 +106,14 @@ public class FutureTask<V> implements RunnableFuture<V> {
             wait(left);
         }
         return report();
+    }
+
+    public String toString() {
+        String how;
+        synchronized (this) {
+            how = state == DONE ? "[Completed normally]" : state == FAILED ? "[Completed exceptionally: " + error + "]" : state == CANCELLED ? "[Cancelled]" : null;
+        }
+        Callable<V> task = this.task;
+        return super.toString() + (how != null ? how : task == null ? "[Not completed]" : "[Not completed, task = " + task + "]");
     }
 }

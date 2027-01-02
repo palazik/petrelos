@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package java.lang;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /** A thread. The machine lets them take turns. */
 public class Thread implements Runnable {
@@ -16,16 +19,23 @@ public class Thread implements Runnable {
     public static final int MAX_PRIORITY = 10;
 
     private static int count;
+    private static long ids = 1;
+    /** Those that were started and did not end, without the first one. */
+    private static final ArrayList<Thread> ALIVE = new ArrayList<>();
     private static UncaughtExceptionHandler anyHandler;
 
     private Runnable target;
     private String name;
     private int number;
+    private long id;
     private int priority;
     private boolean daemon;
     private boolean started;
     private boolean over;
     private UncaughtExceptionHandler handler;
+    private ThreadGroup group;
+    private ClassLoader loader;
+    private Object blocker;
     HashMap<ThreadLocal<?>, Object> locals;
 
     public Thread() {
@@ -53,14 +63,20 @@ public class Thread implements Runnable {
     }
 
     public Thread(ThreadGroup group, Runnable target, String name) {
+        Thread maker = currentThread();
         this.target = target;
-        this.name = name == null ? "Thread-" + count++ : name;
-        priority = NORM_PRIORITY;
+        this.group = group == null ? maker.getThreadGroup() : group;
+        synchronized (ALIVE) {
+            this.name = name == null ? "Thread-" + count++ : name;
+            id = ++ids;
+        }
+        priority = Math.min(maker.getPriority(), this.group.getMaxPriority());
+        daemon = maker.daemon;
+        loader = maker.loader;
     }
 
-    public Thread(ThreadGroup group, Runnable target, String name, long stack) {
-        this(group, target, name);
-    }
+    public Thread(ThreadGroup group, Runnable target, String name, long stack) { this(group, target, name); }
+    public Thread(ThreadGroup group, Runnable target, String name, long stack, boolean inherits) { this(group, target, name); }
 
     public static native Thread currentThread();
     public static native boolean holdsLock(Object object);
@@ -71,6 +87,10 @@ public class Thread implements Runnable {
     private static native void wake(int number);
     private static native void park(long millis);
     private static native void unpark(int number);
+    private static native Thread first();
+    private static native int[] trail(int number);
+    /** 0: it can run, 1: it wants an object, 2: it waits, 3: it waits for some time. */
+    private static native int pause(int number);
 
     /** Where the machine starts. */
     private void main() {
@@ -91,6 +111,7 @@ public class Thread implements Runnable {
     }
 
     public void petrelOver() {
+        synchronized (ALIVE) { ALIVE.remove(this); }
         synchronized (this) {
             over = true;
             notifyAll();
@@ -103,10 +124,17 @@ public class Thread implements Runnable {
 
     public void start() {
         synchronized (this) {
-            if (started) throw new IllegalThreadStateException("Thread already started");
+            if (started) throw new IllegalThreadStateException();
             started = true;
         }
-        number = begin(this);
+        synchronized (ALIVE) { ALIVE.add(this); }
+        boolean fine = false;
+        try {
+            number = begin(this);
+            fine = true;
+        } finally {
+            if (!fine) synchronized (ALIVE) { ALIVE.remove(this); }
+        }
     }
 
     public static void sleep(long millis) throws InterruptedException {
@@ -137,6 +165,12 @@ public class Thread implements Runnable {
         if (thread.isAlive()) unpark(thread.number);
     }
 
+    /** What a thread rests for, and maybe something new. */
+    public static Object petrelBlocker(Thread thread, Object now, boolean set) {
+        if (set) thread.blocker = now;
+        return thread.blocker;
+    }
+
     public static boolean interrupted() {
         return asked(currentThread().number, true);
     }
@@ -154,6 +188,7 @@ public class Thread implements Runnable {
     }
 
     public final synchronized void join(long millis) throws InterruptedException {
+        if (millis < 0) throw new IllegalArgumentException("timeout value is negative");
         long end = petrel.Host.now() + millis;
         while (isAlive()) {
             long left = end - petrel.Host.now();
@@ -172,43 +207,80 @@ public class Thread implements Runnable {
     }
 
     public State getState() {
-        return over ? State.TERMINATED : isAlive() ? State.RUNNABLE : State.NEW;
+        if (over) return State.TERMINATED;
+        if (!isAlive()) return State.NEW;
+        int why = pause(number);
+        return why == 0 ? State.RUNNABLE : why == 1 ? State.BLOCKED : why == 2 ? State.WAITING : State.TIMED_WAITING;
     }
 
     public final String getName() {
         return isFirst() ? "main" : name;
     }
 
-    public final void setName(String name) { this.name = name; }
-    public final void setDaemon(boolean daemon) { this.daemon = daemon; }
+    public final void setName(String name) { if (name == null) throw new NullPointerException("name cannot be null"); this.name = name; }
+    public final void setDaemon(boolean daemon) { if (isAlive()) throw new IllegalThreadStateException(); this.daemon = daemon; }
     public final boolean isDaemon() { return daemon; }
-    public final void setPriority(int priority) { this.priority = priority; }
+
+    public final void setPriority(int priority) {
+        if (priority < MIN_PRIORITY || priority > MAX_PRIORITY) throw new IllegalArgumentException();
+        if (!over) this.priority = Math.min(priority, getThreadGroup().getMaxPriority());
+    }
+
     public final int getPriority() { return priority == 0 ? NORM_PRIORITY : priority; }
-    public long getId() { return number + 1; }
-    public final ThreadGroup getThreadGroup() { return new ThreadGroup("main"); }
-    public ClassLoader getContextClassLoader() { return ClassLoader.getSystemClassLoader(); }
-    public void setContextClassLoader(ClassLoader loader) {}
-    public StackTraceElement[] getStackTrace() { return new Throwable().getStackTrace(); }
+    public long getId() { return id == 0 ? 1 : id; }
+    public final ThreadGroup getThreadGroup() { return over ? null : group == null ? ThreadGroup.MAIN : group; }
+    public ClassLoader getContextClassLoader() { return loader == null ? ClassLoader.getSystemClassLoader() : loader; }
+    public void setContextClassLoader(ClassLoader loader) { this.loader = loader; }
+
+    public StackTraceElement[] getStackTrace() {
+        if (this == currentThread()) return new Throwable().getStackTrace();
+        return isAlive() ? Throwable.elements(trail(number), false) : new StackTraceElement[0];
+    }
+
     public void setUncaughtExceptionHandler(UncaughtExceptionHandler handler) { this.handler = handler; }
-    public UncaughtExceptionHandler getUncaughtExceptionHandler() { return handler == null ? getThreadGroup() : handler; }
+    public UncaughtExceptionHandler getUncaughtExceptionHandler() { return handler != null ? handler : over ? null : getThreadGroup(); }
     public static void setDefaultUncaughtExceptionHandler(UncaughtExceptionHandler handler) { anyHandler = handler; }
     public static UncaughtExceptionHandler getDefaultUncaughtExceptionHandler() { return anyHandler; }
     public static void dumpStack() { new Throwable().printStackTrace(); }
-    public static int activeCount() { return 1; }
+
+    /** All that run or wait. */
+    static ArrayList<Thread> petrelAll() {
+        ArrayList<Thread> out = new ArrayList<>();
+        out.add(first());
+        synchronized (ALIVE) { out.addAll(ALIVE); }
+        return out;
+    }
+
+    public static int activeCount() { return currentThread().getThreadGroup().activeCount(); }
     public final void checkAccess() {}
 
-    @Deprecated
-    public final void stop() {
-        throw new UnsupportedOperationException();
-    }
+    @Deprecated public final void stop() { throw new UnsupportedOperationException(); }
+    @Deprecated public final void suspend() { throw new UnsupportedOperationException(); }
+    @Deprecated public final void resume() { throw new UnsupportedOperationException(); }
+    @Deprecated public int countStackFrames() { throw new UnsupportedOperationException(); }
 
     public String toString() {
-        return "Thread[" + getName() + "," + getPriority() + ",main]";
+        ThreadGroup group = getThreadGroup();
+        return "Thread[" + getName() + "," + getPriority() + "," + (group == null ? "" : group.getName()) + "]";
     }
+
     public static void sleep(java.time.Duration time) throws InterruptedException { if (!time.isNegative()) sleep(time.toMillis(), time.getNano() % 1000000); }
     public static void onSpinWait() { yield(); }
     public final void join(long millis, int nanos) throws InterruptedException { join(nanos > 0 ? millis + 1 : millis); }
-    public static java.util.Map<Thread, StackTraceElement[]> getAllStackTraces() { java.util.Map<Thread, StackTraceElement[]> out = new java.util.HashMap<>(); out.put(currentThread(), currentThread().getStackTrace()); return out; }
-    public static int enumerate(Thread[] out) { if (out.length == 0) return 0; out[0] = currentThread(); return 1; }
+
+    public static Map<Thread, StackTraceElement[]> getAllStackTraces() {
+        Map<Thread, StackTraceElement[]> out = new LinkedHashMap<>();
+        for (Thread one : petrelAll()) out.put(one, one.getStackTrace());
+        return out;
+    }
+
+    public static int enumerate(Thread[] out) { return currentThread().getThreadGroup().enumerate(out); }
+
+    public final boolean join(java.time.Duration time) throws InterruptedException {
+        if (getState() == State.NEW) throw new IllegalThreadStateException("Thread not started");
+        if (time.compareTo(java.time.Duration.ZERO) > 0) join(Math.max(1, time.toMillis()));
+        return !isAlive();
+    }
+
     public final long threadId() { return getId(); }
 }

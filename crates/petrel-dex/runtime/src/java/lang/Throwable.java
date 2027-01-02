@@ -73,8 +73,14 @@ public class Throwable implements java.io.Serializable {
 
     public StackTraceElement[] getStackTrace() {
         if (elements != null) return elements;
+        elements = elements(trace, true);
+        return elements;
+    }
+
+    /** What a trail says. `made`: it begins where an exception was made. */
+    static StackTraceElement[] elements(int[] trace, boolean made) {
         ArrayList<StackTraceElement> list = new ArrayList<>();
-        boolean first = true;
+        boolean first = made;
         for (int i = 0; trace != null && i < trace.length; i += 2) {
             String name = place(trace[i]);
             if (name == null) continue;
@@ -85,8 +91,7 @@ public class Throwable implements java.io.Serializable {
             first = false;
             list.add(new StackTraceElement(name.substring(0, dot), method, null, trace[i + 1]));
         }
-        elements = list.toArray(new StackTraceElement[0]);
-        return elements;
+        return list.toArray(new StackTraceElement[0]);
     }
 
     public void setStackTrace(StackTraceElement[] elements) {

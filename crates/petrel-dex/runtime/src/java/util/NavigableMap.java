@@ -20,4 +20,5 @@ public interface NavigableMap<K, V> extends SortedMap<K, V> {
     NavigableMap<K, V> subMap(K from, boolean with, K to, boolean withTo);
     NavigableMap<K, V> headMap(K to, boolean with);
     NavigableMap<K, V> tailMap(K from, boolean with);
+    default NavigableMap<K, V> reversed() { return descendingMap(); }
 }

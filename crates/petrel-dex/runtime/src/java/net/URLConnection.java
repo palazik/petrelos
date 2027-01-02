@@ -12,11 +12,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
-public class URLConnection {
-    private static boolean caches = true;
+public abstract class URLConnection {
+    private static boolean caches = true, asks;
+    private static final java.util.HashMap<String, Boolean> cachesFor = new java.util.HashMap<>();
+    private static FileNameMap names;
+    private static ContentHandlerFactory makers;
+    private static final java.util.HashMap<String, ContentHandler> handlers = new java.util.HashMap<>();
 
     protected URL url;
-    protected boolean connected, doInput = true, doOutput, useCaches = caches, allowUserInteraction;
+    protected boolean connected, doInput = true, doOutput, useCaches, allowUserInteraction = asks;
     protected long ifModifiedSince;
     private int connectTimeout, readTimeout;
     /** What the app says about its question. */
@@ -24,18 +28,41 @@ public class URLConnection {
 
     protected URLConnection(URL url) {
         this.url = url;
+        useCaches = url == null ? caches : getDefaultUseCaches(url.getProtocol());
     }
 
-    public void connect() throws IOException {
-        if (!url.getProtocol().equals("file")) throw new UnknownServiceException("protocol doesn't support input: " + url.getProtocol());
-        connected = true;
-    }
+    public abstract void connect() throws IOException;
+    public InputStream getInputStream() throws IOException { throw new UnknownServiceException("protocol doesn't support input"); }
 
-    private File file() { return new File(URLDecoder.petrelDecode(url.getPath(), false)); }
+    /** What lies on this device. Nobody here speaks the other protocols. */
+    static final class Place extends URLConnection {
+        private InputStream in;
+        Place(URL url) { super(url); }
+        private File file() { return new File(URLDecoder.petrelDecode(url.getPath(), false)); }
+        private boolean here() { return url.getProtocol().equals("file"); }
 
-    public InputStream getInputStream() throws IOException {
-        connect();
-        return new FileInputStream(file());
+        public void connect() throws IOException {
+            if (!here()) throw new UnknownServiceException("protocol doesn't support input: " + url.getProtocol());
+            if (connected) return;
+            File file = file();
+            in = file.isDirectory() ? new java.io.ByteArrayInputStream(list(file)) : new java.io.BufferedInputStream(new FileInputStream(file));
+            connected = true;
+        }
+
+        private static byte[] list(File folder) throws IOException {
+            String[] all = folder.list();
+            if (all == null) throw new java.io.FileNotFoundException(folder + " exists, but is not accessible");
+            java.util.Arrays.sort(all);
+            StringBuilder out = new StringBuilder();
+            for (String one : all) out.append(one).append('\n');
+            return out.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        }
+
+        public InputStream getInputStream() throws IOException { connect(); return in; }
+        public long getContentLengthLong() { return here() && file().isFile() ? file().length() : -1; }
+        public String getContentType() { String type = here() ? guessContentTypeFromName(url.getPath()) : null; return type == null && here() ? file().isDirectory() ? "text/plain" : "content/unknown" : type; }
+        public long getLastModified() { return here() ? file().lastModified() : 0; }
+        public java.security.Permission getPermission() { return null; }
     }
 
     public OutputStream getOutputStream() throws IOException {
@@ -88,6 +115,15 @@ public class URLConnection {
         return all == null ? null : all.get(all.size() - 1);
     }
 
+    public static void setDefaultAllowUserInteraction(boolean on) { asks = on; }
+    public static boolean getDefaultAllowUserInteraction() { return asks; }
+    public static synchronized void setDefaultUseCaches(String protocol, boolean on) { cachesFor.put(protocol.toLowerCase(java.util.Locale.ROOT), on); }
+    public static synchronized boolean getDefaultUseCaches(String protocol) { return cachesFor.getOrDefault(protocol.toLowerCase(java.util.Locale.ROOT), caches); }
+    /** These two never did a thing. */
+    @Deprecated public static void setDefaultRequestProperty(String key, String value) {}
+    @Deprecated public static String getDefaultRequestProperty(String key) { return null; }
+    public java.security.Permission getPermission() throws IOException { return new java.security.AllPermission(); }
+
     public Map<String, List<String>> getRequestProperties() { early(); return Collections.unmodifiableMap(asked); }
 
     public String getHeaderField(String name) { return null; }
@@ -118,17 +154,61 @@ public class URLConnection {
         long length = getContentLengthLong();
         return length > Integer.MAX_VALUE ? -1 : (int) length;
     }
-    public long getContentLengthLong() { return url.getProtocol().equals("file") ? file().length() : getHeaderFieldLong("Content-Length", -1); }
-    public String getContentType() { return url.getProtocol().equals("file") ? guessContentTypeFromName(url.getPath()) : getHeaderField("Content-Type"); }
+    public long getContentLengthLong() { return getHeaderFieldLong("Content-Length", -1); }
+    public String getContentType() { return getHeaderField("Content-Type"); }
     public String getContentEncoding() { return getHeaderField("Content-Encoding"); }
-    public long getLastModified() { return url.getProtocol().equals("file") ? file().lastModified() : getHeaderFieldDate("Last-Modified", 0); }
+    public long getLastModified() { return getHeaderFieldDate("Last-Modified", 0); }
     public long getDate() { return getHeaderFieldDate("Date", 0); }
     public long getExpiration() { return getHeaderFieldDate("Expires", 0); }
-    public Object getContent() throws IOException { return getInputStream(); }
+
+    public Object getContent() throws IOException {
+        getInputStream();
+        return handler().getContent(this);
+    }
+
+    public Object getContent(Class<?>[] kinds) throws IOException {
+        getInputStream();
+        return handler().getContent(this, kinds);
+    }
+
+    /** Without one that the app brought, the thing is the stream itself. */
+    private static final ContentHandler STREAM = new ContentHandler() { public Object getContent(URLConnection from) throws IOException { return from.getInputStream(); } };
+
+    private ContentHandler handler() throws UnknownServiceException {
+        String type = getContentType();
+        if (type == null) throw new UnknownServiceException("no content-type");
+        int end = type.indexOf(';');
+        String plain = (end < 0 ? type : type.substring(0, end)).trim().toLowerCase(java.util.Locale.ROOT);
+        synchronized (URLConnection.class) {
+            ContentHandler known = handlers.get(plain);
+            if (known == null && makers != null) known = makers.createContentHandler(plain);
+            if (known == null) known = STREAM;
+            handlers.put(plain, known);
+            return known;
+        }
+    }
+
+    public static synchronized void setContentHandlerFactory(ContentHandlerFactory other) {
+        if (makers != null) throw new Error("factory already defined");
+        handlers.clear();
+        makers = other;
+    }
+
+    public static void setFileNameMap(FileNameMap other) { names = other; }
+
+    public static FileNameMap getFileNameMap() {
+        FileNameMap own = names;
+        if (own != null) return own;
+        return name -> {
+            int hash = name.lastIndexOf('#'), dot = (hash > 0 ? name = name.substring(0, hash) : name).lastIndexOf('.');
+            return dot < 0 || name.lastIndexOf('/') > dot ? null : android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substring(dot + 1).toLowerCase(java.util.Locale.ROOT));
+        };
+    }
+
     public String toString() { return getClass().getName() + ":" + url; }
 
     public static String guessContentTypeFromName(String name) {
-        return android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substring(name.lastIndexOf('.') + 1).toLowerCase(java.util.Locale.ROOT));
+        return getFileNameMap().getContentTypeFor(name);
     }
 
     public static String guessContentTypeFromStream(InputStream in) throws IOException {

@@ -8,6 +8,18 @@ public class IntSummaryStatistics implements IntConsumer {
     private long sum;
     private int min = Integer.MAX_VALUE, max = Integer.MIN_VALUE;
 
+    public IntSummaryStatistics() {}
+
+    public IntSummaryStatistics(long count, int min, int max, long sum) {
+        if (count < 0) throw new IllegalArgumentException("Negative count value");
+        if (count == 0) return;
+        if (min > max) throw new IllegalArgumentException("Minimum greater than maximum");
+        this.count = count;
+        this.sum = sum;
+        this.min = min;
+        this.max = max;
+    }
+
     public void accept(int value) {
         count++;
         sum += value;

@@ -1,0 +1,244 @@
+ArrayList: [3, 1, 2] [2, 1, 3] 32 23
+ArrayList add first: done
+ArrayList add last: done
+ArrayList turned add first: done
+ArrayList turned add: done
+ArrayList now: [6, 7, 3, 1, 2, 8, 9] [9, 8, 2, 1, 3, 7, 6]7true [6, 7, 3, 1, 2, 8, 9]
+ArrayList remove: 6 9 8 true [7, 3, 2]
+ArrayList walk: [7, 3] [3, 7]false2
+ArrayList clear: done
+ArrayList first of none: java.util.NoSuchElementException
+ArrayList last of none: java.util.NoSuchElementException
+ArrayList no first: java.util.NoSuchElementException
+ArrayList no last: java.util.NoSuchElementException
+LinkedList: [3, 1, 2] [2, 1, 3] 32 23
+LinkedList add first: done
+LinkedList add last: done
+LinkedList turned add first: done
+LinkedList turned add: done
+LinkedList now: [6, 7, 3, 1, 2, 8, 9] [9, 8, 2, 1, 3, 7, 6]7true [6, 7, 3, 1, 2, 8, 9]
+LinkedList remove: 6 9 8 true [7, 3, 2]
+LinkedList walk: [7, 3] [3, 7]false2
+LinkedList clear: done
+LinkedList first of none: java.util.NoSuchElementException
+LinkedList last of none: java.util.NoSuchElementException
+LinkedList no first: java.util.NoSuchElementException
+LinkedList no last: java.util.NoSuchElementException
+ArrayDeque: [3, 1, 2] [2, 1, 3] 32 23
+ArrayDeque add first: done
+ArrayDeque add last: done
+ArrayDeque turned add first: done
+ArrayDeque turned add: done
+ArrayDeque now: [6, 7, 3, 1, 2, 8, 9] [9, 8, 2, 1, 3, 7, 6]7true [6, 7, 3, 1, 2, 8, 9]
+ArrayDeque remove: 6 9 8 true [7, 3, 2]
+ArrayDeque walk: [7, 3] [3, 7]false2
+ArrayDeque clear: done
+ArrayDeque first of none: java.util.NoSuchElementException
+ArrayDeque last of none: java.util.NoSuchElementException
+ArrayDeque no first: java.util.NoSuchElementException
+ArrayDeque no last: java.util.NoSuchElementException
+LinkedHashSet: [3, 1, 2] [2, 1, 3] 32 23
+LinkedHashSet add first: done
+LinkedHashSet add last: done
+LinkedHashSet turned add first: done
+LinkedHashSet turned add: done
+LinkedHashSet now: [7, 3, 1, 2, 8, 9, 6] [6, 9, 8, 2, 1, 3, 7]7true [7, 3, 1, 2, 8, 9, 6]
+LinkedHashSet remove: 7 6 9 true [3, 2, 8]
+LinkedHashSet walk: [3, 2] [2, 3]true2
+LinkedHashSet clear: done
+LinkedHashSet first of none: java.util.NoSuchElementException
+LinkedHashSet last of none: java.util.NoSuchElementException
+LinkedHashSet no first: java.util.NoSuchElementException
+LinkedHashSet no last: java.util.NoSuchElementException
+TreeSet: [1, 2, 3] [3, 2, 1] 13 31
+TreeSet add first: java.lang.UnsupportedOperationException
+TreeSet add last: java.lang.UnsupportedOperationException
+TreeSet turned add first: java.lang.UnsupportedOperationException
+TreeSet turned add: done
+TreeSet now: [1, 2, 3, 6] [6, 3, 2, 1]4false [1, 2, 3, 6]
+TreeSet remove: 1 6 3 false [2]
+TreeSet walk: [] []true0
+TreeSet clear: done
+TreeSet first of none: java.util.NoSuchElementException
+TreeSet last of none: java.util.NoSuchElementException
+TreeSet no first: java.util.NoSuchElementException
+TreeSet no last: java.util.NoSuchElementException
+fixed: [3, 1, 2] [2, 1, 3] 32 23
+fixed add first: java.lang.UnsupportedOperationException
+fixed add last: java.lang.UnsupportedOperationException
+fixed turned add first: java.lang.UnsupportedOperationException
+fixed turned add: java.lang.UnsupportedOperationException
+fixed now: [3, 1, 2] [2, 1, 3]3false [3, 1, 2]
+fixed remove: java.lang.UnsupportedOperationException
+fixed walk: java.lang.UnsupportedOperationException
+fixed clear: java.lang.UnsupportedOperationException
+fixed first of none: 3
+fixed last of none: 2
+fixed no first: java.lang.UnsupportedOperationException
+fixed no last: java.lang.UnsupportedOperationException
+fixed set: [3, 1, 2] [2, 1, 3] 32 23
+fixed set add first: java.lang.UnsupportedOperationException
+fixed set add last: java.lang.UnsupportedOperationException
+fixed set turned add first: java.lang.UnsupportedOperationException
+fixed set turned add: java.lang.UnsupportedOperationException
+fixed set now: [3, 1, 2] [2, 1, 3]3false [3, 1, 2]
+fixed set remove: java.lang.UnsupportedOperationException
+fixed set walk: java.lang.UnsupportedOperationException
+fixed set clear: java.lang.UnsupportedOperationException
+fixed set first of none: 3
+fixed set last of none: 2
+fixed set no first: java.lang.UnsupportedOperationException
+fixed set no last: java.lang.UnsupportedOperationException
+Vector: [3, 1, 2] [2, 1, 3] 32 23
+Vector add first: done
+Vector add last: done
+Vector turned add first: done
+Vector turned add: done
+Vector now: [6, 7, 3, 1, 2, 8, 9] [9, 8, 2, 1, 3, 7, 6]7true [6, 7, 3, 1, 2, 8, 9]
+Vector remove: 6 9 8 true [7, 3, 2]
+Vector walk: [7, 3] [3, 7]false2
+Vector clear: done
+Vector first of none: java.util.NoSuchElementException
+Vector last of none: java.util.NoSuchElementException
+Vector no first: java.util.NoSuchElementException
+Vector no last: java.util.NoSuchElementException
+LinkedHashMap: {1=v1, 2=v2, 3=v3, 4=v4} {4=v4, 3=v3, 2=v2, 1=v1}1=v14=v4[4, 3, 2, 1][v4, v3, v2, v1][4=v4, 3=v3, 2=v2, 1=v1]4
+LinkedHashMap put first: v3 {3=x, 1=v1, 2=v2, 4=v4}v1{3=x, 2=v2, 4=v4, 1=y}null{3=x, 2=v2, 4=v4, 1=y, 9=z}null{3=x, 2=v2, 4=v4, 1=y, 9=z, 10=w}
+LinkedHashMap poll: 3=x 10=w 9=z{2=v2, 4=v4, 1=y}3yfalse
+LinkedHashMap entry: java.lang.UnsupportedOperationException: not supported
+LinkedHashMap turned clear: done
+LinkedHashMap none: null nulltrue
+TreeMap: {1=v1, 2=v2, 3=v3, 4=v4} {4=v4, 3=v3, 2=v2, 1=v1}1=v14=v4[4, 3, 2, 1][v4, v3, v2, v1][4=v4, 3=v3, 2=v2, 1=v1]4
+TreeMap put first: java.lang.UnsupportedOperationException
+TreeMap poll: 1=v1 4=v4 3=v3{2=v2}1nullfalse
+TreeMap entry: java.lang.UnsupportedOperationException
+TreeMap turned clear: done
+TreeMap none: null nulltrue
+set from a map: [2, 3, 1] [1, 3, 2]
+set from a full map: java.lang.IllegalArgumentException: Map is non-empty
+order: {key245489x=31, key71271x=9, key269246x=34, key229651x=29, key308841x=39, key39595x=5, key63352x=8, key277165x=35, key158380x=20, key324679x=41, key55433x=7, key285084x=36, key31676x=4, key340517x=43, key380112x=48, key47514x=6, key348436x=44, key7919x=1, key190056x=24, key23757x=3, key221732x=28, key253408x=32, key118785x=15, key364274x=46, key79190x=10, key332598x=42, key87109x=11, key459302x=58, key427626x=54, key300922x=38, key411788x=52, key443464x=56, key166299x=21, key451383x=57, key102947x=13, key126704x=16, key197975x=25, key174218x=22, key142542x=18, key134623x=17, key15838x=2, key110866x=14, key403869x=51, key356355x=45, key388031x=49, key150461x=19, key261327x=33, key419707x=53, key372193x=47, key213813x=27, key316760x=40, key293003x=37, key395950x=50, key0x=0, key95028x=12, key467221x=59, key435545x=55, key182137x=23, key205894x=26, key237570x=30}
+order of few: [Aa, BB, null, zz, 17, 1, 33, 65, c, 2.5]
+order of sets: [six, four, one, seven, two, three, five] [16, 32, 48, 50, 3, 100]
+Hashtable: {k899=29, k868=28, k837=27, k806=26, k589=19, k558=18, k527=17, k217=7, k248=8, k279=9, k0=0, k31=1, k62=2, k93=3, k682=22, k651=21, k620=20, k341=11, k372=12, k310=10, k775=25, k744=24, k713=23, k155=5, k186=6, k403=13, k434=14, k465=15, k496=16, k124=4} [k899, k868, k837, k806, k589, k558, k527, k217, k248, k279, k0, k31, k62, k93, k682, k651, k620, k341, k372, k310, k775, k744, k713, k155, k186, k403, k434, k465, k496, k124][29, 28, 27, 26, 19, 18, 17, 7, 8, 9, 0, 1, 2, 3, 22, 21, 20, 11, 12, 10, 25, 24, 23, 5, 6, 13, 14, 15, 16, 4]true84554031
+Hashtable clone: {k899=29, k868=28, k837=27, k806=26, k589=19, k558=18, k527=17, k217=7, k248=8, k279=9, k0=0, k31=1, k62=2, k93=3, k682=22, k651=21, k620=20, k341=11, k372=12, k310=10, k775=25, k744=24, k713=23, k155=5, k186=6, k403=13, k434=14, k465=15, k496=16, k124=4}
+Hashtable null: class java.lang.NullPointerException
+Hashtable null key: class java.lang.NullPointerException
+Hashtable walk: java.util.ConcurrentModificationException
+bad load: java.lang.IllegalArgumentException: Illegal load factor: -1.0
+bad size: java.lang.IllegalArgumentException: Illegal initial capacity: -1
+bad table: java.lang.IllegalArgumentException: Illegal Capacity: -1
+new ones: {}[]{}[]{}
+bad new one: java.lang.IllegalArgumentException: Negative number of mappings: -1
+entry copy: a=1
+entry copy of null: class java.lang.NullPointerException
+EnumMap: null null1{SECONDS=null, DAYS=2}2truefalsetruenull2true{SECONDS=null}
+EnumMap null: class java.lang.NullPointerException
+EnumMap wrong: class java.lang.ClassCastException
+EnumMap of none: java.lang.IllegalArgumentException: Specified map is empty
+EnumSet: [NANOSECONDS, SECONDS, MINUTES, HOURS, DAYS] [MICROSECONDS, MILLISECONDS][NANOSECONDS, MICROSECONDS, MILLISECONDS, SECONDS, MINUTES, HOURS, DAYS][SECONDS, MINUTES, HOURS, DAYS]falsefalsetrue[DAYS]true
+EnumSet null: class java.lang.NullPointerException
+EnumSet wrong: class java.lang.ClassCastException
+EnumSet of none: java.lang.IllegalArgumentException: Collection is empty
+EnumSet range: java.lang.IllegalArgumentException: DAYS > SECONDS
+EnumSet walk: [SECONDS, MINUTES, HOURS, DAYS] SECONDS
+Vector sizes: 3 3 3 5 5 7 7 9 9 9
+Vector more: -1 52084true[0, 1, 2, 3, 5, 6, 7, 8][0, 1, 2, 3, 5, 6, 7, 8]
+Vector get -1: class java.lang.ArrayIndexOutOfBoundsException
+Vector elementAt -1: class java.lang.ArrayIndexOutOfBoundsException
+Vector remove -1: class java.lang.ArrayIndexOutOfBoundsException
+Vector insert -1: class java.lang.ArrayIndexOutOfBoundsException
+Vector removeElementAt -1: class java.lang.ArrayIndexOutOfBoundsException
+Vector set -1: class java.lang.ArrayIndexOutOfBoundsException
+Vector get 99: class java.lang.ArrayIndexOutOfBoundsException
+Vector elementAt 99: class java.lang.ArrayIndexOutOfBoundsException
+Vector remove 99: class java.lang.ArrayIndexOutOfBoundsException
+Vector insert 99: class java.lang.ArrayIndexOutOfBoundsException
+Vector removeElementAt 99: class java.lang.ArrayIndexOutOfBoundsException
+Vector set 99: class java.lang.ArrayIndexOutOfBoundsException
+Vector size: [0, 1, 2, null, null] 5
+Vector none: java.util.NoSuchElementException
+Vector bad: java.lang.IllegalArgumentException: Illegal Capacity: -1
+checked: [3, 1, 2] true3[9, 1, 2, 5]true
+checked wrong: java.lang.ClassCastException: Attempt to insert class java.lang.String element into collection with element type class java.lang.Integer
+checked wrong all: java.lang.ClassCastException: Attempt to insert class java.lang.String element into collection with element type class java.lang.Integer
+checked change: java.lang.ClassCastException: Attempt to insert class java.lang.String element into collection with element type class java.lang.Integer
+checked map: null {a=1}
+checked key: java.lang.ClassCastException: Attempt to insert class java.lang.Integer key into map with key type class java.lang.String
+checked value: java.lang.ClassCastException: Attempt to insert class java.lang.String value into map with value type class java.lang.Integer
+checked entry: java.lang.ClassCastException: Attempt to insert class java.lang.String value into map with value type class java.lang.Integer
+checked sets: java.lang.ClassCastException: Attempt to insert class java.lang.String element into collection with element type class java.lang.Integer
+checked queue: java.lang.ClassCastException: Attempt to insert class java.lang.String element into collection with element type class java.lang.Integer
+fixed add none: java.lang.UnsupportedOperationException
+fixed remove if: java.lang.UnsupportedOperationException
+fixed put if: java.lang.UnsupportedOperationException
+fixed retain: java.lang.UnsupportedOperationException
+fixed compute: java.lang.UnsupportedOperationException
+copies: java.lang.IllegalArgumentException: List length = -1
+copy: java.lang.IndexOutOfBoundsException: Source does not fit in dest
+shuffle: [4, 1, 8, 2, 7, 3, 5, 6][3, 2, 6, 1, 5, 8, 4, 7]
+mismatch: 2 -12-102
+compare: -1 1-11-2254-11-2-1
+equals: true falsetrue
+equals outside: class java.lang.ArrayIndexOutOfBoundsException
+equals turned: java.lang.IllegalArgumentException: fromIndex(3) > toIndex(1)
+mismatch null: class java.lang.NullPointerException
+streams: 5 33.02
+stream outside: class java.lang.ArrayIndexOutOfBoundsException
+set all: [0, 2, 4][0.0, 0.5][0, -1, -2]
+load: done
+loaded: {a=1 , b=2, c=3, d e=fA
+more, e=, key:a=b, last=, tab=t	t, x=y== z}
+bad escape: java.lang.IllegalArgumentException: Malformed \uxxxx encoding.
+null load: class java.lang.NullPointerException
+store: #x
+#y
+#z
+#date
+\ a\ b=\  c\=é中\n
+|#\u4E2D
+#date
+\ a\ b=\  c\=\u00E9\u4E2D\n
+
+store wrong: class java.lang.ClassCastException
+xml: <?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE properties SYSTEM "http://java.sun.com/dtd/properties.dtd">
+<properties>
+<comment>a &lt;b&gt;</comment>
+<entry key="a&quot;&lt;">b &amp; c</entry>
+</properties>
+{a"<=b & c}
+defaults: 1nullno{b=2, c=3}[a, b]2false
+names: class java.lang.ClassCastException
+list: -- listing properties --
+a=0123456789012345678901234567890123456...
+
+null property: class java.lang.NullPointerException
+date Sat, 12 Aug 1995 13:30:00 GMT: 808234200000
+date Sat, 12 Aug 1995 13:30:00 GMT+0430: 808218000000
+date 12 Aug 1995 1:30 pm: 808234200000
+date 8/12/1995: 808185600000
+date 8/12/95 13:30:15 EST: 808252215000
+date Aug 12, 1995 (a (nested) word) 12:00 am: 808185600000
+date 1995/8/12: 808185600000
+date Tue Jan 02 15:04:05 -0700 2006: java.lang.IllegalArgumentException
+date 12 aug 2030 10:00 -3: 1912770000000
+date : java.lang.IllegalArgumentException
+date nothing: java.lang.IllegalArgumentException
+date 32: java.lang.IllegalArgumentException
+date 1 2 3 4: java.lang.IllegalArgumentException
+date Aug 1995: java.lang.IllegalArgumentException
+date 12 Aug 1995 13:30:00:00: java.lang.IllegalArgumentException
+date 13 pm Aug 1 1995: java.lang.IllegalArgumentException
+date 12 Foo 1995: java.lang.IllegalArgumentException
+date 12 Aug 1995 UTC: 808185600000
+date null: java.lang.IllegalArgumentException
+date: 1 Jan 2000 00:00:00 GMT 951962521000
+statistics: IntSummaryStatistics{count=2, sum=6, min=1, average=3.000000, max=5} LongSummaryStatistics{count=0, sum=0, min=9223372036854775807, average=0.000000, max=-9223372036854775808}
+bad statistics: java.lang.IllegalArgumentException: Minimum greater than maximum
+bad count: java.lang.IllegalArgumentException: Negative count value
+hex: xab
+formatter: [0, 49, 0, 44, 0, 53]
+bad charset: java.io.UnsupportedEncodingException: no-such
+flags: Flags = x4
+permission: ("java.util.PropertyPermission" "a.*" "read,write") truefalse("java.lang.RuntimePermission" "x")
+bad permission: java.lang.IllegalArgumentException: invalid permission: eat

@@ -1,0 +1,258 @@
+tag en: en | en | en,,, | [][][] | English
+tag en-US: en_US | en-US | en,,US, | [][][] | English (United States)
+tag EN-us: en_US | en-US | en,,US, | [][][] | English (United States)
+tag zh-hans-cn: zh_CN_#Hans | zh-Hans-CN | zh,Hans,CN, | [][][] | Chinese (Simplified, China)
+tag zh-Hant: zh__#Hant | zh-Hant | zh,Hant,, | [][][] | Chinese (Traditional)
+tag sr-Latn-RS: sr_RS_#Latn | sr-Latn-RS | sr,Latn,RS, | [][][] | Serbian (Latin, Serbia)
+tag de-1996: de__1996 | de-1996 | de,,,1996 | [][][] | German (German orthography of 1996)
+tag de-DE-1901-1996: de_DE_1901_1996 | de-DE-1901-1996 | de,,DE,1901_1996 | [][][] | German (Germany, Traditional German orthography, German orthography of 1996)
+tag es-419: es_419 | es-419 | es,,419, | [][][] | Spanish (Latin America)
+tag und:  | und | ,,, | [][][] | 
+tag und-US: _US | und-US | ,,US, | [][][] | United States
+tag und-Latn:  | und-Latn | ,Latn,, | [][][] | Latin
+tag :  | und | ,,, | [][][] | 
+tag -:  | und | ,,, | [][][] | 
+tag en-: en | en | en,,, | [][][] | English
+tag e:  | und | ,,, | [][][] | 
+tag en--US: en | en | en,,, | [][][] | English
+tag en-US-: en_US | en-US | en,,US, | [][][] | English (United States)
+tag en_US:  | und | ,,, | [][][] | 
+tag x-abc-def:  | x-abc-def | ,,, | [x][][] | 
+tag x:  | und | ,,, | [][][] | 
+tag en-x-a: en__#x-a | en-x-a | en,,, | [x][][] | English
+tag en-US-u-ca-japanese: en_US_#u-ca-japanese | en-US-u-ca-japanese | en,,US, | [u][][ca] | English (United States, Japanese Calendar)
+tag en-US-u-CA-Japanese-nu-thai: en_US_#u-ca-japanese-nu-thai | en-US-u-ca-japanese-nu-thai | en,,US, | [u][][ca, nu] | English (United States, Japanese Calendar, Thai Digits)
+tag en-u-nu-thai-ca-gregory-abc: en__#u-ca-gregory-abc-nu-thai | en-u-ca-gregory-abc-nu-thai | en,,, | [u][][ca, nu] | English (Calendar: gregory-abc, Thai Digits)
+tag en-u-zzz-aaa-ca-buddhist-ca-japanese: en__#u-aaa-zzz-ca-buddhist | en-u-aaa-zzz-ca-buddhist | en,,, | [u][aaa, zzz][ca] | English (aaa, zzz, Buddhist Calendar)
+tag en-a-bbb-u-ca-japanese-t-it-x-priv-ate: en__#a-bbb-t-it-u-ca-japanese-x-priv-ate | en-a-bbb-t-it-u-ca-japanese-x-priv-ate | en,,, | [a, t, u, x][][ca] | English (Japanese Calendar)
+tag en-t-it-a-bbb: en__#a-bbb-t-it | en-a-bbb-t-it | en,,, | [a, t][][] | English
+tag ja-JP-u-ca-japanese-x-lvariant-JP: ja_JP_JP_#u-ca-japanese | ja-JP-u-ca-japanese-x-lvariant-JP | ja,,JP,JP | [u][][ca] | Japanese (Japan, JP, Japanese Calendar)
+tag th-TH-u-nu-thai-x-lvariant-TH: th_TH_TH_#u-nu-thai | th-TH-u-nu-thai-x-lvariant-TH | th,,TH,TH | [u][][nu] | Thai (Thailand, TH, Thai Digits)
+tag en-US-x-lvariant-Foo-bar: en_US_Foo_bar | en-US-x-lvariant-Foo-bar | en,,US,Foo_bar | [][][] | English (United States, Foo, bar)
+tag en-US-x-a-lvariant-Foo: en_US_Foo_#x-a | en-US-x-a-lvariant-Foo | en,,US,Foo | [x][][] | English (United States, Foo)
+tag i-klingon: tlh | tlh | tlh,,, | [][][] | Klingon
+tag art-lojban: jbo | jbo | jbo,,, | [][][] | Lojban
+tag zh-min-nan: nan | nan | nan,,, | [][][] | Min Nan Chinese
+tag en-GB-oed: en_GB_#x-oed | en-GB-x-oed | en,,GB, | [x][][] | English (United Kingdom)
+tag no-bok: nb | nb | nb,,, | [][][] | Norwegian Bokmål
+tag i-default: en__#x-i-default | en-x-i-default | en,,, | [x][][] | English
+tag zh-cmn-CN: cmn_CN | cmn-CN | cmn,,CN, | [][][] | cmn (China)
+tag zh-yue-HK: yue_HK | yue-HK | yue,,HK, | [][][] | Cantonese (Hong Kong SAR China)
+tag iw-IL: he_IL | he-IL | he,,IL, | [][][] | Hebrew (Israel)
+tag in: id | id | id,,, | [][][] | Indonesian
+tag ji: yi | yi | yi,,, | [][][] | Yiddish
+tag he: he | he | he,,, | [][][] | Hebrew
+tag abcdefghi:  | und | ,,, | [][][] | 
+tag a1:  | und | ,,, | [][][] | 
+tag en-US-POSIX: en_US_POSIX | en-US-POSIX | en,,US,POSIX | [][][] | English (United States, Computer)
+tag en-USA: usa | usa | usa,,, | [][][] | usa
+tag en-123: en_123 | en-123 | en,,123, | [][][] | English (123)
+tag en-Latn-Latn: en__#Latn | en-Latn | en,Latn,, | [][][] | English (Latin)
+tag sl-rozaj-biske-1994: sl__rozaj_biske_1994 | sl-rozaj-biske-1994 | sl,,,rozaj_biske_1994 | [][][] | Slovenian (rozaj, biske, Standardized Resian orthography)
+tag de-1996-1996: de__1996_1996 | de-1996-1996 | de,,,1996_1996 | [][][] | German (German orthography of 1996, German orthography of 1996)
+tag en-u: en | en | en,,, | [][][] | English
+tag en-a-u-ca: en | en | en,,, | [][][] | English
+tag en-u-ca: en__#u-ca | en-u-ca | en,,, | [u][][ca] | English (Calendar: )
+tag mn-Cyrl-MN: mn_MN_#Cyrl | mn-Cyrl-MN | mn,Cyrl,MN, | [][][] | Mongolian (Cyrillic, Mongolia)
+tag toolonglang-US:  | und | ,,, | [][][] | 
+tag ab-12x: ab | ab | ab,,, | [][][] | Abkhazian
+tag nb-NO: nb_NO | nb-NO | nb,,NO, | [][][] | Norwegian Bokmål (Norway)
+tag no-NO: no_NO | no-NO | no,,NO, | [][][] | Norwegian (Norway)
+tag pt-BR: pt_BR | pt-BR | pt,,BR, | [][][] | Portuguese (Brazil)
+tag zh-HK: zh_HK | zh-HK | zh,,HK, | [][][] | Chinese (Hong Kong SAR China)
+tag null: class java.lang.NullPointerException
+fold en: same
+fold en-US: same
+fold EN-us: en-US
+fold zh-hans-cn: zh-Hans-CN
+fold zh-Hant: same
+fold sr-Latn-RS: same
+fold de-1996: same
+fold de-DE-1901-1996: same
+fold es-419: same
+fold und: same
+fold und-US: same
+fold und-Latn: same
+fold : java.util.IllformedLocaleException: Ill formed tag: Empty subtag
+fold -: java.util.IllformedLocaleException: Ill formed tag: Empty subtag
+fold en-: java.util.IllformedLocaleException: Ill formed tag: Empty subtag
+fold e: java.util.IllformedLocaleException: Ill formed tag: Invalid subtag: e
+fold en--US: java.util.IllformedLocaleException: Ill formed tag: Empty subtag
+fold en-US-: java.util.IllformedLocaleException: Ill formed tag: Empty subtag
+fold en_US: java.util.IllformedLocaleException: Ill formed tag: Invalid subtag: en_US
+fold x-abc-def: same
+fold x: java.util.IllformedLocaleException: Ill formed tag: Incomplete privateuse
+fold en-x-a: same
+fold en-US-u-ca-japanese: same
+fold en-US-u-CA-Japanese-nu-thai: en-US-u-ca-japanese-nu-thai
+fold en-u-nu-thai-ca-gregory-abc: same
+fold en-u-zzz-aaa-ca-buddhist-ca-japanese: same
+fold en-a-bbb-u-ca-japanese-t-it-x-priv-ate: same
+fold en-t-it-a-bbb: same
+fold ja-JP-u-ca-japanese-x-lvariant-JP: same
+fold th-TH-u-nu-thai-x-lvariant-TH: same
+fold en-US-x-lvariant-Foo-bar: same
+fold en-US-x-a-lvariant-Foo: same
+fold i-klingon: same
+fold art-lojban: same
+fold zh-min-nan: same
+fold en-GB-oed: same
+fold no-bok: same
+fold i-default: same
+fold zh-cmn-CN: same
+fold zh-yue-HK: same
+fold iw-IL: same
+fold in: same
+fold ji: same
+fold he: same
+fold abcdefghi: java.util.IllformedLocaleException: Ill formed tag: Invalid subtag: abcdefghi
+fold a1: java.util.IllformedLocaleException: Ill formed tag: Invalid subtag: a1
+fold en-US-POSIX: same
+fold en-USA: en-usa
+fold en-123: same
+fold en-Latn-Latn: java.util.IllformedLocaleException: Ill formed tag: Invalid subtag: Latn
+fold sl-rozaj-biske-1994: same
+fold de-1996-1996: same
+fold en-u: java.util.IllformedLocaleException: Ill formed tag: Incomplete extension 'u'
+fold en-a-u-ca: java.util.IllformedLocaleException: Ill formed tag: Incomplete extension 'a'
+fold en-u-ca: same
+fold mn-Cyrl-MN: same
+fold toolonglang-US: java.util.IllformedLocaleException: Ill formed tag: Invalid subtag: toolonglang
+fold ab-12x: java.util.IllformedLocaleException: Ill formed tag: Invalid subtag: 12x
+fold nb-NO: same
+fold no-NO: same
+fold pt-BR: same
+fold zh-HK: same
+strict en: same
+strict en-US: same
+strict EN-us: same
+strict zh-hans-cn: same
+strict zh-Hant: same
+strict sr-Latn-RS: same
+strict de-1996: same
+strict de-DE-1901-1996: same
+strict es-419: same
+strict und: same
+strict und-US: same
+strict und-Latn: same
+strict : java.util.IllformedLocaleException: Empty subtag [at index 0]
+strict -: java.util.IllformedLocaleException: Empty subtag [at index 0]
+strict en-: java.util.IllformedLocaleException: Empty subtag [at index 3]
+strict e: java.util.IllformedLocaleException: Invalid subtag: e [at index 0]
+strict en--US: java.util.IllformedLocaleException: Empty subtag [at index 3]
+strict en-US-: java.util.IllformedLocaleException: Empty subtag [at index 6]
+strict en_US: java.util.IllformedLocaleException: Invalid subtag: en_US [at index 0]
+strict x-abc-def: same
+strict x: java.util.IllformedLocaleException: Incomplete privateuse [at index 0]
+strict en-x-a: same
+strict en-US-u-ca-japanese: same
+strict en-US-u-CA-Japanese-nu-thai: same
+strict en-u-nu-thai-ca-gregory-abc: same
+strict en-u-zzz-aaa-ca-buddhist-ca-japanese: same
+strict en-a-bbb-u-ca-japanese-t-it-x-priv-ate: same
+strict en-t-it-a-bbb: same
+strict ja-JP-u-ca-japanese-x-lvariant-JP: same
+strict th-TH-u-nu-thai-x-lvariant-TH: same
+strict en-US-x-lvariant-Foo-bar: same
+strict en-US-x-a-lvariant-Foo: same
+strict i-klingon: same
+strict art-lojban: same
+strict zh-min-nan: same
+strict en-GB-oed: same
+strict no-bok: same
+strict i-default: same
+strict zh-cmn-CN: same
+strict zh-yue-HK: same
+strict iw-IL: same
+strict in: same
+strict ji: same
+strict he: same
+strict abcdefghi: java.util.IllformedLocaleException: Invalid subtag: abcdefghi [at index 0]
+strict a1: java.util.IllformedLocaleException: Invalid subtag: a1 [at index 0]
+strict en-US-POSIX: same
+strict en-USA: same
+strict en-123: same
+strict en-Latn-Latn: java.util.IllformedLocaleException: Invalid subtag: Latn [at index 8]
+strict sl-rozaj-biske-1994: same
+strict de-1996-1996: same
+strict en-u: java.util.IllformedLocaleException: Incomplete extension 'u' [at index 3]
+strict en-a-u-ca: java.util.IllformedLocaleException: Incomplete extension 'a' [at index 3]
+strict en-u-ca: same
+strict mn-Cyrl-MN: same
+strict toolonglang-US: java.util.IllformedLocaleException: Invalid subtag: toolonglang [at index 0]
+strict ab-12x: java.util.IllformedLocaleException: Invalid subtag: 12x [at index 3]
+strict nb-NO: same
+strict no-NO: same
+strict pt-BR: same
+strict zh-HK: same
+made en_US: en_US | en-US | en,,US, | [][][] | English (United States) | false en_US true
+made en__POSIX: en__POSIX | en-POSIX | en,,,POSIX | [][][] | English (Computer) | false en__POSIX true
+made _DE: _DE | und-DE | ,,DE, | [][][] | Germany | false _DE true
+made :  | x-lvariant-x | ,,,x | [][][] | x | false  true
+made ja_JP_JP_#u-ca-japanese: ja_JP_JP_#u-ca-japanese | ja-JP-u-ca-japanese-x-lvariant-JP | ja,,JP,JP | [u][][ca] | Japanese (Japan, JP, Japanese Calendar) | true ja_JP_JP true
+made th_TH_TH_#u-nu-thai: th_TH_TH_#u-nu-thai | th-TH-u-nu-thai-x-lvariant-TH | th,,TH,TH | [u][][nu] | Thai (Thailand, TH, Thai Digits) | true th_TH_TH true
+made no_NO_NY: no_NO_NY | nn-NO | no,,NO,NY | [][][] | Norwegian (Norway, Nynorsk) | false no_NO_NY false
+made he: he | he | he,,, | [][][] | Hebrew | false he true
+made en_US_a_b: en_US_a_b | en-US-x-lvariant-a-b | en,,US,a_b | [][][] | English (United States, a, b) | false en_US_a_b true
+made en_US_POSIX_toolongvariant_x: en_US_POSIX_toolongvariant_x | en-US-POSIX | en,,US,POSIX_toolongvariant_x | [][][] | English (United States, Computer, toolongvariant, x) | false en_US_POSIX_toolongvariant_x false
+made e1_USA_Win: e1_USA_Win | x-lvariant-Win | e1,,USA,Win | [][][] | e1 (USA, Win) | false e1_USA_Win false
+made de_DE_1996_x_abcde: de_DE_1996_x_abcde | de-DE-1996-x-lvariant-x-abcde | de,,DE,1996_x_abcde | [][][] | German (Germany, German orthography of 1996, x, abcde) | false de_DE_1996_x_abcde true
+made fr: fr | fr | fr,,, | [][][] | French | false fr true
+made fr_CA: fr_CA | fr-CA | fr,,CA, | [][][] | French (Canada) | false fr_CA true
+made es_ES_Traditional_WIN: es_ES_Traditional_WIN | es-ES | es,,ES,Traditional_WIN | [][][] | Spanish (Spain, Traditional, WIN) | false es_ES_Traditional_WIN false
+made :  | und | ,,, | [][][] |  | false  true
+made zh_CN: zh_CN | zh-CN | zh,,CN, | [][][] | Chinese (China) | false zh_CN true
+made zh_TW: zh_TW | zh-TW | zh,,TW, | [][][] | Chinese (Taiwan) | false zh_TW true
+null language: class java.lang.NullPointerException
+null country: class java.lang.NullPointerException
+null variant: class java.lang.NullPointerException
+equal: true false false true true
+build: sr_RS_abcde_12AB_#Latn_a-foo-bar-u-attr-ca-nu-thai-x-y-z | sr-Latn-RS-abcde-12AB-a-foo-bar-u-attr-ca-nu-thai-x-y-z | sr,Latn,RS,abcde_12AB | [a, u, x][attr][ca, nu] | Serbian (Latin, Serbia, abcde, 12AB, attr, Calendar: , Thai Digits)
+unbuild: en__#u-ca-japanese | en-u-ca-japanese | en,,, | [u][][ca] | English (Japanese Calendar)
+cleared: en_US | en-US | en,,US, | [][][] | English (United States) | und | ,,, | [][][] | 
+old ways: ja_JP_#u-ca-japanese | ja-JP-u-ca-japanese | ja,,JP, | [u][][ca] | Japanese (Japan, Japanese Calendar)nn_NO | nn-NO | nn,,NO, | [][][] | Norwegian Nynorsk (Norway)
+language e1: java.util.IllformedLocaleException: Ill-formed language: e1 [at index 0]
+script e1: java.util.IllformedLocaleException: Ill-formed script: e1 [at index 0]
+region e1: java.util.IllformedLocaleException: Ill-formed region: e1 [at index 0]
+variant e1: java.util.IllformedLocaleException: Ill-formed variant: e1 [at index 0]
+value e1: en__#b-e1
+private e1: en__#x-e1
+words e1: en__#u-e1
+keyword e1: en__#u-e1-abc
+type e1: java.util.IllformedLocaleException: Ill-formed Unicode locale keyword type: e1 [at index 0]
+attribute e1: java.util.IllformedLocaleException: Ill-formed Unicode locale attribute: e1 [at index 0]
+locale e1: java.util.IllformedLocaleException: Ill-formed language: e1 [at index 0]
+locale of e1: java.util.IllformedLocaleException: Ill-formed region: E1 [at index 0]
+language en-US: java.util.IllformedLocaleException: Ill-formed language: en-US [at index 0]
+script en-US: java.util.IllformedLocaleException: Ill-formed script: en-US [at index 0]
+region en-US: java.util.IllformedLocaleException: Ill-formed region: en-US [at index 0]
+variant en-US: java.util.IllformedLocaleException: Ill-formed variant: en-US [at index 0]
+value en-US: en__#b-en-us
+private en-US: en__#x-en-us
+words en-US: en__#u-en-us
+keyword en-US: java.util.IllformedLocaleException: Ill-formed Unicode locale keyword key: en-US [at index 0]
+type en-US: java.util.IllformedLocaleException: Ill-formed Unicode locale keyword type: en-US [at index 0]
+attribute en-US: java.util.IllformedLocaleException: Ill-formed Unicode locale attribute: en-US [at index 0]
+locale en-US: java.util.IllformedLocaleException: Ill-formed language: en-us [at index 0]
+locale of en-US: java.util.IllformedLocaleException: Ill-formed region: EN-US [at index 0]
+language _: java.util.IllformedLocaleException: Ill-formed language: _ [at index 0]
+script _: java.util.IllformedLocaleException: Ill-formed script: _ [at index 0]
+region _: java.util.IllformedLocaleException: Ill-formed region: _ [at index 0]
+variant _: java.util.IllformedLocaleException: Ill-formed variant: _ [at index 0]
+value _: java.util.IllformedLocaleException: Ill-formed extension value:  [at index 0]
+private _: java.util.IllformedLocaleException: Ill-formed extension value:  [at index 0]
+words _: java.util.IllformedLocaleException: Ill-formed extension value:  [at index 0]
+keyword _: java.util.IllformedLocaleException: Ill-formed Unicode locale keyword key: _ [at index 0]
+type _: java.util.IllformedLocaleException: Ill-formed Unicode locale keyword type: _ [at index 0]
+attribute _: java.util.IllformedLocaleException: Ill-formed Unicode locale attribute: _ [at index 0]
+locale _: java.util.IllformedLocaleException: Ill-formed language: _ [at index 0]
+locale of _: java.util.IllformedLocaleException: Ill-formed region: _ [at index 0]
+key: java.util.IllformedLocaleException: Ill-formed extension key: _ [at index 0]
+locale of a variant: java.util.IllformedLocaleException: Ill-formed variant: a [at index 0]
+where: 6
+extension: ca-co-phonebk foo-bar own-words null
+bad extension: java.lang.IllegalArgumentException: Ill-formed extension key: -
+word: phonebk [] null
+bad word: java.lang.IllegalArgumentException: Ill-formed Unicode locale key: abc
+null word: class java.lang.NullPointerException
+fixed keys: java.lang.UnsupportedOperationException

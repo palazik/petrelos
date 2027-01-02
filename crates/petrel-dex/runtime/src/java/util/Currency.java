@@ -1,47 +1,38 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package java.util;
 
+import petrel.World;
+
+/** The money of ISO 4217. */
 public final class Currency implements java.io.Serializable {
-    private static final String[] KNOWN = {"USD", "$", "US Dollar", "EUR", "€", "Euro", "GBP", "£", "British Pound",
-        "JPY", "¥", "Japanese Yen", "CHF", "CHF", "Swiss Franc", "CNY", "CN¥", "Chinese Yuan", "CAD", "CA$",
-        "Canadian Dollar", "AUD", "A$", "Australian Dollar", "INR", "₹", "Indian Rupee", "KRW", "₩", "South Korean Won"};
-
+    private static final HashMap<String, Currency> given = new HashMap<>();
     private final String code;
+    private Currency(String code) { this.code = code; }
 
-    private Currency(String code) {
-        this.code = code;
-    }
-
-    public static Currency getInstance(String code) {
-        if (code.length() != 3) throw new IllegalArgumentException("Unsupported ISO 4217 currency code: " + code);
-        return new Currency(code);
+    public static synchronized Currency getInstance(String code) {
+        if (!World.money.containsKey(code)) throw new IllegalArgumentException("The input currency code: \"" + code + "\" " + (code.length() == 3 ? "is not a valid ISO 4217 code" : "must have a length of 3 characters"));
+        return given.computeIfAbsent(code, Currency::new);
     }
 
     public static Currency getInstance(Locale locale) {
-        String country = locale.getCountry();
-        if (country.equals("GB")) return new Currency("GBP");
-        if (country.equals("JP")) return new Currency("JPY");
-        return new Currency("DE FR IT".contains(country) && !country.isEmpty() ? "EUR" : "USD");
+        String money = World.part(World.lands, locale.getCountry(), 1);
+        if (money == null) throw new IllegalArgumentException("The country of the input locale: \"" + locale + "\" is not a valid ISO 3166 country code");
+        return money.equals("---") ? null : getInstance(money);
     }
 
     public static Set<Currency> getAvailableCurrencies() {
-        Set<Currency> all = new LinkedHashSet<>();
-        for (int i = 0; i < KNOWN.length; i += 3) all.add(new Currency(KNOWN[i]));
+        Set<Currency> all = new HashSet<>();
+        for (String code : World.money.keySet()) all.add(getInstance(code));
         return all;
     }
 
-    private String known(int part) {
-        for (int i = 0; i < KNOWN.length; i += 3) if (KNOWN[i].equals(code)) return KNOWN[i + part];
-        return code;
-    }
-
     public String getCurrencyCode() { return code; }
-    public String getSymbol() { return known(1); }
-    public String getSymbol(Locale locale) { return known(1); }
-    public String getDisplayName() { return known(2); }
-    public String getDisplayName(Locale locale) { return known(2); }
-    public int getDefaultFractionDigits() { return code.equals("JPY") || code.equals("KRW") ? 0 : 2; }
+    public String getSymbol() { return getSymbol(Locale.getDefault(Locale.Category.DISPLAY)); }
+    public String getSymbol(Locale locale) { return World.sign(code, locale); }
+    public int getDefaultFractionDigits() { return Integer.parseInt(World.part(World.money, code, 1)); }
+    public int getNumericCode() { return Integer.parseInt(getNumericCodeAsString()); }
+    public String getNumericCodeAsString() { return World.part(World.money, code, 0); }
+    public String getDisplayName() { return World.part(World.money, code, 2); }
+    public String getDisplayName(Locale locale) { Objects.requireNonNull(locale); return getDisplayName(); }
     public String toString() { return code; }
-    public int hashCode() { return code.hashCode(); }
-    public boolean equals(Object other) { return other instanceof Currency && ((Currency) other).code.equals(code); }
 }

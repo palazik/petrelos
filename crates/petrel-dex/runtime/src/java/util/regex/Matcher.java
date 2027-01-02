@@ -9,6 +9,8 @@ public final class Matcher implements MatchResult {
     private int start, end;
     /** Where the next search begins, and where the next replacement does. */
     private int from, appended;
+    /** What the last search said, and how it is to see the ends. */
+    private int said, bounds;
 
     Matcher(Pattern pattern, CharSequence text) {
         usePattern(pattern);
@@ -16,6 +18,7 @@ public final class Matcher implements MatchResult {
     }
 
     public Matcher usePattern(Pattern pattern) {
+        if (pattern == null) throw new IllegalArgumentException("Pattern cannot be null");
         this.pattern = pattern;
         groups = new int[petrel.Pattern.groups(pattern.peer) * 2 + 2];
         found = false;
@@ -34,7 +37,9 @@ public final class Matcher implements MatchResult {
     }
 
     public Matcher region(int start, int end) {
-        if (start < 0 || end > text.length() || start > end) throw new IndexOutOfBoundsException("region");
+        if (start < 0 || start > text.length()) throw new IndexOutOfBoundsException("start");
+        if (end < 0 || end > text.length()) throw new IndexOutOfBoundsException("end");
+        if (start > end) throw new IndexOutOfBoundsException("start > end");
         this.start = from = start;
         this.end = end;
         appended = 0;
@@ -44,13 +49,20 @@ public final class Matcher implements MatchResult {
 
     public int regionStart() { return start; }
     public int regionEnd() { return end; }
-    public boolean hitEnd() { return !found || groups[1] == end; }
-    public boolean requireEnd() { return false; }
-    public Matcher useTransparentBounds(boolean on) { return this; }
-    public Matcher useAnchoringBounds(boolean on) { return this; }
+    public boolean hitEnd() { return (said & 2) != 0; }
+    public boolean requireEnd() { return (said & 4) != 0; }
+    public Matcher useTransparentBounds(boolean on) { bounds = bounds & petrel.Pattern.FREE | (on ? petrel.Pattern.LOOKS_OUT : 0); return this; }
+    public Matcher useAnchoringBounds(boolean on) { bounds = bounds & petrel.Pattern.LOOKS_OUT | (on ? 0 : petrel.Pattern.FREE); return this; }
+    public boolean hasTransparentBounds() { return (bounds & petrel.Pattern.LOOKS_OUT) != 0; }
+    public boolean hasAnchoringBounds() { return (bounds & petrel.Pattern.FREE) == 0; }
 
     private boolean search(int at, int mode) {
-        found = at <= end && petrel.Pattern.search(pattern.peer, text, at, start, end, mode, groups);
+        if (at > end) {
+            found = false;
+            return false;
+        }
+        said = petrel.Pattern.search(pattern.peer, text, at, start, end, mode | bounds, groups);
+        found = (said & 1) != 0;
         if (found) from = groups[1] == groups[0] ? groups[1] + 1 : groups[1];
         return found;
     }
@@ -72,6 +84,7 @@ public final class Matcher implements MatchResult {
     }
 
     private int named(String name) {
+        java.util.Objects.requireNonNull(name, "Group name");
         int group = petrel.Pattern.group(pattern.peer, name);
         if (group < 0) throw new IllegalArgumentException("No group with name <" + name + ">");
         return group;
@@ -114,12 +127,14 @@ public final class Matcher implements MatchResult {
             } else if (i + 1 < with.length() && with.charAt(i + 1) == '{') {
                 int close = with.indexOf('}', i);
                 if (close < 0) throw new IllegalArgumentException("named capturing group is missing trailing '}'");
-                String part = group(with.substring(i + 2, close));
+                String name = with.substring(i + 2, close);
+                if (petrel.Pattern.group(pattern.peer, name) < 0) throw new IllegalArgumentException("No group with name {" + name + "}");
+                String part = group(name);
                 if (part != null) out.append(part);
                 i = close;
             } else {
                 if (i + 1 == with.length() || !Character.isDigit(with.charAt(i + 1))) {
-                    throw new IllegalArgumentException("Illegal group reference");
+                    throw new IllegalArgumentException(i + 1 == with.length() ? "Illegal group reference: group index is missing" : "Illegal group reference");
                 }
                 int group = with.charAt(++i) - '0';
                 if (group > groupCount()) throw new IndexOutOfBoundsException("No group " + group);
@@ -161,8 +176,11 @@ public final class Matcher implements MatchResult {
         return appendTail(out).toString();
     }
     public boolean hasMatch() { return found; }
-    public boolean hasTransparentBounds() { return false; }
-    public boolean hasAnchoringBounds() { return true; }
+    public java.util.Map<String, Integer> namedGroups() { return pattern.namedGroups(); }
+
+    public String toString() {
+        return "java.util.regex.Matcher[pattern=" + pattern + " region=" + start + "," + end + " lastmatch=" + (found && group() != null ? group() : "") + "]";
+    }
 
     private String replace(java.util.function.Function<MatchResult, String> with, int most) {
         java.util.Objects.requireNonNull(with);
@@ -175,10 +193,23 @@ public final class Matcher implements MatchResult {
     public String replaceAll(java.util.function.Function<MatchResult, String> with) { return replace(with, Integer.MAX_VALUE); }
     public String replaceFirst(java.util.function.Function<MatchResult, String> with) { return replace(with, 1); }
 
+    /** Looks for each one when it is asked for. */
     public java.util.stream.Stream<MatchResult> results() {
-        java.util.ArrayList<MatchResult> all = new java.util.ArrayList<>();
         reset();
-        while (find()) all.add(toMatchResult());
-        return all.stream();
+        return java.util.stream.Stream.petrelOf(new java.util.Iterator<MatchResult>() {
+            private boolean looked, more;
+
+            public boolean hasNext() {
+                if (!looked) more = find();
+                looked = true;
+                return more;
+            }
+
+            public MatchResult next() {
+                if (!hasNext()) throw new java.util.NoSuchElementException();
+                looked = false;
+                return toMatchResult();
+            }
+        });
     }
 }

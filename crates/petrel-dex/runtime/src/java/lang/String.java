@@ -431,4 +431,5 @@ public final class String implements java.io.Serializable, Comparable<String>, C
 
     public <R> R transform(java.util.function.Function<? super String, ? extends R> f) { return f.apply(this); }
     public String formatted(Object... parts) { return format(this, parts); }
+    public String[] splitWithDelimiters(String regex, int limit) { return java.util.regex.Pattern.compile(regex).splitWithDelimiters(this, limit); }
 }

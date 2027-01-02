@@ -1,0 +1,116 @@
+no url: java.lang.IllegalArgumentException: URI is not absolute
+url http://h/p?q#r: http://h/p?q#r = http|h|null|h|-1|80|/p|q|/p?q|r
+url http://h: http://h = http|h|null|h|-1|80||null||null
+url http://h:8080: http://h:8080 = http|h:8080|null|h|8080|80||null||null
+url HTTP://H/P: http://H/P = http|H|null|H|-1|80|/P|null|/P|null
+url http://u:p@h:1/: http://u:p@h:1/ = http|u:p@h:1|u:p|h|1|80|/|null|/|null
+url http://a@b@c/: http://a@b@c/ = http|a@b@c|null||-1|80|/|null|/|null
+url file:/a/b: file:/a/b = file|null|null||-1|-1|/a/b|null|/a/b|null
+url file:///a/b: file:/a/b = file||null||-1|-1|/a/b|null|/a/b|null
+url file://h/a: file://h/a = file|h|null|h|-1|-1|/a|null|/a|null
+url http:/a: http:/a = http|null|null||-1|80|/a|null|/a|null
+url http:a: http:a = http|null|null||-1|80|a|null|a|null
+url   http://h/a b  : http://h/a b = http|h|null|h|-1|80|/a b|null|/a b|null
+url url:http://h/: http://h/ = http|h|null|h|-1|80|/|null|/|null
+url nope://h/: java.net.MalformedURLException: unknown protocol: nope
+url a: java.net.MalformedURLException: no protocol: a
+url : java.net.MalformedURLException: no protocol: 
+url :: java.net.MalformedURLException: no protocol: :
+url //h: java.net.MalformedURLException: no protocol: //h
+url http://h:-5/: java.net.MalformedURLException: Invalid port number :-5
+url http://h:/: http://h:/ = http|h:|null|h|-1|80|/|null|/|null
+url http://[::1]:8/a: http://[::1]:8/a = http|[::1]:8|null|[::1]|8|80|/a|null|/a|null
+url http://[::1/a: java.net.MalformedURLException: Invalid authority field: [::1
+url http://[x]/a: java.net.MalformedURLException: Invalid authority field: [x]
+url http://h?q: http://h?q = http|h|null|h|-1|80||q|?q|null
+url http://h#r: http://h#r = http|h|null|h|-1|80||null||r
+url http://h/a/../b/./c/..: http://h/a/../b/./c/.. = http|h|null|h|-1|80|/a/../b/./c/..|null|/a/../b/./c/..|null
+url http://h/../../a: http://h/../../a = http|h|null|h|-1|80|/../../a|null|/../../a|null
+url ftp://h/a: ftp://h/a = ftp|h|null|h|-1|21|/a|null|/a|null
+url http://h/a#b?c: http://h/a#b?c = http|h|null|h|-1|80|/a|null|/a|b?c
+url http://h/?: http://h/? = http|h|null|h|-1|80|/||/?|null
+url http://h/#: http://h/# = http|h|null|h|-1|80|/|null|/|
+url https://h:443/: https://h:443/ = https|h:443|null|h|443|443|/|null|/|null
+url http://u@h:8/a/b?q#r + : http://u@h:8/a/b?q#r
+url http://u@h:8/a/b?q#r + #n: http://u@h:8/a/b?q#n
+url http://u@h:8/a/b?q#r + ?z: http://u@h:8/a/?z
+url http://u@h:8/a/b?q#r + c: http://u@h:8/a/c
+url http://u@h:8/a/b?q#r + /c: http://u@h:8/c
+url http://u@h:8/a/b?q#r + ../c: http://u@h:8/c
+url http://u@h:8/a/b?q#r + ./c: http://u@h:8/a/c
+url http://u@h:8/a/b?q#r + //i/c: http://i/c
+url http://u@h:8/a/b?q#r + https://k/: https://k/
+url http://u@h:8/a/b?q#r + http:d: http://u@h:8/a/d
+url http://u@h:8/a/b?q#r + c?x#y: http://u@h:8/a/c?x#y
+url http://u@h:8/a/b?q#r + ..: http://u@h:8/
+url http://u@h:8/a/b?q#r + a:b: java.net.MalformedURLException: unknown protocol: a
+url file:/x/y + : file:/x/y
+url file:/x/y + #n: file:/x/y#n
+url file:/x/y + ?z: file:/x/?z
+url file:/x/y + c: file:/x/c
+url file:/x/y + /c: file:/c
+url file:/x/y + ../c: file:/c
+url file:/x/y + ./c: file:/x/c
+url file:/x/y + //i/c: file://i/c
+url file:/x/y + https://k/: https://k/
+url file:/x/y + http:d: http:d
+url file:/x/y + c?x#y: file:/x/c?x#y
+url file:/x/y + ..: file:/
+url file:/x/y + a:b: java.net.MalformedURLException: unknown protocol: a
+url http://h + : http://h
+url http://h + #n: http://h#n
+url http://h + ?z: http://h/?z
+url http://h + c: http://h/c
+url http://h + /c: http://h/c
+url http://h + ../c: http://h/../c
+url http://h + ./c: http://h/./c
+url http://h + //i/c: http://i/c
+url http://h + https://k/: https://k/
+url http://h + http:d: http:d
+url http://h + c?x#y: http://h/c?x#y
+url http://h + ..: http://h/..
+url http://h + a:b: java.net.MalformedURLException: unknown protocol: a
+url parts: http://h:80/a?b#c = http|h:80|null|h|80|80|/a|b|/a?b|c http://[::1]/a = http|[::1]|null|[::1]|-1|80|/a|null|/a|null file:/a = file||null||-1|-1|/a|null|/a|null file:a = file|null|null|null|-1|-1|a|null|a|null
+url bad port: java.net.MalformedURLException: Invalid port number :-2
+url bad kind: java.net.MalformedURLException: unknown protocol: what
+url same: true false true true false
+url to uri: java.net.URISyntaxException: Illegal character in path at index 10: http://h/a b
+own handler: own://h/p = own|h|null|h|-1|7|/p|null|/p|null text of /p own://h/x9text/own; charset=x10003
+own proxy: java.lang.UnsupportedOperationException: Method not implemented.
+no proxy: java.lang.IllegalArgumentException: proxy can not be null
+content: text/owntext of /p text/owntext of /p null
+two factories: java.lang.Error: factory already defined
+factory: mine://h/x = mine|h|null|h|-1|7|/x|null|/x|null80
+second factory: java.lang.Error: factory already defined
+file: hello5text/plaintrue
+no file: class java.io.FileNotFoundException
+names: image/pngtext/htmlnullimage/jpeg
+defaults: false truenullfalse
+decode a+b%20c: a b c a b c
+decode %41%zz: java.lang.IllegalArgumentException: URLDecoder: Illegal hex characters in escape (%) pattern - Error at index 0 in: "zz"
+decode %4: java.lang.IllegalArgumentException: URLDecoder: Incomplete trailing escape (%) pattern
+decode %: java.lang.IllegalArgumentException: URLDecoder: Incomplete trailing escape (%) pattern
+decode %C3%A9: é Ã©
+decode %C3: � Ã
+decode a%2: java.lang.IllegalArgumentException: URLDecoder: Incomplete trailing escape (%) pattern
+decode :  
+decode é+: é  é 
+decode %E4: � ä
+encode: a+b%2Bc*-._%7E%C3%A9%F0%9F%98%80%3F%2F %E9 %FE%FF%00%E9+a
+bad charset: java.io.UnsupportedEncodingException: no-such
+bad decode charset: java.io.UnsupportedEncodingException: no-such
+null charset: class java.lang.NullPointerException
+options: true true class java.lang.IntegerSO_LINGERtrueSocket[unconnected]
+no option: java.lang.UnsupportedOperationException: 'IP_MULTICAST_TTL' not supported
+closed: java.net.SocketException: Socket is closed
+sizes: java.lang.IllegalArgumentException: invalid receive size
+linger: java.lang.IllegalArgumentException: invalid value for SO_LINGER
+traffic: java.lang.IllegalArgumentException: tc is not in range 0 -- 255
+server: ServerSocket[unbound] 5false-1nullnull
+server port: java.lang.IllegalArgumentException: Port value out of range: 70000
+accept: java.net.SocketException: Socket is not bound yet
+packet: /1.2.3.4:5 125
+keeper: h5BasicPROXYnullrealmhttpnullnull
+groups: falsetruefalsefalsefalse falsefalsefalsefalsetrue falsefalsefalsetruefalse truefalsefalsefalsefalse falsetruefalsefalsefalse falsefalsefalsefalsetrue truefalsefalsefalsefalse falsefalsefalsefalsefalse falsefalsetruefalsefalse falsefalsefalsetruefalse 
+proxies: 1 [DIRECT][DIRECT]
+retry: 5whytherejava.net.HttpRetryException: why

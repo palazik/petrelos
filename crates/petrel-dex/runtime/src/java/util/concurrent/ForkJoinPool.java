@@ -19,7 +19,9 @@ public class ForkJoinPool extends AbstractExecutorService {
     private static ForkJoinPool common;
     private static int pools;
 
-    private final int size;
+    /** No more threads than this are ever alive, whatever was asked for. */
+    private static final int MOST = 8;
+    private volatile int size;
     private final ForkJoinWorkerThreadFactory factory;
     private final Thread.UncaughtExceptionHandler handler;
     private final boolean first;
@@ -34,7 +36,7 @@ public class ForkJoinPool extends AbstractExecutorService {
     public ForkJoinPool(int size, ForkJoinWorkerThreadFactory factory, Thread.UncaughtExceptionHandler handler, boolean async) {
         if (size <= 0 || size > 0x7fff) throw new IllegalArgumentException();
         if (factory == null) throw new NullPointerException();
-        this.size = Math.min(size, 8);
+        this.size = size;
         this.factory = factory;
         this.handler = handler;
         first = async;
@@ -57,7 +59,7 @@ public class ForkJoinPool extends AbstractExecutorService {
         synchronized (tasks) {
             if (closed) throw new RejectedExecutionException();
             tasks.add(task);
-            more = idle < tasks.size() && threads < size;
+            more = idle < tasks.size() && threads < Math.min(size, MOST);
             if (more) threads++;
             else tasks.notify();
         }
@@ -73,6 +75,7 @@ public class ForkJoinPool extends AbstractExecutorService {
     }
 
     ForkJoinTask<?> take(boolean newest) { synchronized (tasks) { return newest ? tasks.pollLast() : tasks.pollFirst(); } }
+    ForkJoinTask<?> look() { synchronized (tasks) { return first ? tasks.peekFirst() : tasks.peekLast(); } }
     boolean drop(ForkJoinTask<?> task) { synchronized (tasks) { return tasks.removeLastOccurrence(task); } }
 
     void work() {
@@ -190,4 +193,31 @@ public class ForkJoinPool extends AbstractExecutorService {
 
     public static void managedBlock(ManagedBlocker blocker) throws InterruptedException { while (!blocker.isReleasable() && !blocker.block()) { } }
     public String toString() { return super.toString() + "[" + (isTerminated() ? "Terminated" : closed ? "Shutting down" : "Running") + ", parallelism = " + size + ", size = " + threads + ", active = " + getActiveThreadCount() + ", running = " + getRunningThreadCount() + ", steals = 0, tasks = " + getQueuedTaskCount() + ", submissions = 0]"; }
+    public ForkJoinPool(int size, ForkJoinWorkerThreadFactory factory, Thread.UncaughtExceptionHandler handler, boolean async, int core, int most, int least,
+            java.util.function.Predicate<? super ForkJoinPool> full, long rest, TimeUnit unit) {
+        this(size, factory, handler, async);
+        if (most < size || rest <= 0) throw new IllegalArgumentException();
+        java.util.Objects.requireNonNull(unit);
+    }
+
+    public <T> ForkJoinTask<T> externalSubmit(ForkJoinTask<T> task) { return submit(task); }
+    public <T> ForkJoinTask<T> lazySubmit(ForkJoinTask<T> task) { return submit(task); }
+
+    public int setParallelism(int now) {
+        if (now <= 0 || now > 0x7fff) throw new IllegalArgumentException();
+        if (this == common) throw new UnsupportedOperationException();
+        synchronized (tasks) {
+            int old = size;
+            size = now;
+            return old;
+        }
+    }
+
+    protected ForkJoinTask<?> pollSubmission() { return take(false); }
+
+    protected int drainTasksTo(Collection<? super ForkJoinTask<?>> out) {
+        int count = 0;
+        for (ForkJoinTask<?> one; (one = take(false)) != null; count++) out.add(one);
+        return count;
+    }
 }

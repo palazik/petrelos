@@ -120,7 +120,7 @@ public final class Spliterators {
     public static Spliterator.OfDouble spliterator(double[] all, int traits) { return spliterator(all, 0, all.length, traits); }
 
     public static Spliterator.OfInt spliterator(int[] all, int from, int to, int traits) {
-        Objects.checkFromToIndex(from, to, all.length);
+        check(all.length, from, to);
         return new Spliterator.OfInt() {
             private int at = from;
             public Spliterator.OfInt trySplit() { int start = at, middle = at + to >>> 1; if (start >= middle) return null; at = middle; return spliterator(all, start, middle, traits); }
@@ -132,7 +132,7 @@ public final class Spliterators {
     }
 
     public static Spliterator.OfLong spliterator(long[] all, int from, int to, int traits) {
-        Objects.checkFromToIndex(from, to, all.length);
+        check(all.length, from, to);
         return new Spliterator.OfLong() {
             private int at = from;
             public Spliterator.OfLong trySplit() { int start = at, middle = at + to >>> 1; if (start >= middle) return null; at = middle; return spliterator(all, start, middle, traits); }
@@ -144,7 +144,7 @@ public final class Spliterators {
     }
 
     public static Spliterator.OfDouble spliterator(double[] all, int from, int to, int traits) {
-        Objects.checkFromToIndex(from, to, all.length);
+        check(all.length, from, to);
         return new Spliterator.OfDouble() {
             private int at = from;
             public Spliterator.OfDouble trySplit() { int start = at, middle = at + to >>> 1; if (start >= middle) return null; at = middle; return spliterator(all, start, middle, traits); }
@@ -214,5 +214,11 @@ public final class Spliterators {
             public boolean hasNext() { return ready = ready || all.tryAdvance((DoubleConsumer) item -> next = item); }
             public double nextDouble() { if (!hasNext()) throw new NoSuchElementException(); ready = false; return next; }
         };
+    }
+
+    private static void check(int length, int from, int to) {
+        if (from > to) throw new ArrayIndexOutOfBoundsException("origin(" + from + ") > fence(" + to + ")");
+        if (from < 0) throw new ArrayIndexOutOfBoundsException(from);
+        if (to > length) throw new ArrayIndexOutOfBoundsException(to);
     }
 }

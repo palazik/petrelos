@@ -322,8 +322,28 @@ public final class Formatter implements Closeable, Flushable {
         }
         throw new UnknownFormatConversionException("t" + part);
     }
+    private static Appendable to(java.io.OutputStream out, java.nio.charset.Charset charset) { return new java.io.BufferedWriter(new java.io.OutputStreamWriter(out, charset)); }
+
+    private static java.nio.charset.Charset named(String charset) throws java.io.UnsupportedEncodingException {
+        try {
+            return java.nio.charset.Charset.forName(Objects.requireNonNull(charset, "charsetName"));
+        } catch (java.nio.charset.IllegalCharsetNameException | java.nio.charset.UnsupportedCharsetException e) {
+            throw new java.io.UnsupportedEncodingException(charset);
+        }
+    }
+
+    private static final java.nio.charset.Charset USUAL = java.nio.charset.Charset.defaultCharset();
+    private static Locale usual() { return Locale.getDefault(Locale.Category.FORMAT); }
     public Formatter(String path) throws java.io.FileNotFoundException { this(new java.io.File(path)); }
-    public Formatter(java.io.File file) throws java.io.FileNotFoundException { this(new java.io.FileOutputStream(file)); }
+    public Formatter(String path, String charset) throws java.io.FileNotFoundException, java.io.UnsupportedEncodingException { this(path, charset, usual()); }
+    public Formatter(String path, String charset, Locale locale) throws java.io.FileNotFoundException, java.io.UnsupportedEncodingException { this(new java.io.File(path), charset, locale); }
+    public Formatter(String path, java.nio.charset.Charset charset, Locale locale) throws java.io.IOException { this(new java.io.File(path), charset, locale); }
+    public Formatter(java.io.File file) throws java.io.FileNotFoundException { this(to(new java.io.FileOutputStream(file), USUAL), usual()); }
+    public Formatter(java.io.File file, String charset) throws java.io.FileNotFoundException, java.io.UnsupportedEncodingException { this(file, charset, usual()); }
+    public Formatter(java.io.File file, String charset, Locale locale) throws java.io.FileNotFoundException, java.io.UnsupportedEncodingException { this(named(charset), file, locale); }
+    private Formatter(java.nio.charset.Charset charset, java.io.File file, Locale locale) throws java.io.FileNotFoundException { this(to(new java.io.FileOutputStream(file), charset), locale); }
+    public Formatter(java.io.File file, java.nio.charset.Charset charset, Locale locale) throws java.io.IOException { this(Objects.requireNonNull(charset, "charset"), file, locale); }
+    public Formatter(java.io.OutputStream out, java.nio.charset.Charset charset, Locale locale) { this(to(out, Objects.requireNonNull(charset, "charset")), locale); }
     public Formatter(java.io.PrintStream out) { this((Appendable) Objects.requireNonNull(out)); }
     public Formatter(java.io.OutputStream out) { this((Appendable) new java.io.BufferedWriter(new java.io.OutputStreamWriter(out))); }
     public Formatter(java.io.OutputStream out, String charset) throws java.io.UnsupportedEncodingException { this((Appendable) new java.io.BufferedWriter(new java.io.OutputStreamWriter(out, charset))); }

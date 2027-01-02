@@ -1,0 +1,273 @@
+a+ | false h,false h; true h,true h; false,true; false,true; false,true; true h,true h; false,true; false,true; false,false; false,false;
+a+? | false h,false h; true,true; false,true; false,true; false,true; true,true; false,true; false,true; false,false; false,false;
+ab | false h,false h; false h,false h; true,true; false,true; false,false; false,false; false,true; false,false; false,false; false,false;
+abc | false h,false h; false h,false h; false h,false h; true,true; false,false; false,false; false,false; false,false; false,false; false,false;
+(ab)+ | false h,false h; false h,false h; true h,true h; false,true; false,false; false,false; false,true; false,false; false,false; false,false;
+a$ | false h,false h; true h r,true h r; false,false; false,false; false,false; false,false; false,false; false,false; false,false; false,false;
+\bab | false h r,false h r; false h,false h; true,true; false,true; false,false; false,false; false,true; false,false; false,false; false,false;
+ab\b | false h,false h; false h,false h; true h r,true h r; false,false; false,false; false,false; false,true; false,false; false,false; false,false;
+a|abc | false h,false h; true,true; false h,true; true,true; false,true; false,true; false,true; false,true; false,false; false,false;
+[a-c]* | true h,true h; true h,true h; true h,true h; true h,true h; true h,true h; true h,true h; false,true; false,true; false,true; true h,true h;
+(a)(b)?\2 | false h,false h; false h,false h; false h,false h; false,false; false,false; false,false; false,false; false,false; false,false; false,false;
+ab(?=c) | false h,false h; false h,false h; false h,false h; false,true; false,false; false,false; false,false; false,false; false,false; false,false;
+ab(?!c) | false h,false h; false h,false h; true h r,true h r; false,false; false,false; false,false; false,true; false,false; false,false; false,false;
+(?<=a)b | false,false; false,false; false,false; false,false; false,false; false,false; false,false; false,false; false,false; false,false;
+(?<!a)b | false h,false h; false,false; false,false; false,false; false,false; false,false; false,false; false,false; false,false; false,false;
+.*c | false h,false h; false h,false h; false h,false h; true h,true h; false h,false h; false h,false h; false,false; false,false; false h,false h; false h,true h;
+^a | false h,false h; true,true; false,true; false,true; false,true; false,true; false,true; false,true; false,false; false,false;
+\z | true h,true h; false,false; false,false; false,false; false,false; false,false; false,false; false,false; false,false; false,false;
+\Z | true h r,true h r; false,false; false,false; false,false; false,false; false,false; false,false; false,false; false,false; false,false;
+a{2,3} | false h,false h; false h,false h; false,false; false,false; false,true; true,true; false,false; false,false; false,false; false,false;
+x? | true h,true h; false,true; false,true; false,true; false,true; false,true; false,true; false,true; false,true; false,true;
+(?m)^b | false h,false h; false,false; false,false; false,false; false,false; false,false; false,false; false,false; false,false; false,false;
+(?m)a$ | false h,false h; true h r,true h r; false,false; false,false; false,false; false,false; false,false; false,true; false,false; false,false;
+a++b | false h,false h; false h,false h; true,true; false,true; true,true; false h,false h; false,true; false,false; false,false; false,false;
+\Bb | false h r,false h r; false,false; false,false; false,false; false,false; false,false; false,false; false,false; false,false; false,false;
+a+ in : h
+a+ in a: 0-1h h
+a+ in ab: 0-1 h
+a+ in abc: 0-1 h
+a+ in aab: 0-2 h
+a+ in aaa: 0-3h h
+a+ in ab/: 0-1 h
+a+ in a/b: 0-1 h
+a+ in xaby: 1-2 h
+a+ in cab: 1-2 h
+a$ in : h
+a$ in a: 0-1hr h
+a$ in ab: h
+a$ in abc: h
+a$ in aab: h
+a$ in aaa: 2-3hr h
+a$ in ab/: h
+a$ in a/b: h
+a$ in xaby: h
+a$ in cab: h
+ab in : h
+ab in a: h
+ab in ab: 0-2 h
+ab in abc: 0-2 h
+ab in aab: 1-3 h
+ab in aaa: h
+ab in ab/: 0-2 h
+ab in a/b: h
+ab in xaby: 1-3 h
+ab in cab: 1-3 h
+\bab\b in : h
+\bab\b in a: h
+\bab\b in ab: 0-2hr h
+\bab\b in abc: h
+\bab\b in aab: h
+\bab\b in aaa: h
+\bab\b in ab/: 0-2 h
+\bab\b in a/b: h
+\bab\b in xaby: h
+\bab\b in cab: h
+b in : h
+b in a: h
+b in ab: 1-2 h
+b in abc: 1-2 h
+b in aab: 2-3 h
+b in aaa: h
+b in ab/: 1-2 h
+b in a/b: 2-3 h
+b in xaby: 2-3 h
+b in cab: 2-3 h
+a|abc in : h
+a|abc in a: 0-1 h
+a|abc in ab: 0-1 h
+a|abc in abc: 0-1 h
+a|abc in aab: 0-1 1-2 h
+a|abc in aaa: 0-1 1-2 2-3 h
+a|abc in ab/: 0-1 h
+a|abc in a/b: 0-1 h
+a|abc in xaby: 1-2 h
+a|abc in cab: 1-2 h
+x in : h
+x in a: h
+x in ab: h
+x in abc: h
+x in aab: h
+x in aaa: h
+x in ab/: h
+x in a/b: h
+x in xaby: 0-1 h
+x in cab: h
+[bc] in : h
+[bc] in a: h
+[bc] in ab: 1-2 h
+[bc] in abc: 1-2 2-3 h
+[bc] in aab: 2-3 h
+[bc] in aaa: h
+[bc] in ab/: 1-2 h
+[bc] in a/b: 2-3 h
+[bc] in xaby: 2-3 h
+[bc] in cab: 0-1 2-3 h
+^bc$ | 1-3hr , 1-3hr , , ,
+\bbc\b | 1-3hr h, h, 1-3hr h, h,
+(?<=a)bc | h, 1-3 h, h, 1-3 h,
+bc(?=d) | h, 1-3 h, h, 1-3 h,
+(?<!a)bc | 1-3 h, h, 1-3 h, h,
+bc(?!d) | 1-3hr h, h, 1-3hr h, h,
+bc\z | 1-3h h, 1-3h h, h, h,
+(?m)^bc | 1-3 h, 1-3 h, h, h,
+b.* | 1-3h h, 1-3h h, 1-3h h, 1-3h h,
+state: java.util.regex.Matcher[pattern=(?<word>b+)(c)? region=0,4 lastmatch=] falsetruefalsejava.util.regex.Matcher[pattern=(?<word>b+)(c)? region=0,4 lastmatch=bb]true2bb13null-1
+names: {one=1, two=3}
+names of m: {one=1, two=3}
+result: a122anulla12true{one=1}
+result none: java.lang.IllegalStateException: No match found
+no start: java.lang.IllegalStateException: No match found
+no end: java.lang.IllegalStateException: No match found
+no group: java.lang.IllegalStateException: No match found
+no group 1: java.lang.IllegalStateException: No match found
+bad group: java.lang.IndexOutOfBoundsException: No group 1
+bad start: java.lang.IndexOutOfBoundsException: No group -1
+bad name: java.lang.IllegalArgumentException: No group with name <x>
+null name: java.lang.NullPointerException: Group name
+bad region: java.lang.IndexOutOfBoundsException: start > end
+bad region start: java.lang.IndexOutOfBoundsException: start
+bad region end: java.lang.IndexOutOfBoundsException: end
+bad find: java.lang.IndexOutOfBoundsException: Illegal start index
+bad pattern: java.lang.IllegalArgumentException: Pattern cannot be null
+bad flags: java.lang.IllegalArgumentException: Unknown flag 0x400
+change pattern: true 2
+results: [1, 2, 3]
+replace: <1> <2> <3>
+replace first: 11 2 3
+replace name: 1! 2! 3!
+replace bad name: java.lang.IllegalArgumentException: No group with name {e}
+replace bad: java.lang.IllegalArgumentException: Illegal group reference: group index is missing
+replace bad 2: java.lang.IllegalArgumentException: Illegal group reference
+replace bad 3: java.lang.IndexOutOfBoundsException: No group 2
+replace bad 4: java.lang.IllegalArgumentException: character to be escaped is missing
+replace bad 5: java.lang.IllegalArgumentException: named capturing group is missing trailing '}'
+split: [a, b, , c][a, b, , c, , ][a, b;;c,,][a, b, c]
+split with: [a, ,, b, ;, , ;, c, ,, , ,][a, ,, b, ;, , ;, c, ,, , ,, ][a, ,, b, ;, ;c,,][abc]
+string split with: [a, 1, b, 22, c]
+stream: a+b+ctruefalse
+quote: \Qa\E\\E\Qb\E a\$b\\c true
+append: f00 b0o bot f1o bot
+bad (: java.util.regex.PatternSyntaxException: Unclosed group near index 1
+(
+bad [a: java.util.regex.PatternSyntaxException: Unclosed character class near index 1
+[a
+ ^
+bad a{2: java.util.regex.PatternSyntaxException: Unclosed counted closure near index 3
+a{2
+bad *: java.util.regex.PatternSyntaxException: Dangling meta character '*' near index 0
+*
+^
+bad \: java.util.regex.PatternSyntaxException: Unescaped trailing backslash near index 1
+\
+bad (?<n: java.util.regex.PatternSyntaxException: named capturing group is missing trailing '>' near index 4
+(?<n
+bad (?<1>a): java.util.regex.PatternSyntaxException: capturing group name does not start with a Latin letter near index 3
+(?<1>a)
+   ^
+bad a{3,2}: java.util.regex.PatternSyntaxException: Illegal repetition range near index 5
+a{3,2}
+     ^
+bad [b-a]: java.util.regex.PatternSyntaxException: Illegal character range near index 3
+[b-a]
+   ^
+bad \p{Nope}: java.util.regex.PatternSyntaxException: Unknown character property name {Nope} near index 7
+\p{Nope}
+       ^
+bad (?<a>x)(?<a>y): java.util.regex.PatternSyntaxException: Named capturing group <a> is already defined near index 11
+(?<a>x)(?<a>y)
+           ^
+bad \k<z>: java.util.regex.PatternSyntaxException: named capturing group <z> does not exist near index 4
+\k<z>
+    ^
+bad (?z): java.util.regex.PatternSyntaxException: Unknown inline modifier near index 2
+(?z)
+  ^
+bad ): java.util.regex.PatternSyntaxException: Unmatched closing ')'
+)
+bad a**: java.util.regex.PatternSyntaxException: Dangling meta character '*' near index 2
+a**
+  ^
+bad [: java.util.regex.PatternSyntaxException: Unclosed character class near index 0
+[
+^
+bad (?<=a+)b: false
+bad x{99999999999}: java.util.regex.PatternSyntaxException: Illegal repetition range near index 11
+x{99999999999}
+           ^
+bad [[a]: java.util.regex.PatternSyntaxException: Unclosed character class near index 3
+[[a]
+   ^
+bad a{: java.util.regex.PatternSyntaxException: Illegal repetition near index 2
+a{
+bad a{,3}: java.util.regex.PatternSyntaxException: Illegal repetition near index 2
+a{,3}
+  ^
+bad (?: java.util.regex.PatternSyntaxException: Unknown inline modifier near index 2
+(?
+bad (?<=: java.util.regex.PatternSyntaxException: Unclosed group near index 4
+(?<=
+bad \x1: java.util.regex.PatternSyntaxException: Illegal hexadecimal escape sequence near index 3
+\x1
+bad \u12: java.util.regex.PatternSyntaxException: Illegal Unicode escape sequence near index 4
+\u12
+bad \q: java.util.regex.PatternSyntaxException: Illegal/unsupported escape sequence near index 1
+\q
+ ^
+bad [a&&: java.util.regex.PatternSyntaxException: Unclosed character class near index 3
+[a&&
+   ^
+bad \k: java.util.regex.PatternSyntaxException: \k is not followed by '<' for named capturing group near index 2
+\k
+bad \kz: java.util.regex.PatternSyntaxException: \k is not followed by '<' for named capturing group near index 2
+\kz
+  ^
+bad (?<a-b>x): java.util.regex.PatternSyntaxException: named capturing group is missing trailing '>' near index 4
+(?<a-b>x)
+    ^
+bad (?i: java.util.regex.PatternSyntaxException: Unknown inline modifier near index 3
+(?i
+bad {: java.util.regex.PatternSyntaxException: Illegal repetition near index 1
+{
+bad a|*: java.util.regex.PatternSyntaxException: Dangling meta character '*' near index 2
+a|*
+  ^
+bad (*a): java.util.regex.PatternSyntaxException: Dangling meta character '*' near index 1
+(*a)
+ ^
+bad \k<a: java.util.regex.PatternSyntaxException: named capturing group is missing trailing '>' near index 4
+\k<a
+bad \x1g: java.util.regex.PatternSyntaxException: Illegal hexadecimal escape sequence near index 3
+\x1g
+   ^
+bad \p{: java.util.regex.PatternSyntaxException: Unclosed character family near index 3
+\p{
+bad \pX: java.util.regex.PatternSyntaxException: Unknown character property name {X} near index 2
+\pX
+  ^
+bad [\: java.util.regex.PatternSyntaxException: Unclosed character class near index 2
+[\
+bad (?P<n>x): java.util.regex.PatternSyntaxException: Unknown inline modifier near index 2
+(?P<n>x)
+  ^
+bad x{2}{3}: true
+bad a+++: java.util.regex.PatternSyntaxException: Dangling meta character '+' near index 3
+a+++
+   ^
+bad a{1}*: java.util.regex.PatternSyntaxException: Dangling meta character '*' near index 4
+a{1}*
+    ^
+bad (?<>x): java.util.regex.PatternSyntaxException: capturing group name does not start with a Latin letter near index 3
+(?<>x)
+   ^
+bad a): java.util.regex.PatternSyntaxException: Unmatched closing ')' near index 0
+a)
+^
+bad a{2,: java.util.regex.PatternSyntaxException: Unclosed counted closure near index 4
+a{2,
+bad a{2x}: java.util.regex.PatternSyntaxException: Unclosed counted closure near index 3
+a{2x}
+   ^
+bad x{5,1}y: java.util.regex.PatternSyntaxException: Illegal repetition range near index 5
+x{5,1}y
+     ^

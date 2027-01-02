@@ -3,10 +3,24 @@ package java.util;
 
 import java.util.function.LongConsumer;
 
-public class LongSummaryStatistics implements LongConsumer {
+public class LongSummaryStatistics implements LongConsumer, java.util.function.IntConsumer {
     private long count;
     private long sum;
     private long min = Long.MAX_VALUE, max = Long.MIN_VALUE;
+
+    public LongSummaryStatistics() {}
+
+    public LongSummaryStatistics(long count, long min, long max, long sum) {
+        if (count < 0) throw new IllegalArgumentException("Negative count value");
+        if (count == 0) return;
+        if (min > max) throw new IllegalArgumentException("Minimum greater than maximum");
+        this.count = count;
+        this.sum = sum;
+        this.min = min;
+        this.max = max;
+    }
+
+    public void accept(int value) { accept((long) value); }
 
     public void accept(long value) {
         count++;

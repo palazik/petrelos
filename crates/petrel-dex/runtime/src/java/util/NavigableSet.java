@@ -13,4 +13,7 @@ public interface NavigableSet<E> extends SortedSet<E> {
     NavigableSet<E> subSet(E from, boolean with, E to, boolean withTo);
     NavigableSet<E> headSet(E to, boolean with);
     NavigableSet<E> tailSet(E from, boolean with);
+    default NavigableSet<E> reversed() { return descendingSet(); }
+    default E removeFirst() { if (isEmpty()) throw new NoSuchElementException(); return pollFirst(); }
+    default E removeLast() { if (isEmpty()) throw new NoSuchElementException(); return pollLast(); }
 }

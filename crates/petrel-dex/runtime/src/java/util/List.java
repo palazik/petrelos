@@ -3,7 +3,14 @@ package java.util;
 
 import java.util.function.UnaryOperator;
 
-public interface List<E> extends Collection<E> {
+public interface List<E> extends SequencedCollection<E> {
+    default List<E> reversed() { return new Turned.OfList<>(this); }
+    default void addFirst(E item) { add(0, item); }
+    default void addLast(E item) { add(item); }
+    default E getFirst() { if (isEmpty()) throw new NoSuchElementException(); return get(0); }
+    default E getLast() { if (isEmpty()) throw new NoSuchElementException(); return get(size() - 1); }
+    default E removeFirst() { if (isEmpty()) throw new NoSuchElementException(); return remove(0); }
+    default E removeLast() { if (isEmpty()) throw new NoSuchElementException(); return remove(size() - 1); }
     E get(int index);
     E set(int index, E item);
     void add(int index, E item);

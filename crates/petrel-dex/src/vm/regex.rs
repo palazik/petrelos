@@ -170,6 +170,8 @@ pub(crate) struct Pattern {
     groups: usize,
     names: Vec<(String, usize)>,
     marks: usize,
+    /// How many units it takes at least.
+    least: usize,
 }
 
 struct Reader<'a> {
@@ -271,16 +273,26 @@ impl Reader<'_> {
                 Some('?') => (0, Some(1)),
                 Some('{') => {
                     self.at += 1;
+                    if !self.peek().is_some_and(|c| c.is_ascii_digit()) {
+                        self.at += 1;
+                        return Err("Illegal repetition".into());
+                    }
                     let least = self.number()?;
                     let most = if self.eat(",") {
-                        (self.peek() != Some('}'))
+                        (self.peek().is_some_and(|c| c.is_ascii_digit()))
                             .then(|| self.number())
                             .transpose()?
                     } else {
                         Some(least)
                     };
-                    if self.peek() != Some('}') || most.is_some_and(|m| m < least) {
-                        return Err("Illegal repetition range".into());
+                    let closed = self.peek() == Some('}');
+                    if !closed || most.is_some_and(|m| m < least) {
+                        self.at += 1;
+                        return Err(if closed {
+                            "Illegal repetition range".into()
+                        } else {
+                            "Unclosed counted closure".into()
+                        });
                     }
                     (least, most)
                 }
@@ -295,15 +307,24 @@ impl Reader<'_> {
                 Greed::Most
             };
             node = Node::Repeat(Box::new(node), least, most, greed);
+            if let Some(one @ ('*' | '+' | '?')) = self.peek() {
+                self.at += 1;
+                return Err(format!("Dangling meta character '{one}'"));
+            }
         }
     }
 
     fn number(&mut self) -> Read<u32> {
         let mut value = None;
         while let Some(digit) = self.peek().and_then(|c| c.to_digit(10)) {
-            value = Some((value.unwrap_or(0u32) * 10 + digit).min(100_000));
+            let larger = value.unwrap_or(0u64) * 10 + u64::from(digit);
             self.at += 1;
+            if larger > 0x7fff_ffff {
+                return Err("Illegal repetition range".into());
+            }
+            value = Some(larger);
         }
+        let value = value.map(|v| v.min(100_000) as u32);
         value.ok_or_else(|| "the pattern lacks a number".into())
     }
 
@@ -328,7 +349,15 @@ impl Reader<'_> {
             '$' => Node::End(self.flags & LINES != 0),
             '[' => Node::Set(self.set()?, case),
             '(' => self.group()?,
+            '\\' if self.at == self.text.len() => {
+                self.at += 1;
+                return Err("Unescaped trailing backslash".into());
+            }
             '\\' => self.escape()?,
+            '{' => {
+                self.at += 1;
+                return Err("Illegal repetition".into());
+            }
             one @ ('*' | '+' | '?') => return Err(format!("Dangling meta character '{one}'")),
             _ => letter(c, case),
         })
@@ -363,6 +392,24 @@ impl Reader<'_> {
                 self.at += 1;
             }
             self.at += 1;
+            let good = |c: char| c.is_ascii_alphanumeric();
+            if let Some(bad) = name.chars().position(|c| !good(c)) {
+                self.at = self.at - name.encode_utf16().count() + bad;
+                return Err(match bad {
+                    0 => "capturing group name does not start with a Latin letter".into(),
+                    _ => "named capturing group is missing trailing '>'".to_owned(),
+                });
+            }
+            if name.is_empty() || name.starts_with(|c: char| c.is_ascii_digit()) {
+                self.at -= name.len();
+                return Err("capturing group name does not start with a Latin letter".into());
+            }
+            if self.at > self.text.len() {
+                return Err("named capturing group is missing trailing '>'".into());
+            }
+            if self.names.iter().any(|n| n.0 == name) {
+                return Err(format!("Named capturing group <{name}> is already defined"));
+            }
             let number = self.groups;
             self.groups += 1;
             self.names.push((name, number));
@@ -372,7 +419,10 @@ impl Reader<'_> {
         let mut on = true;
         let mut flags = self.flags;
         loop {
-            let c = self.point()?;
+            let c = self.point().unwrap_or_else(|_| {
+                self.at += 1;
+                0
+            });
             let flag = match char::from_u32(c).unwrap_or(' ') {
                 '-' => {
                     on = false;
@@ -402,6 +452,7 @@ impl Reader<'_> {
     fn closed(&mut self, make: impl FnOnce(Box<Node>) -> Node) -> Read<Node> {
         let node = self.either()?;
         if !self.eat(")") {
+            self.at += 1;
             return Err("Unclosed group".into());
         }
         Ok(make(Box::new(node)))
@@ -433,15 +484,18 @@ impl Reader<'_> {
             ]),
             'k' => {
                 let rest = String::from_utf16_lossy(self.text.get(self.at..).unwrap_or_default());
-                let name = rest
-                    .strip_prefix('<')
-                    .and_then(|r| r.split_once('>'))
-                    .ok_or("the pattern names no group")?
-                    .0
-                    .to_owned();
+                let Some(rest) = rest.strip_prefix('<') else {
+                    self.at += 1;
+                    return Err("\\k is not followed by '<' for named capturing group".into());
+                };
+                let Some((name, _)) = rest.split_once('>') else {
+                    self.at = self.text.len() + 1;
+                    return Err("named capturing group is missing trailing '>'".into());
+                };
                 self.at += name.encode_utf16().count() + 2;
                 let found = self.names.iter().find(|n| n.0 == name);
-                Node::Back(found.ok_or("the pattern names an unknown group")?.1, case)
+                let unknown = || format!("named capturing group <{name}> does not exist");
+                Node::Back(found.ok_or_else(unknown)?.1, case)
             }
             '1'..='9' => {
                 let mut number = (c - 48) as usize;
@@ -465,8 +519,12 @@ impl Reader<'_> {
             let mut value = 0;
             for _ in 0..count {
                 let digit = reader.peek().and_then(|c| c.to_digit(base));
-                value = value * base + digit.ok_or("the pattern has a wrong number")?;
                 reader.at += 1;
+                value = value * base
+                    + digit.ok_or(match count {
+                        2 => "Illegal hexadecimal escape sequence",
+                        _ => "Illegal Unicode escape sequence",
+                    })?;
             }
             Ok(value)
         };
@@ -526,13 +584,19 @@ impl Reader<'_> {
                         name.push(c);
                         self.at += 1;
                     }
+                    if self.at == self.text.len() {
+                        self.at += 1;
+                        return Err("Unclosed character family".into());
+                    }
                     name
                 } else {
                     self.peek()
                         .ok_or("Unexpected end of the pattern")?
                         .to_string()
                 };
-                property(&name)?
+                let known = property(&name);
+                self.at += usize::from(known.is_err());
+                known?
             }
             _ => return Ok(None),
         };
@@ -604,6 +668,10 @@ impl Reader<'_> {
     fn member(&mut self, sets: &mut Vec<Set>) -> Read<Option<u32>> {
         if !self.eat("\\") {
             return self.point().map(Some);
+        }
+        if self.at == self.text.len() {
+            self.at += 1;
+            return Err("Unclosed character class".into());
         }
         if let Some(set) = self.class()? {
             sets.push(set);
@@ -722,13 +790,14 @@ impl Pattern {
                     true => Err("Unmatched closing ')'".into()),
                     false => Ok(node),
                 });
-            whole.map_err(|text| format!("{}:{text}", reader.at.saturating_sub(1)))?
+            whole.map_err(|text| format!("{}:{text}", reader.at as i64 - 1))?
         };
         let mut pattern = Self {
             steps: vec![],
             groups: reader.groups,
             names: reader.names,
             marks: 0,
+            least: node.width().0,
         };
         pattern.write(&node)?;
         pattern.add(Step::Done)?;
@@ -741,6 +810,11 @@ impl Pattern {
 
     pub fn named(&self, name: &str) -> Option<usize> {
         self.names.iter().find(|n| n.0 == name).map(|n| n.1)
+    }
+
+    /// The groups that have a name.
+    pub fn names(&self) -> &[(String, usize)] {
+        &self.names
     }
 
     pub fn size(&self) -> usize {
@@ -858,8 +932,8 @@ impl Pattern {
     }
 
     /// Looks for the pattern in a part of a text. `mode` is 0 to find it anywhere from `from` on, 1 if
-    /// it must be all of the part, and 2 if it must begin at its start. An error means that it took too
-    /// long.
+    /// it must be all of the part, and 2 if it must begin at its start. `LOOKS_OUT` and `FREE` may be
+    /// added to it. An error means that it took too long.
     pub fn search(
         &self,
         text: &[u16],
@@ -867,42 +941,85 @@ impl Pattern {
         area: std::ops::Range<usize>,
         mode: u32,
         steps: &mut u64,
-    ) -> Result<Option<Vec<Option<usize>>>, ()> {
+    ) -> Result<Found, ()> {
+        let (looks_out, free) = (mode & LOOKS_OUT != 0, mode & FREE != 0);
+        let mode = mode & 3;
         let first = if mode == 0 { from } else { area.start };
-        let last = if mode == 0 { area.end } else { area.start };
+        // What begins with `^` fits at one place at most. Everything else is looked for as long as there
+        // is still enough to read.
+        let once = matches!(self.steps.first(), Some(Step::Start(false)));
+        let last = match mode {
+            0 if once => first + 1,
+            0 => (area.end + 1).saturating_sub(self.least),
+            _ => area.start + 1,
+        };
         let mut run = Run {
             pattern: self,
-            text: &text[..area.end],
+            text,
             start: area.start,
+            end: area.end,
+            edges: if free { 0..text.len() } else { area.clone() },
+            looks_out,
             first,
+            hit: false,
+            need: false,
             saves: vec![None; self.groups * 2],
             marks: vec![usize::MAX; self.marks],
             steps,
             full: mode == 1,
         };
-        for at in first..=last {
+        for at in first..last {
             // Most places do not even have the right first letter.
             if let Some(Step::Unit(unit, false)) = self.steps.first()
-                && run.text.get(at) != Some(unit)
+                && run.unit(at) != Some(*unit)
             {
                 *run.steps += 1;
                 continue;
             }
             run.saves.fill(None);
-            if let Some(end) = run.go(0, at, 0)? {
+            if let Some(end) = run.go(0, at, 0, None)? {
                 run.saves[0] = Some(at);
                 run.saves[1] = Some(end);
-                return Ok(Some(run.saves));
+                return Ok(Found {
+                    groups: Some(run.saves),
+                    hit: run.hit,
+                    need: run.need,
+                });
             }
         }
-        Ok(None)
+        Ok(Found {
+            groups: None,
+            hit: run.hit || mode == 0 && !once,
+            need: run.need,
+        })
     }
+}
+
+/// What is before and behind the part may be looked at, though not taken.
+pub(crate) const LOOKS_OUT: u32 = 4;
+/// The ends of the part are not the ends of the text.
+pub(crate) const FREE: u32 = 8;
+
+/// What a search says.
+pub(crate) struct Found {
+    /// Where each group begins and ends, if the pattern was found.
+    pub groups: Option<Vec<Option<usize>>>,
+    /// It looked for more than there was, so more text could change what it says.
+    pub hit: bool,
+    /// It only fits because the text ends there.
+    pub need: bool,
 }
 
 struct Run<'a> {
     pattern: &'a Pattern,
     text: &'a [u16],
+    /// What can be read now, and what `^` and `$` take for the ends.
     start: usize,
+    end: usize,
+    edges: std::ops::Range<usize>,
+    looks_out: bool,
+    hit: bool,
+    need: bool,
     first: usize,
     saves: Vec<Option<usize>>,
     marks: Vec<usize>,
@@ -918,9 +1035,23 @@ enum Back {
 }
 
 impl Run<'_> {
+    fn unit(&mut self, at: usize) -> Option<u16> {
+        if at < self.end {
+            return Some(self.text[at]);
+        }
+        self.hit = true;
+        None
+    }
+
     /// Runs until `Done` and returns where that was. `depth` is how many of these are in each other,
-    /// which is never more than groups in the pattern.
-    fn go(&mut self, pc: usize, at: usize, depth: usize) -> Result<Option<usize>, ()> {
+    /// which is never more than groups in the pattern. `to` is where it has to end, if that is known.
+    fn go(
+        &mut self,
+        pc: usize,
+        at: usize,
+        depth: usize,
+        to: Option<usize>,
+    ) -> Result<Option<usize>, ()> {
         let steps = &self.pattern.steps;
         let (mut pc, mut at) = (pc, at);
         let mut backs: Vec<Back> = vec![];
@@ -930,8 +1061,8 @@ impl Run<'_> {
                 return Err(());
             }
             let fits = match &steps[pc] {
-                Step::Unit(unit, case) => match self.text.get(at) {
-                    Some(&u) if u == *unit || *case && fold(u) == *unit => {
+                Step::Unit(unit, case) => match self.unit(at) {
+                    Some(u) if u == *unit || *case && fold(u) == *unit => {
                         at += 1;
                         true
                     }
@@ -971,23 +1102,36 @@ impl Run<'_> {
                 }
                 Step::Moved(mark) => self.marks[*mark] != at,
                 Step::Start(lines) => {
-                    at == self.start || *lines && at < self.text.len() && self.text[at - 1] == 10
+                    let end = self.edges.end;
+                    self.hit |= *lines && at == end;
+                    at == self.edges.start || *lines && at < end && self.text[at - 1] == 10
                 }
                 Step::End(lines) => {
-                    let rest = &self.text[at..];
-                    rest.is_empty()
-                        || *lines && matches!(rest[0], 10 | 13)
-                        || matches!(rest, [10] | [13, 10])
+                    let rest = &self.text[at..self.edges.end.max(at)];
+                    let last = matches!(rest, [] | [10] | [13, 10]);
+                    let line = *lines && !rest.is_empty() && matches!(rest[0], 10 | 13);
+                    self.hit |= last && !line;
+                    self.need |= last && !line;
+                    last || line
                 }
-                Step::Finish => at == self.text.len(),
+                Step::Finish => {
+                    let last = at == self.edges.end;
+                    self.hit |= last;
+                    last
+                }
                 Step::Begin => at == self.first,
                 Step::Border(is) => {
-                    let word = |i: usize| {
-                        let c = self.text.get(i).copied().unwrap_or(0).into();
-                        Set::Word.has(c) || Set::Letter.has(c)
+                    let (start, end) = match self.looks_out {
+                        true => (0, self.text.len()),
+                        false => (self.start, self.end),
                     };
-                    (at > self.start && word(at - 1)) != word(at) && *is
-                        || (at > self.start && word(at - 1)) == word(at) && !*is
+                    let word = |i: usize| {
+                        let c = self.text[i].into();
+                        i < end && (Set::Word.has(c) || Set::Letter.has(c))
+                    };
+                    self.hit |= at >= end;
+                    self.need |= at >= end;
+                    ((at > start && word(at - 1)) != (at < end && word(at))) == *is
                 }
                 Step::Back(group, case) => {
                     let known = self.saves.get(2 * group).copied().flatten();
@@ -995,7 +1139,8 @@ impl Run<'_> {
                     match (known, end) {
                         (Some(from), Some(to)) if from <= to => {
                             let part = &self.text[from..to];
-                            let rest = self.text[at..].get(..part.len());
+                            let rest = self.text[at..self.end].get(..part.len());
+                            self.hit |= rest.is_none();
                             let same = rest.is_some_and(|rest| {
                                 rest == part
                                     || *case
@@ -1016,7 +1161,8 @@ impl Run<'_> {
                     None => false,
                 },
                 Step::Done => {
-                    if depth > 0 || !self.full || at == self.text.len() {
+                    let to = to.or((depth == 0 && self.full).then_some(self.end));
+                    if to.is_none_or(|to| to == at) {
                         return Ok(Some(at));
                     }
                     false
@@ -1048,16 +1194,27 @@ impl Run<'_> {
         at: usize,
         depth: usize,
     ) -> Result<Option<usize>, ()> {
+        if kind == Kind::Whole {
+            return self.go(pc, at, depth + 1, None);
+        }
         let saves = self.saves.clone();
+        let inside = (self.start, self.end);
+        if self.looks_out {
+            (self.start, self.end) = (0, self.text.len());
+        }
         let (found, not) = match kind {
-            Kind::Whole => return self.go(pc, at, depth + 1),
-            Kind::Ahead(not) => (self.go(pc, at, depth + 1)?.is_some(), not),
+            Kind::Whole => unreachable!(),
+            Kind::Ahead(not) => {
+                // What must not come could still come.
+                self.need |= not && at >= self.end;
+                (self.go(pc, at, depth + 1, None)?.is_some(), not)
+            }
             Kind::Behind(not, least, most) => {
                 let mut found = false;
                 let first = self.start.max(at.saturating_sub(most));
                 let last = at.checked_sub(least).map_or(0, |last| last + 1);
                 for from in (first..last).rev() {
-                    if self.go(pc, from, depth + 1)? == Some(at) {
+                    if self.go(pc, from, depth + 1, Some(at))?.is_some() {
                         found = true;
                         break;
                     }
@@ -1065,15 +1222,18 @@ impl Run<'_> {
                 (found, not)
             }
         };
+        (self.start, self.end) = inside;
         if not || !found {
             self.saves = saves;
         }
         Ok((found != not).then_some(at))
     }
 
-    fn point(&self, at: usize) -> Option<(u32, usize)> {
-        let first = *self.text.get(at)?;
-        if let (0xd800..0xdc00, Some(&second @ 0xdc00..0xe000)) = (first, self.text.get(at + 1)) {
+    fn point(&mut self, at: usize) -> Option<(u32, usize)> {
+        let first = self.unit(at)?;
+        if let (0xd800..0xdc00, Some(&second @ 0xdc00..0xe000)) =
+            (first, self.text[..self.end].get(at + 1))
+        {
             let c = 0x10000 + ((u32::from(first) - 0xd800) << 10) + u32::from(second) - 0xdc00;
             return Some((c, 2));
         }
@@ -1091,7 +1251,8 @@ mod tests {
         let text = units(text);
         let found = pattern
             .search(&text, 0, 0..text.len(), 0, &mut 0)
-            .unwrap()?;
+            .unwrap()
+            .groups?;
         let part = |g: &[Option<usize>]| match g {
             [Some(a), Some(b)] => String::from_utf16_lossy(&text[*a..*b]),
             _ => "-".into(),
@@ -1109,7 +1270,7 @@ mod tests {
         let pattern = Pattern::new(&pattern, 0).unwrap();
         let mut steps = 0;
         let found = pattern.search(&units[..700], 0, 0..700, 0, &mut steps);
-        assert!(found.unwrap().is_none());
+        assert!(found.unwrap().groups.is_none());
         assert!(steps < 1_000_000, "{steps}");
         assert_eq!(find("(?<=ab?c*)x", 0, "zx abccx").unwrap(), ["x"]);
         assert_eq!(find("(?<!ab|c)x", 0, "abx cx dx").unwrap(), ["x"]);

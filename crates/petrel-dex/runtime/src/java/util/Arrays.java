@@ -820,4 +820,222 @@ public class Arrays {
     public static Spliterator.OfLong spliterator(long[] all, int from, int to) { return Spliterators.spliterator(all, from, to, Spliterator.ORDERED | Spliterator.IMMUTABLE); }
     public static Spliterator.OfDouble spliterator(double[] all) { return spliterator(all, 0, all.length); }
     public static Spliterator.OfDouble spliterator(double[] all, int from, int to) { return Spliterators.spliterator(all, from, to, Spliterator.ORDERED | Spliterator.IMMUTABLE); }
+
+
+    private static int differ(boolean[] a, int from, boolean[] b, int start, int count) {
+        for (int i = 0; i < count; i++) if (a[from + i] != b[start + i]) return i;
+        return -1;
+    }
+
+    public static int mismatch(boolean[] a, boolean[] b) { return a == b && a != null ? -1 : mismatch(a, 0, a.length, b, 0, b.length); }
+    public static int mismatch(boolean[] a, int from, int to, boolean[] b, int start, int end) { check(a.length, from, to); check(b.length, start, end); return rest(differ(a, from, b, start, Math.min(to - from, end - start)), to - from, end - start); }
+    public static boolean equals(boolean[] a, int from, int to, boolean[] b, int start, int end) { check(a.length, from, to); check(b.length, start, end); return to - from == end - start && differ(a, from, b, start, to - from) < 0; }
+    public static int compare(boolean[] a, boolean[] b) { return a == b ? 0 : a == null ? -1 : b == null ? 1 : compare(a, 0, a.length, b, 0, b.length); }
+
+    public static int compare(boolean[] a, int from, int to, boolean[] b, int start, int end) {
+        check(a.length, from, to);
+        check(b.length, start, end);
+        int i = differ(a, from, b, start, Math.min(to - from, end - start));
+        return i < 0 ? (to - from) - (end - start) : Boolean.compare(a[from + i], b[start + i]);
+    }
+
+    private static int differ(byte[] a, int from, byte[] b, int start, int count) {
+        for (int i = 0; i < count; i++) if (a[from + i] != b[start + i]) return i;
+        return -1;
+    }
+
+    public static int mismatch(byte[] a, byte[] b) { return a == b && a != null ? -1 : mismatch(a, 0, a.length, b, 0, b.length); }
+    public static int mismatch(byte[] a, int from, int to, byte[] b, int start, int end) { check(a.length, from, to); check(b.length, start, end); return rest(differ(a, from, b, start, Math.min(to - from, end - start)), to - from, end - start); }
+    public static boolean equals(byte[] a, int from, int to, byte[] b, int start, int end) { check(a.length, from, to); check(b.length, start, end); return to - from == end - start && differ(a, from, b, start, to - from) < 0; }
+    public static int compare(byte[] a, byte[] b) { return a == b ? 0 : a == null ? -1 : b == null ? 1 : compare(a, 0, a.length, b, 0, b.length); }
+
+    public static int compare(byte[] a, int from, int to, byte[] b, int start, int end) {
+        check(a.length, from, to);
+        check(b.length, start, end);
+        int i = differ(a, from, b, start, Math.min(to - from, end - start));
+        return i < 0 ? (to - from) - (end - start) : Byte.compare(a[from + i], b[start + i]);
+    }
+
+    public static int compareUnsigned(byte[] a, byte[] b) { return a == b ? 0 : a == null ? -1 : b == null ? 1 : compareUnsigned(a, 0, a.length, b, 0, b.length); }
+
+    public static int compareUnsigned(byte[] a, int from, int to, byte[] b, int start, int end) {
+        check(a.length, from, to);
+        check(b.length, start, end);
+        int i = differ(a, from, b, start, Math.min(to - from, end - start));
+        return i < 0 ? (to - from) - (end - start) : Byte.compareUnsigned(a[from + i], b[start + i]);
+    }
+
+    private static int differ(char[] a, int from, char[] b, int start, int count) {
+        for (int i = 0; i < count; i++) if (a[from + i] != b[start + i]) return i;
+        return -1;
+    }
+
+    public static int mismatch(char[] a, char[] b) { return a == b && a != null ? -1 : mismatch(a, 0, a.length, b, 0, b.length); }
+    public static int mismatch(char[] a, int from, int to, char[] b, int start, int end) { check(a.length, from, to); check(b.length, start, end); return rest(differ(a, from, b, start, Math.min(to - from, end - start)), to - from, end - start); }
+    public static boolean equals(char[] a, int from, int to, char[] b, int start, int end) { check(a.length, from, to); check(b.length, start, end); return to - from == end - start && differ(a, from, b, start, to - from) < 0; }
+    public static int compare(char[] a, char[] b) { return a == b ? 0 : a == null ? -1 : b == null ? 1 : compare(a, 0, a.length, b, 0, b.length); }
+
+    public static int compare(char[] a, int from, int to, char[] b, int start, int end) {
+        check(a.length, from, to);
+        check(b.length, start, end);
+        int i = differ(a, from, b, start, Math.min(to - from, end - start));
+        return i < 0 ? (to - from) - (end - start) : Character.compare(a[from + i], b[start + i]);
+    }
+
+    private static int differ(short[] a, int from, short[] b, int start, int count) {
+        for (int i = 0; i < count; i++) if (a[from + i] != b[start + i]) return i;
+        return -1;
+    }
+
+    public static int mismatch(short[] a, short[] b) { return a == b && a != null ? -1 : mismatch(a, 0, a.length, b, 0, b.length); }
+    public static int mismatch(short[] a, int from, int to, short[] b, int start, int end) { check(a.length, from, to); check(b.length, start, end); return rest(differ(a, from, b, start, Math.min(to - from, end - start)), to - from, end - start); }
+    public static boolean equals(short[] a, int from, int to, short[] b, int start, int end) { check(a.length, from, to); check(b.length, start, end); return to - from == end - start && differ(a, from, b, start, to - from) < 0; }
+    public static int compare(short[] a, short[] b) { return a == b ? 0 : a == null ? -1 : b == null ? 1 : compare(a, 0, a.length, b, 0, b.length); }
+
+    public static int compare(short[] a, int from, int to, short[] b, int start, int end) {
+        check(a.length, from, to);
+        check(b.length, start, end);
+        int i = differ(a, from, b, start, Math.min(to - from, end - start));
+        return i < 0 ? (to - from) - (end - start) : Short.compare(a[from + i], b[start + i]);
+    }
+
+    public static int compareUnsigned(short[] a, short[] b) { return a == b ? 0 : a == null ? -1 : b == null ? 1 : compareUnsigned(a, 0, a.length, b, 0, b.length); }
+
+    public static int compareUnsigned(short[] a, int from, int to, short[] b, int start, int end) {
+        check(a.length, from, to);
+        check(b.length, start, end);
+        int i = differ(a, from, b, start, Math.min(to - from, end - start));
+        return i < 0 ? (to - from) - (end - start) : Short.compareUnsigned(a[from + i], b[start + i]);
+    }
+
+    private static int differ(int[] a, int from, int[] b, int start, int count) {
+        for (int i = 0; i < count; i++) if (a[from + i] != b[start + i]) return i;
+        return -1;
+    }
+
+    public static int mismatch(int[] a, int[] b) { return a == b && a != null ? -1 : mismatch(a, 0, a.length, b, 0, b.length); }
+    public static int mismatch(int[] a, int from, int to, int[] b, int start, int end) { check(a.length, from, to); check(b.length, start, end); return rest(differ(a, from, b, start, Math.min(to - from, end - start)), to - from, end - start); }
+    public static boolean equals(int[] a, int from, int to, int[] b, int start, int end) { check(a.length, from, to); check(b.length, start, end); return to - from == end - start && differ(a, from, b, start, to - from) < 0; }
+    public static int compare(int[] a, int[] b) { return a == b ? 0 : a == null ? -1 : b == null ? 1 : compare(a, 0, a.length, b, 0, b.length); }
+
+    public static int compare(int[] a, int from, int to, int[] b, int start, int end) {
+        check(a.length, from, to);
+        check(b.length, start, end);
+        int i = differ(a, from, b, start, Math.min(to - from, end - start));
+        return i < 0 ? (to - from) - (end - start) : Integer.compare(a[from + i], b[start + i]);
+    }
+
+    public static int compareUnsigned(int[] a, int[] b) { return a == b ? 0 : a == null ? -1 : b == null ? 1 : compareUnsigned(a, 0, a.length, b, 0, b.length); }
+
+    public static int compareUnsigned(int[] a, int from, int to, int[] b, int start, int end) {
+        check(a.length, from, to);
+        check(b.length, start, end);
+        int i = differ(a, from, b, start, Math.min(to - from, end - start));
+        return i < 0 ? (to - from) - (end - start) : Integer.compareUnsigned(a[from + i], b[start + i]);
+    }
+
+    private static int differ(long[] a, int from, long[] b, int start, int count) {
+        for (int i = 0; i < count; i++) if (a[from + i] != b[start + i]) return i;
+        return -1;
+    }
+
+    public static int mismatch(long[] a, long[] b) { return a == b && a != null ? -1 : mismatch(a, 0, a.length, b, 0, b.length); }
+    public static int mismatch(long[] a, int from, int to, long[] b, int start, int end) { check(a.length, from, to); check(b.length, start, end); return rest(differ(a, from, b, start, Math.min(to - from, end - start)), to - from, end - start); }
+    public static boolean equals(long[] a, int from, int to, long[] b, int start, int end) { check(a.length, from, to); check(b.length, start, end); return to - from == end - start && differ(a, from, b, start, to - from) < 0; }
+    public static int compare(long[] a, long[] b) { return a == b ? 0 : a == null ? -1 : b == null ? 1 : compare(a, 0, a.length, b, 0, b.length); }
+
+    public static int compare(long[] a, int from, int to, long[] b, int start, int end) {
+        check(a.length, from, to);
+        check(b.length, start, end);
+        int i = differ(a, from, b, start, Math.min(to - from, end - start));
+        return i < 0 ? (to - from) - (end - start) : Long.compare(a[from + i], b[start + i]);
+    }
+
+    public static int compareUnsigned(long[] a, long[] b) { return a == b ? 0 : a == null ? -1 : b == null ? 1 : compareUnsigned(a, 0, a.length, b, 0, b.length); }
+
+    public static int compareUnsigned(long[] a, int from, int to, long[] b, int start, int end) {
+        check(a.length, from, to);
+        check(b.length, start, end);
+        int i = differ(a, from, b, start, Math.min(to - from, end - start));
+        return i < 0 ? (to - from) - (end - start) : Long.compareUnsigned(a[from + i], b[start + i]);
+    }
+
+    private static int differ(float[] a, int from, float[] b, int start, int count) {
+        for (int i = 0; i < count; i++) if (Float.compare(a[from + i], b[start + i]) != 0) return i;
+        return -1;
+    }
+
+    public static int mismatch(float[] a, float[] b) { return a == b && a != null ? -1 : mismatch(a, 0, a.length, b, 0, b.length); }
+    public static int mismatch(float[] a, int from, int to, float[] b, int start, int end) { check(a.length, from, to); check(b.length, start, end); return rest(differ(a, from, b, start, Math.min(to - from, end - start)), to - from, end - start); }
+    public static boolean equals(float[] a, int from, int to, float[] b, int start, int end) { check(a.length, from, to); check(b.length, start, end); return to - from == end - start && differ(a, from, b, start, to - from) < 0; }
+    public static int compare(float[] a, float[] b) { return a == b ? 0 : a == null ? -1 : b == null ? 1 : compare(a, 0, a.length, b, 0, b.length); }
+
+    public static int compare(float[] a, int from, int to, float[] b, int start, int end) {
+        check(a.length, from, to);
+        check(b.length, start, end);
+        int i = differ(a, from, b, start, Math.min(to - from, end - start));
+        return i < 0 ? (to - from) - (end - start) : Float.compare(a[from + i], b[start + i]);
+    }
+
+    private static int differ(double[] a, int from, double[] b, int start, int count) {
+        for (int i = 0; i < count; i++) if (Double.compare(a[from + i], b[start + i]) != 0) return i;
+        return -1;
+    }
+
+    public static int mismatch(double[] a, double[] b) { return a == b && a != null ? -1 : mismatch(a, 0, a.length, b, 0, b.length); }
+    public static int mismatch(double[] a, int from, int to, double[] b, int start, int end) { check(a.length, from, to); check(b.length, start, end); return rest(differ(a, from, b, start, Math.min(to - from, end - start)), to - from, end - start); }
+    public static boolean equals(double[] a, int from, int to, double[] b, int start, int end) { check(a.length, from, to); check(b.length, start, end); return to - from == end - start && differ(a, from, b, start, to - from) < 0; }
+    public static int compare(double[] a, double[] b) { return a == b ? 0 : a == null ? -1 : b == null ? 1 : compare(a, 0, a.length, b, 0, b.length); }
+
+    public static int compare(double[] a, int from, int to, double[] b, int start, int end) {
+        check(a.length, from, to);
+        check(b.length, start, end);
+        int i = differ(a, from, b, start, Math.min(to - from, end - start));
+        return i < 0 ? (to - from) - (end - start) : Double.compare(a[from + i], b[start + i]);
+    }
+
+    /** Where two lists differ, if one may be longer. */
+    private static int rest(int found, int a, int b) { return found < 0 && a != b ? Math.min(a, b) : found; }
+
+    private static <T> int differ(T[] a, int from, T[] b, int start, int count, Comparator<? super T> order) {
+        for (int i = 0; i < count; i++) if (order == null ? !Objects.equals(a[from + i], b[start + i]) : a[from + i] != b[start + i] && order.compare(a[from + i], b[start + i]) != 0) return i;
+        return -1;
+    }
+
+    public static int mismatch(Object[] a, Object[] b) { return mismatch(a, 0, a.length, b, 0, b.length); }
+    public static int mismatch(Object[] a, int from, int to, Object[] b, int start, int end) { check(a.length, from, to); check(b.length, start, end); return rest(differ(a, from, b, start, Math.min(to - from, end - start), null), to - from, end - start); }
+    public static <T> int mismatch(T[] a, T[] b, Comparator<? super T> order) { return mismatch(a, 0, a.length, b, 0, b.length, order); }
+    public static <T> int mismatch(T[] a, int from, int to, T[] b, int start, int end, Comparator<? super T> order) { Objects.requireNonNull(order); check(a.length, from, to); check(b.length, start, end); return rest(differ(a, from, b, start, Math.min(to - from, end - start), order), to - from, end - start); }
+    public static boolean equals(Object[] a, int from, int to, Object[] b, int start, int end) { check(a.length, from, to); check(b.length, start, end); return to - from == end - start && differ(a, from, b, start, to - from, null) < 0; }
+    public static <T> boolean equals(T[] a, T[] b, Comparator<? super T> order) { Objects.requireNonNull(order); return a == b || a != null && b != null && a.length == b.length && differ(a, 0, b, 0, a.length, order) < 0; }
+    public static <T> boolean equals(T[] a, int from, int to, T[] b, int start, int end, Comparator<? super T> order) { Objects.requireNonNull(order); check(a.length, from, to); check(b.length, start, end); return to - from == end - start && differ(a, from, b, start, to - from, order) < 0; }
+    public static <T extends Comparable<? super T>> int compare(T[] a, T[] b) { return a == b ? 0 : a == null ? -1 : b == null ? 1 : compare(a, 0, a.length, b, 0, b.length); }
+
+    /** Nothing at all comes before everything else. */
+    public static <T extends Comparable<? super T>> int compare(T[] a, int from, int to, T[] b, int start, int end) {
+        return compare(a, from, to, b, start, end, (x, y) -> x == null ? -1 : y == null ? 1 : x.compareTo(y));
+    }
+
+    public static <T> int compare(T[] a, T[] b, Comparator<? super T> order) { Objects.requireNonNull(order); return a == b ? 0 : a == null ? -1 : b == null ? 1 : compare(a, 0, a.length, b, 0, b.length, order); }
+
+    public static <T> int compare(T[] a, int from, int to, T[] b, int start, int end, Comparator<? super T> order) {
+        Objects.requireNonNull(order);
+        check(a.length, from, to);
+        check(b.length, start, end);
+        int i = differ(a, from, b, start, Math.min(to - from, end - start), order);
+        return i < 0 ? (to - from) - (end - start) : order.compare(a[from + i], b[start + i]);
+    }
+
+    public static IntStream stream(int[] all, int from, int to) { return IntStream.petrelOf(java.util.Spliterators.iterator(spliterator(all, from, to))); }
+    public static java.util.stream.LongStream stream(long[] all) { return stream(all, 0, all.length); }
+    public static java.util.stream.LongStream stream(long[] all, int from, int to) { return java.util.stream.LongStream.petrelOf(java.util.Spliterators.iterator(spliterator(all, from, to))); }
+    public static java.util.stream.DoubleStream stream(double[] all) { return stream(all, 0, all.length); }
+    public static java.util.stream.DoubleStream stream(double[] all, int from, int to) { return java.util.stream.DoubleStream.petrelOf(java.util.Spliterators.iterator(spliterator(all, from, to))); }
+    public static void setAll(int[] all, java.util.function.IntUnaryOperator make) { Objects.requireNonNull(make); for (int i = 0; i < all.length; i++) all[i] = make.applyAsInt(i); }
+    public static void setAll(long[] all, java.util.function.IntToLongFunction make) { Objects.requireNonNull(make); for (int i = 0; i < all.length; i++) all[i] = make.applyAsLong(i); }
+    public static void setAll(double[] all, java.util.function.IntToDoubleFunction make) { Objects.requireNonNull(make); for (int i = 0; i < all.length; i++) all[i] = make.applyAsDouble(i); }
+    public static <T> void parallelSetAll(T[] all, java.util.function.IntFunction<? extends T> make) { setAll(all, make); }
+    public static void parallelSetAll(int[] all, java.util.function.IntUnaryOperator make) { setAll(all, make); }
+    public static void parallelSetAll(long[] all, java.util.function.IntToLongFunction make) { setAll(all, make); }
+    public static void parallelSetAll(double[] all, java.util.function.IntToDoubleFunction make) { setAll(all, make); }
 }
