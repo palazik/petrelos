@@ -199,6 +199,9 @@ fn system(s: &System, page: &mut Page) {
     for (slot, _) in s.android.kept_off.iter().enumerate().filter(|own| *own.1) {
         page.put("kept-off", slot);
     }
+    for (slot, _) in s.android.muted.iter().enumerate().filter(|own| *own.1) {
+        page.put("muted", slot);
+    }
     // Their files are still looked at.
     for (slot, path) in &s.android.returns {
         page.put("guest", format!("{slot} {}", path.to_string_lossy()));
@@ -398,6 +401,11 @@ fn take(s: &mut System, name: &str, value: &str) {
             s.stopwatch.before = before;
             let laps = words.map_while(|lap| time(lap.parse().ok()));
             s.stopwatch.laps = laps.take(999).collect();
+        }
+        "muted" => {
+            if let Some(slot) = choice(value, GUESTS) {
+                s.android.muted[slot] = true;
+            }
         }
         "kept-off" => {
             if let Some(slot) = choice(value, GUESTS) {

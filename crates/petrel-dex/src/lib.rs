@@ -11,12 +11,14 @@ mod res;
 mod store;
 mod system;
 mod vm;
+mod wish;
 
 pub use image::Picture;
 pub use manifest::{Apk, Info};
 pub use net::{NET_WINDOW, NetAsk, NetFailure, NetNews};
 pub use store::Store;
 pub use vm::app::{App, Clock, Draw, Measure, Outline, Screen, Touch};
+pub use wish::Wish;
 
 use image::{encode, picture, picture_id};
 

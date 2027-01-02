@@ -6,7 +6,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 
-/** Keeps the news of the app. There is no place yet where they are shown. */
+/** Hands the news of the app to the phone, which shows them if the user wants that. */
 public class NotificationManager {
     public static final String ACTION_APP_BLOCK_STATE_CHANGED = "android.app.action.APP_BLOCK_STATE_CHANGED",
         ACTION_NOTIFICATION_CHANNEL_BLOCK_STATE_CHANGED = "android.app.action.NOTIFICATION_CHANNEL_BLOCK_STATE_CHANGED",
@@ -40,7 +40,6 @@ public class NotificationManager {
     private final LinkedHashMap<String, NotificationChannel> channels = new LinkedHashMap<>();
     private final LinkedHashMap<String, NotificationChannelGroup> groups = new LinkedHashMap<>();
     private final LinkedHashMap<String, Notification> shown = new LinkedHashMap<>();
-    private boolean said;
 
     private NotificationManager() {}
 
@@ -50,14 +49,44 @@ public class NotificationManager {
 
     public synchronized void notify(String tag, int id, Notification notification) {
         if (notification.getSmallIcon() == null && notification.icon == 0) throw new IllegalArgumentException("Invalid notification (no valid small icon): " + notification);
-        if (!said) petrel.Host.problem("The app has sent a notification, which cannot be shown yet");
-        said = true;
-        shown.put(id + "|" + tag, notification);
+        String key = id + "|" + tag;
+        Notification before = shown.put(key, notification);
+        NotificationChannel channel = channels.get(String.valueOf(notification.getChannelId()));
+        int importance = channel == null ? IMPORTANCE_DEFAULT : channel.getImportance();
+        if (importance == IMPORTANCE_NONE) return;
+        String title = word(notification, Notification.EXTRA_TITLE), text = word(notification, Notification.EXTRA_TEXT);
+        if (text.isEmpty()) text = word(notification, Notification.EXTRA_BIG_TEXT);
+        if (before != null && title.equals(word(before, Notification.EXTRA_TITLE)) && text.equals(word(before, Notification.EXTRA_TEXT))) return;
+        boolean quiet = importance < IMPORTANCE_DEFAULT || notification.priority < Notification.PRIORITY_DEFAULT || before != null;
+        petrel.Host.notice(key, title, text, quiet);
     }
 
+    private static String word(Notification from, String name) {
+        CharSequence text = from.extras.getCharSequence(name);
+        return text == null ? "" : text.toString();
+    }
+
+    /** Somebody has tapped it. */
+    public void petrelTapped(String key) {
+        Notification one;
+        synchronized (this) {
+            one = shown.get(key);
+            if (one != null && (one.flags & Notification.FLAG_AUTO_CANCEL) != 0) take(key);
+        }
+        if (one == null || one.contentIntent == null) return;
+        try {
+            one.contentIntent.send();
+        } catch (PendingIntent.CanceledException e) {
+            // Then it leads nowhere any more.
+        }
+    }
+
+    private void take(String key) { if (shown.remove(key) != null) petrel.Host.withdraw(key); }
+
+
     public void cancel(int id) { cancel(null, id); }
-    public synchronized void cancel(String tag, int id) { shown.remove(id + "|" + tag); }
-    public synchronized void cancelAll() { shown.clear(); }
+    public synchronized void cancel(String tag, int id) { take(id + "|" + tag); }
+    public synchronized void cancelAll() { for (String key : new ArrayList<>(shown.keySet())) take(key); }
     public void createNotificationChannelGroup(NotificationChannelGroup group) { groups.put(group.getId(), group); }
     public void createNotificationChannelGroups(List<NotificationChannelGroup> all) { for (NotificationChannelGroup one : all) createNotificationChannelGroup(one); }
     public void createNotificationChannel(NotificationChannel channel) { channels.put(channel.getId(), channel); }
@@ -75,13 +104,13 @@ public class NotificationManager {
     }
 
     public android.service.notification.StatusBarNotification[] getActiveNotifications() { return new android.service.notification.StatusBarNotification[0]; }
-    // They do not reach the user, so that is what the app hears.
-    public boolean areNotificationsEnabled() { return false; }
+    // Whether the user wants to see them is not for the app to know.
+    public boolean areNotificationsEnabled() { return true; }
     public boolean areNotificationsPaused() { return false; }
     public boolean areBubblesAllowed() { return false; }
     public boolean canNotifyAsPackage(String pack) { return false; }
     public boolean canUseFullScreenIntent() { return false; }
-    public int getImportance() { return IMPORTANCE_NONE; }
+    public int getImportance() { return IMPORTANCE_DEFAULT; }
     public boolean isNotificationPolicyAccessGranted() { return false; }
     public boolean isNotificationListenerAccessGranted(android.content.ComponentName name) { return false; }
     public int getCurrentInterruptionFilter() { return INTERRUPTION_FILTER_ALL; }

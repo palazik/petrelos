@@ -3,7 +3,18 @@
 use super::*;
 use crate::store::Stored;
 use crate::vm::host::Event;
+use crate::wish::{LONGEST_WISH, Wish};
 use app::Touch;
+
+/// How long an app waits for the clipboard, in milliseconds.
+const PASTE_TIME: i64 = 500;
+
+impl Vm {
+    /// A text for somebody to read, or something that stands for it.
+    fn short(&self, id: i64) -> Out<String> {
+        Ok(self.text(id)?.chars().take(2000).collect())
+    }
+}
 
 pub(super) fn find(name: &str) -> Option<Native> {
     world(name)
@@ -34,6 +45,10 @@ fn world(name: &str) -> Option<Native> {
                 Event::Pause => (8, 0., 0.),
                 Event::Resume => (9, 0., 0.),
                 Event::Online => (10, 0., 0.),
+                Event::Notice(key) => {
+                    vm.host.typed = key;
+                    (11, 0., 0.)
+                }
             };
             let Body::Ints(out) = vm.body(a[0])? else {
                 return Err(BAD.into());
@@ -108,6 +123,65 @@ fn world(name: &str) -> Option<Native> {
             vm.host.finished = true;
             Err(Stop::Wait(State::Until(i64::MAX)))
         },
+        "notice" => |vm, a| {
+            let (key, title, text) = (vm.short(a[0])?, vm.short(a[1])?, vm.short(a[2])?);
+            let quiet = a[3] != 0;
+            vm.host.wish(Wish::Notice {
+                key,
+                title,
+                text,
+                quiet,
+            });
+            Ok(0)
+        },
+        "withdraw" => |vm, a| {
+            let key = vm.short(a[0])?;
+            vm.host.wish(Wish::Withdraw { key });
+            Ok(0)
+        },
+        "copy" => |vm, a| {
+            let text = vm.text(a[0])?.chars().take(LONGEST_WISH).collect();
+            vm.host.has_clip = true;
+            vm.host.wish(Wish::Copy { text });
+            Ok(0)
+        },
+        // Rests until somebody says what is in the clipboard.
+        "paste" => |vm, _| {
+            if !vm.host.has_clip {
+                return Ok(0);
+            }
+            if let Some(text) = vm.host.clip.take() {
+                vm.host.clip_until = None;
+                return match text {
+                    Some(text) => vm.string(&text),
+                    None => Ok(0),
+                };
+            }
+            let now = vm.clock();
+            let until = match vm.host.clip_until {
+                Some(until) => until,
+                None => {
+                    vm.host.wish(Wish::Paste);
+                    now + PASTE_TIME
+                }
+            };
+            if now >= until {
+                vm.host.clip_until = None;
+                return Ok(0);
+            }
+            vm.host.clip_until = Some(until);
+            vm.host.clip_for = vm.current;
+            Err(Stop::Again(State::Park(until)))
+        },
+        "browse" => |vm, a| {
+            let url = vm.short(a[0])?;
+            vm.host.wish(Wish::Browse { url });
+            Ok(0)
+        },
+        "busy" => |vm, a| {
+            vm.host.busy = a[0] != 0;
+            Ok(0)
+        },
         // Something did not work, and the app goes on.
         "problem" => |vm, a| {
             let text = vm.text(a[0])?.chars().take(4000).collect();
@@ -126,6 +200,7 @@ fn world(name: &str) -> Option<Native> {
                 1 => info.label.clone(),
                 // Whether there is a way to the internet.
                 3 => u8::from(vm.host.online).to_string(),
+                4 => u8::from(vm.host.has_clip).to_string(),
                 _ => info.main_activity.clone(),
             };
             vm.string(&text)

@@ -27,6 +27,10 @@ pub mod to {
     pub const NET: u8 = 10;
     /// Whether it may use the internet, and there is one.
     pub const ONLINE: u8 = 11;
+    /// Somebody has tapped one of its notifications.
+    pub const NOTICE: u8 = 12;
+    /// What is in the clipboard, if it may know.
+    pub const CLIP: u8 = 13;
 }
 
 /// From an app's process.
@@ -43,6 +47,14 @@ pub mod from {
     pub const OVER: u8 = 8;
     /// What it wants from the internet.
     pub const NET: u8 = 9;
+    /// Shows a notification, or takes it back.
+    pub const NOTICE: u8 = 10;
+    pub const WITHDRAW: u8 = 11;
+    /// Puts a text into the clipboard, or wants to read it.
+    pub const COPY: u8 = 12;
+    pub const PASTE: u8 = 13;
+    /// Opens an address of the web.
+    pub const BROWSE: u8 = 14;
 }
 
 /// What a frame consists of.

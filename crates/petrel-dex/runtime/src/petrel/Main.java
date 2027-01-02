@@ -75,6 +75,7 @@ public final class Main {
             case Host.BACK: if (Keyboard.isShown()) Keyboard.hide(); else Screen.key(KeyEvent.KEYCODE_BACK); break;
             case Host.PAUSE: Activities.pause(); break;
             case Host.RESUME: Activities.resume(); break;
+            case Host.NOTICE: android.app.NotificationManager.petrelGet().petrelTapped(Host.typed()); break;
             case Host.ONLINE: android.net.ConnectivityManager.petrelChanged(); break;
         }
         return true;

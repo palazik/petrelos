@@ -139,7 +139,28 @@ public final class Packages extends PackageManager {
 
     private static String type(Intent intent) { return intent.resolveTypeIfNeeded(Resolver.get()); }
 
-    public List<ResolveInfo> queryIntentActivities(Intent intent, int flags) { return own.query(own.activities, intent, type(intent), (flags & MATCH_DEFAULT_ONLY) != 0); }
+    /** The phone's own browser, as apps see it. */
+    static final ComponentName WEB = new ComponentName("org.petrelos.web", "org.petrelos.web.Web");
+
+    static boolean isWeb(Intent intent) {
+        String scheme = intent.getScheme();
+        return Intent.ACTION_VIEW.equals(intent.getAction()) && ("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme));
+    }
+
+    public List<ResolveInfo> queryIntentActivities(Intent intent, int flags) {
+        List<ResolveInfo> all = own.query(own.activities, intent, type(intent), (flags & MATCH_DEFAULT_ONLY) != 0);
+        if (!all.isEmpty() || !isWeb(intent) || intent.getPackage() != null && !intent.getPackage().equals(WEB.getPackageName())) return all;
+        ResolveInfo web = new ResolveInfo();
+        web.activityInfo = new ActivityInfo();
+        web.activityInfo.packageName = WEB.getPackageName();
+        web.activityInfo.name = WEB.getClassName();
+        web.activityInfo.nonLocalizedLabel = web.nonLocalizedLabel = "Web";
+        web.activityInfo.exported = web.activityInfo.enabled = true;
+        web.activityInfo.applicationInfo = new ApplicationInfo();
+        web.activityInfo.applicationInfo.packageName = WEB.getPackageName();
+        web.isDefault = true;
+        return java.util.Collections.singletonList(web);
+    }
 
     private static ResolveInfo first(List<ResolveInfo> all) { return all.isEmpty() ? null : all.get(0); }
 

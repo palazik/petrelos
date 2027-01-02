@@ -4,6 +4,7 @@ use super::host::{Event, Host};
 use super::*;
 use crate::Store;
 use crate::net::{NetAsk, NetNews};
+use crate::wish::Wish;
 
 /// Sizes in points, and how many pixels a point has.
 #[derive(Clone, Copy, Debug, Default)]
@@ -201,7 +202,7 @@ impl App {
 
     /// When the app wants its next tick, if it wants one.
     pub fn next_wake(&self) -> Option<u64> {
-        if self.paused || self.finished() {
+        if self.rests() || self.finished() {
             return None;
         }
         self.vm.next_time().map(|at| at.max(self.vm.now) as u64)
@@ -290,6 +291,41 @@ impl App {
         }
     }
 
+    /// Whether nothing happens in the app before it is resumed.
+    fn rests(&self) -> bool {
+        self.paused && !self.vm.host.busy
+    }
+
+    /// Whether the app wants to go on while nobody sees it: one of its services said so, with a
+    /// notification. Then it needs ticks although it is paused.
+    pub fn goes_on(&self) -> bool {
+        self.vm.host.busy && !self.finished()
+    }
+
+    /// What the app wants from the phone, since the last call.
+    pub fn wishes(&mut self) -> Vec<Wish> {
+        std::mem::take(&mut self.vm.host.wishes)
+    }
+
+    /// Somebody has tapped a notification.
+    pub fn open_notice(&mut self, key: &str) {
+        self.tell(Event::Notice(key.to_owned()));
+    }
+
+    /// Whether there is anything in the clipboard.
+    pub fn set_has_clip(&mut self, has: bool) {
+        self.vm.host.has_clip = has;
+    }
+
+    /// The answer to `Wish::Paste`, or `None` if the app may not know.
+    pub fn set_clip(&mut self, text: Option<String>) {
+        if self.vm.host.clip_until.is_some() {
+            self.vm.host.clip = Some(text);
+            self.vm.unpark(self.vm.host.clip_for);
+            self.run(false);
+        }
+    }
+
     /// Whether there is a way to the internet that the app may use. Without one it asks for nothing.
     /// When it is gone, so are all connections.
     pub fn set_online(&mut self, online: bool) {
@@ -311,7 +347,7 @@ impl App {
 
     /// Whether the app does something in the background that `work` can go on with.
     pub fn works(&self) -> bool {
-        !self.paused && !self.finished() && self.vm.works()
+        !self.rests() && !self.finished() && self.vm.works()
     }
 
     /// Lets the app go on in the background for some milliseconds, without a new frame: for the time in
@@ -325,7 +361,7 @@ impl App {
 
     /// Lets the app do what it is time for. True if the screen changed.
     pub fn tick(&mut self, now_ms: u64) -> bool {
-        if self.paused {
+        if self.rests() {
             return false;
         }
         self.vm.now = self.vm.now.max(now_ms.min(1 << 50) as i64);

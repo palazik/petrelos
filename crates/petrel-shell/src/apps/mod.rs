@@ -193,6 +193,12 @@ pub(crate) const WEB: usize = 11;
 
 pub(crate) use calculator::calculate;
 
+/// Whether somebody else may send people to this address.
+pub(crate) fn is_web(url: &str) -> bool {
+    let start = url.split_once("://").map(|(scheme, _)| scheme);
+    start.is_some_and(|s| s.eq_ignore_ascii_case("http") || s.eq_ignore_ascii_case("https"))
+}
+
 pub(crate) fn all() -> Vec<Box<dyn App>> {
     let mut all: Vec<Box<dyn App>> = vec![
         Box::new(clock::Clock::new()),

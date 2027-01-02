@@ -516,6 +516,13 @@ impl Stage {
         }
     }
 
+    /// The app that somebody uses now.
+    pub fn front_app(&self) -> Option<usize> {
+        let covered = [&self.menu, &self.pull, &self.search, &self.pad];
+        let seen = self.lock.target() == 1.0 && covered.iter().all(|one| one.target() == 0.0);
+        (seen && self.opened() && !self.overview()).then_some(self.front)
+    }
+
     /// Lets go of whatever a finger held, as if it had not been there.
     fn cancel(&mut self, memory: &mut Memory) {
         memory.let_go(memory.now);

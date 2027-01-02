@@ -145,6 +145,15 @@ impl Notices {
             APPS[app].name.clone_into(&mut notice.title);
             "Open it to see what is new".clone_into(&mut notice.text);
         }
+        let same = |kept: &&mut Kept| !kept.leaves && kept.notice.about == notice.about;
+        if quiet && let Some(kept) = self.kept.iter_mut().find(same) {
+            // Only its words change. It stays where it is, also under a finger.
+            if let Some((shown, _)) = self.banner.as_mut().filter(|b| b.0.about == notice.about) {
+                shown.clone_from(&notice);
+            }
+            kept.notice = notice;
+            return;
+        }
         self.let_go();
         self.kept.retain(|kept| kept.notice.about != notice.about);
         if !quiet && !system.taste.quiet {
@@ -168,6 +177,21 @@ impl Notices {
     /// Takes one back that is not true any more.
     pub fn withdraw(&mut self, about: &str) {
         self.take_back(|notice| notice.about == about);
+    }
+
+    /// Makes room for one more that leads to this app, of which there may be `most`.
+    pub fn make_room(&mut self, app: usize, about: &str, most: usize) {
+        let of_it = |kept: &&Kept| {
+            let goal = kept.notice.goal.as_ref();
+            goal.is_some_and(|goal| goal.0 == app) && kept.notice.about != about
+        };
+        let all: Vec<_> = self.kept.iter().filter(of_it).collect();
+        if all.len() >= most
+            && let Some(oldest) = all.last()
+        {
+            let oldest = oldest.notice.about.clone();
+            self.withdraw(&oldest);
+        }
     }
 
     /// Takes those back that lead to an app that is not there any more.

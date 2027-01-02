@@ -2,6 +2,7 @@
 //! The world around an app: its screen, what it has saved, and what it was told and has said.
 use super::app::{Clock, Draw, Measure, Screen, Touch};
 use super::*;
+use crate::wish::{MOST_WISHES, Wish};
 use crate::{Store, res::Device, res::Resources, system};
 use std::collections::VecDeque;
 
@@ -18,6 +19,8 @@ pub(super) enum Event {
     Resume,
     /// The internet came or went.
     Online,
+    /// Somebody tapped a notification.
+    Notice(String),
 }
 
 pub(super) struct Host {
@@ -40,6 +43,15 @@ pub(super) struct Host {
     pub shape_bytes: usize,
     pub title: String,
     pub toast: Option<String>,
+    pub wishes: Vec<Wish>,
+    /// Whether there is something in the clipboard, and what is known of it: until when somebody waits
+    /// for it, and the answer.
+    pub has_clip: bool,
+    pub clip_until: Option<i64>,
+    pub clip: Option<Option<String>>,
+    pub clip_for: usize,
+    /// A service wants to go on while nobody sees the app.
+    pub busy: bool,
     pub vibrator: Option<Box<dyn FnMut(u64) + Send>>,
     pub keyboard: bool,
     /// Whether there is a way to the internet for apps.
@@ -90,6 +102,12 @@ impl Host {
             shape_bytes: 0,
             title: apk.info.label.clone(),
             toast: None,
+            wishes: Vec::new(),
+            has_clip: false,
+            clip_until: None,
+            clip: None,
+            clip_for: 0,
+            busy: false,
             vibrator: None,
             keyboard: false,
             online: false,
@@ -97,6 +115,12 @@ impl Host {
             finished: false,
             nanos: 0,
         })
+    }
+
+    pub fn wish(&mut self, wish: Wish) {
+        if self.wishes.len() < MOST_WISHES {
+            self.wishes.push(wish);
+        }
     }
 
     pub fn tell(&mut self, event: Event) {

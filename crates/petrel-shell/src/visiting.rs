@@ -139,6 +139,8 @@ impl Runner {
                 AndroidCommand::Stop(slot) => self.runs[*slot] = None,
                 AndroidCommand::Delete(_)
                 | AndroidCommand::Show { .. }
+                | AndroidCommand::OpenNotice { .. }
+                | AndroidCommand::Clip { .. }
                 | AndroidCommand::Online { .. } => {}
             }
             self.news
@@ -186,7 +188,10 @@ fn an_app_opens_counts_and_rests_out_of_sight() {
     assert_eq!(phone.showing(), "Android");
     assert!(matches!(
         log(&mut phone)[..],
-        [AndroidCommand::Start { slot: 0, .. }]
+        [
+            AndroidCommand::Start { slot: 0, .. },
+            AndroidCommand::Show { seen: true, .. }
+        ]
     ));
     phone.tap((200.0, 300.0));
     phone.rest();
@@ -201,7 +206,12 @@ fn an_app_opens_counts_and_rests_out_of_sight() {
     phone.close();
     phone.rest();
     assert_eq!(phone.showing(), "home");
-    let show = |seen| AndroidCommand::Show { slot: 0, seen };
+    let clip = false;
+    let show = |seen| AndroidCommand::Show {
+        slot: 0,
+        seen,
+        clip,
+    };
     assert_eq!(log(&mut phone).last(), Some(&show(false)));
     phone.open(FIRST);
     phone.rest();
@@ -250,6 +260,99 @@ fn typing_reaches_it_and_a_broken_app_starts_again() {
 }
 
 #[test]
+fn it_talks_to_the_phone() {
+    let mut phone = visited();
+    log(&mut phone);
+    let tell = |phone: &mut Phone, news| {
+        phone.android.as_mut().unwrap().news.push(news);
+        phone.frames(2);
+        phone.rest();
+    };
+    let notice = |title: &str| AndroidNews::Notice {
+        slot: 0,
+        key: "1".to_owned(),
+        title: title.to_owned(),
+        text: "It is me".to_owned(),
+        quiet: false,
+    };
+    let text = "secret".to_owned();
+    tell(&mut phone, AndroidNews::Copies { slot: 0, text });
+    assert_eq!(phone.shell.memory.marking.clip, "secret");
+    tell(&mut phone, AndroidNews::Pastes { slot: 0 });
+    let text = Some("secret".to_owned());
+    assert_eq!(log(&mut phone), [AndroidCommand::Clip { slot: 0, text }]);
+    // Whoever looks at the app needs no banner.
+    tell(&mut phone, notice("Hello"));
+    assert_eq!(phone.shell.notices.titles(), ["Taps: Hello"]);
+    assert_eq!(phone.shell.notices.banner(), None);
+
+    phone.close();
+    phone.rest();
+    log(&mut phone);
+    let url = "https://petrel.test/".to_owned();
+    tell(&mut phone, AndroidNews::Pastes { slot: 0 });
+    tell(&mut phone, AndroidNews::Browses { slot: 0, url });
+    let text = "other".to_owned();
+    tell(&mut phone, AndroidNews::Copies { slot: 0, text });
+    assert_eq!(log(&mut phone), [], "nobody sees it");
+    assert_eq!(phone.showing(), "home");
+    assert_eq!(phone.shell.memory.marking.clip, "secret");
+    phone.shell.notices.forget();
+    let moment = AndroidNews::Withdrawn {
+        slot: 0,
+        key: "1".to_owned(),
+    };
+    tell(&mut phone, moment);
+    tell(&mut phone, notice("Taps"));
+    assert_eq!(phone.shell.notices.titles(), ["Taps"]);
+    // The banner leads to what it is about.
+    assert_eq!(phone.shell.notices.banner(), Some("Taps"));
+    phone.tap((WIDTH / 2.0, 70.0));
+    phone.rest();
+    assert_eq!(phone.showing(), "Android");
+    let open = |command: &AndroidCommand| matches!(command, AndroidCommand::OpenNotice { slot: 0, key } if key == "1");
+    assert!(log(&mut phone).iter().any(open));
+
+    phone.close();
+    phone.rest();
+    for n in 0..12 {
+        let news = AndroidNews::Notice {
+            slot: 0,
+            key: n.to_string(),
+            title: n.to_string(),
+            text: String::new(),
+            quiet: true,
+        };
+        tell(&mut phone, news);
+    }
+    let all = phone.shell.notices.titles();
+    assert_eq!((all.len(), all[0], all[7]), (8, "Taps: 11", "Taps: 4"));
+    // A quiet change stays where it is.
+    let change = AndroidNews::Notice {
+        slot: 0,
+        key: "5".to_owned(),
+        title: "half".to_owned(),
+        text: String::new(),
+        quiet: true,
+    };
+    assert!(!phone.shell.set_android(Vec::new()));
+    assert!(phone.shell.set_android(vec![change]), "it is drawn");
+    assert_eq!(phone.shell.notices.titles()[6], "Taps: half");
+    phone.open(FIRST);
+    phone.rest();
+
+    phone.shell.system.android.muted[0] = true;
+    phone.shell.notices.forget();
+    tell(&mut phone, notice("Hello"));
+    assert!(phone.shell.notices.titles().is_empty());
+    for (url, showing) in [("file:///etc", "Android"), ("https://petrel.test/", "Web")] {
+        let url = url.to_owned();
+        tell(&mut phone, AndroidNews::Browses { slot: 0, url });
+        assert_eq!(phone.showing(), showing);
+    }
+}
+
+#[test]
 fn back_ends_it_and_a_thrown_card_stops_it() {
     let mut phone = visited();
     phone.tap(BACK);
@@ -261,7 +364,7 @@ fn back_ends_it_and_a_thrown_card_stops_it() {
     phone.rest();
     assert!(matches!(
         log(&mut phone)[..],
-        [AndroidCommand::Start { .. }]
+        [AndroidCommand::Start { .. }, AndroidCommand::Show { .. }]
     ));
     phone.swipe((200.0, HEIGHT - 8.0), (200.0, HEIGHT - 280.0), 0.5);
     phone.rest();
@@ -304,7 +407,7 @@ fn files_installs_opens_and_uninstalls_it() {
     phone.rest();
     phone.open(FILES);
     phone.rest();
-    let uninstall = (WIDTH / 2.0, 452.0);
+    let uninstall = (WIDTH / 2.0, 540.0);
     phone.tap(uninstall);
     phone.rest();
     assert!(

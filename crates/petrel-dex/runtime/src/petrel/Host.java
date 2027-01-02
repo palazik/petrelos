@@ -5,7 +5,7 @@ package petrel;
 public final class Host {
     /** What `event` gives. */
     public static final int NONE = 0, DOWN = 1, UP = 2, MOVE = 3, CANCEL = 4, TEXT = 5, BACKSPACE = 6, BACK = 7,
-        PAUSE = 8, RESUME = 9, ONLINE = 10;
+        PAUSE = 8, RESUME = 9, ONLINE = 10, NOTICE = 11;
     /** What `info` is asked for. */
     public static final int PACKAGE = 0, LABEL = 1, ACTIVITY = 2;
 
@@ -38,13 +38,22 @@ public final class Host {
 
     public static native void title(String text);
     public static native void toast(String text);
+    /** What the app wants from the phone around it. Whoever runs it decides. */
+    public static native void notice(String key, String title, String text, boolean quiet);
+    public static native void withdraw(String key);
+    public static native void copy(String text);
+    /** What is in the clipboard, or null if there is nothing or the app may not know. */
+    public static native String paste();
+    public static native void browse(String url);
+    /** Whether the app wants to go on while nobody sees it. */
+    public static native void busy(boolean on);
     public static native void vibrate(long millis);
     public static native void keyboard(boolean on);
     public static native void finish();
     public static native void problem(String text);
     public static native String describe(Throwable error);
     /** For `info`: "1" if there is a way to the internet. */
-    public static final int INFO_ONLINE = 3;
+    public static final int INFO_ONLINE = 3, INFO_HAS_CLIP = 4;
     public static native String info(int what);
 
     /** Settings: `kind` is -1 for none, 0 for an old number, 1 text, 2 many texts, 3 to 6 typed numbers. */

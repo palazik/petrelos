@@ -153,7 +153,11 @@ fn an_app_that_is_left_before_it_has_started_starts() {
     let place = Place::new("left");
     place.put("Counter.apk");
     let mut android = place.android();
-    let show = |seen| AndroidCommand::Show { slot: 2, seen };
+    let show = |seen| AndroidCommand::Show {
+        slot: 2,
+        seen,
+        clip: false,
+    };
     android.pass(start("Counter.apk"));
     android.pass(vec![show(false)]);
     text(&mut android, "Count 0");
@@ -335,4 +339,38 @@ fn an_app_reaches_what_the_user_lets_it_reach() {
     assert!(closed.load(Ordering::Relaxed));
     android.pass(tap(button));
     text(&mut android, "UnknownHostException");
+}
+
+#[test]
+fn a_service_goes_on_while_nobody_sees_it() {
+    let place = Place::new("talks");
+    place.put("Talks.apk");
+    let mut android = place.android();
+    android.pass(start("Talks.apk"));
+    let button = text(&mut android, "Serve");
+    android.pass(tap(button));
+    let beat = |wanted: &'static str| {
+        move |news| match news {
+            AndroidNews::Notice { key, text, .. } if text == wanted => Some(key),
+            _ => None,
+        }
+    };
+    wait(&mut android, beat("0"));
+    android.pass(vec![AndroidCommand::Show {
+        slot: 2,
+        seen: false,
+        clip: false,
+    }]);
+    // The last beat and the end of it come together.
+    let mut beats = Vec::new();
+    wait(&mut android, |news| {
+        match news {
+            AndroidNews::Notice { text, .. } => beats.push(text),
+            AndroidNews::Withdrawn { .. } => return Some(()),
+            AndroidNews::Frame { .. } => panic!("nobody sees it"),
+            _ => {}
+        }
+        None
+    });
+    assert_eq!(beats, ["1", "2", "3"]);
 }

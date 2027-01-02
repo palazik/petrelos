@@ -158,6 +158,17 @@ An app's process still has no network of its own. It asks for names, connections
 
 Tested on the PC: with servers of our own, and with Currency, which got the rates of the day. Not tested on the phone.
 
+## 2027-01-02: What an app may do to the phone around it
+
+An app says what it wants, and the shell decides.
+
+- **Notices** are shown with the name of the app in front, and each app has a switch for them. The app is not told about the switch.
+- **The clipboard** can be read only by the app in front, and only when it asks. Each time a line says so.
+- **Links** open in Web, also only for the app in front, and only `http` and `https`.
+- **In the background** an app rests, as before. Only one whose service shows a notification goes on, at most ten times a second, until the service ends or its card is thrown away.
+
+Tested on the PC with an app of our own. Not tested on the phone.
+
 ## 2027-01-01: Bluetooth on the kernel's stack, with a chip start of our own
 
 `crates/petrel-bluetooth` finds devices, pairs with them, and makes keyboards, mice and game controllers work. Nothing of it was tested on the phone, with a real chip or with a real device.

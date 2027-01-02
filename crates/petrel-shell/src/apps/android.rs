@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use petrel_render::{Align, Look, Rect};
 
-use super::{APPS, App};
+use super::{APPS, App, WEB};
 use crate::android::{
     ANDROID_SIZE, AndroidCommand, AndroidDraw, AndroidFrame, AndroidLooks, AndroidNews, HEAD,
 };
@@ -19,6 +19,8 @@ const PAGE: Id = id("android");
 const FIELD: Id = id("android text");
 /// How long a short message stays, in seconds.
 const SAID: f64 = 3.0;
+/// Said whenever an app reads the clipboard.
+const PASTED: &str = "It has read the clipboard";
 
 enum State {
     /// It does not run.
@@ -47,6 +49,10 @@ pub(super) struct Android {
     /// Whether the keyboard was asked for.
     types: bool,
     says: Option<(String, f64)>,
+    /// The notification that led here.
+    notice: Option<String>,
+    /// Whether there is something in the clipboard.
+    clip: bool,
 }
 
 impl Android {
@@ -63,6 +69,8 @@ impl Android {
             touched: 0.0,
             types: false,
             says: None,
+            notice: None,
+            clip: false,
         }
     }
 
@@ -88,7 +96,22 @@ impl Android {
                     self.forget();
                     ui.system.android.over.push(APPS.len() + self.slot);
                 }
-                AndroidNews::Installed(_) | AndroidNews::Looked { .. } => {}
+                AndroidNews::Copies { text, .. } => ui.memory.marking.clip = text,
+                AndroidNews::Pastes { slot } => {
+                    let text = ui.memory.marking.clip.clone();
+                    self.says = Some((PASTED.to_owned(), ui.now() + SAID));
+                    let text = Some(text);
+                    let commands = &mut ui.system.android.commands;
+                    commands.push(AndroidCommand::Clip { slot, text });
+                }
+                AndroidNews::Browses { url, .. } if crate::apps::is_web(&url) => {
+                    ui.system.visit = Some((WEB, Some(url)));
+                }
+                AndroidNews::Browses { .. }
+                | AndroidNews::Notice { .. }
+                | AndroidNews::Withdrawn { .. }
+                | AndroidNews::Installed(_)
+                | AndroidNews::Looked { .. } => {}
             }
         }
     }
@@ -120,6 +143,18 @@ impl Android {
             },
             online: false, // it is filled in when this leaves the shell
         });
+        let clip = !ui.memory.marking.clip.is_empty();
+        let slot = self.slot;
+        let show = AndroidCommand::Show {
+            slot,
+            seen: true,
+            clip,
+        };
+        ui.system.android.commands.push(show);
+        if let Some(key) = self.notice.take() {
+            let open = AndroidCommand::OpenNotice { slot, key };
+            ui.system.android.commands.push(open);
+        }
     }
 
     /// Fingers and letters go to the app.
@@ -356,8 +391,15 @@ impl App for Android {
         };
         let name = guest.info.name.clone();
         self.drawn = true;
+        self.clip = !ui.memory.marking.clip.is_empty();
         if self.wanted {
             self.start(ui);
+        } else if matches!(self.state, State::Runs)
+            && let Some(key) = self.notice.take()
+        {
+            let slot = self.slot;
+            let open = AndroidCommand::OpenNotice { slot, key };
+            ui.system.android.commands.push(open);
         }
         self.hear(ui);
         self.head(ui, &name);
@@ -398,6 +440,10 @@ impl App for Android {
         self.message(ui);
     }
 
+    fn visit(&mut self, page: &str) {
+        self.notice = Some(page.to_owned());
+    }
+
     fn opened(&mut self) {
         self.wanted |= matches!(self.state, State::Off);
     }
@@ -416,7 +462,12 @@ impl App for Android {
         let runs = matches!(self.state, State::Starts | State::Runs);
         if runs && self.seen != drawn {
             self.seen = drawn;
-            let command = AndroidCommand::Show { slot, seen: drawn };
+            let clip = self.clip;
+            let command = AndroidCommand::Show {
+                slot,
+                seen: drawn,
+                clip,
+            };
             system.android.commands.push(command);
         }
     }

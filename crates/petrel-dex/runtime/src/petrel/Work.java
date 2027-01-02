@@ -110,6 +110,7 @@ public final class Work {
     private static void end(Running one) {
         if (one.started || !one.people.isEmpty() || RUNNING.get(one.info.name) != one) return;
         RUNNING.remove(one.info.name);
+        one.service.stopForeground(true);
         one.service.onDestroy();
         one.base.leave();
     }

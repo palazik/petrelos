@@ -53,11 +53,26 @@ public abstract class Service extends ContextWrapper implements ComponentCallbac
     public final void startForeground(int id, Notification notification, int type) {
         if (id == 0 || notification == null) throw new IllegalArgumentException("A foreground service needs an id and a notification");
         this.type = type;
+        if (shown != 0 && shown != id) NotificationManager.petrelGet().cancel(shown);
+        shown = id;
+        notification.flags |= Notification.FLAG_FOREGROUND_SERVICE;
         NotificationManager.petrelGet().notify(id, notification);
+        FRONT.add(this);
+        petrel.Host.busy(true);
     }
 
-    public final void stopForeground(boolean remove) {}
-    public final void stopForeground(int flags) {}
+    /** Those that go on while nobody sees the app. */
+    private static final java.util.HashSet<Service> FRONT = new java.util.HashSet<>();
+    private int shown;
+
+    public final void stopForeground(boolean remove) { stopForeground(remove ? STOP_FOREGROUND_REMOVE : STOP_FOREGROUND_DETACH); }
+
+    public final void stopForeground(int flags) {
+        if (shown != 0 && flags == STOP_FOREGROUND_REMOVE) NotificationManager.petrelGet().cancel(shown);
+        shown = 0;
+        FRONT.remove(this);
+        petrel.Host.busy(!FRONT.isEmpty());
+    }
     public final int getForegroundServiceType() { return type; }
     protected void dump(FileDescriptor file, PrintWriter out, String[] args) { out.println("nothing to dump"); }
     public String toString() { return super.toString() + (name == null ? "" : " " + name); }

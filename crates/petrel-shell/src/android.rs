@@ -144,6 +144,18 @@ pub enum AndroidCommand {
     Show {
         slot: usize,
         seen: bool,
+        /// Whether there is anything in the clipboard.
+        clip: bool,
+    },
+    /// Somebody tapped one of its notifications.
+    OpenNotice {
+        slot: usize,
+        key: String,
+    },
+    /// What is in the clipboard, as an answer. `None` if it may not know.
+    Clip {
+        slot: usize,
+        text: Option<String>,
     },
     /// The same when it has changed.
     Online {
@@ -174,6 +186,31 @@ pub enum AndroidNews {
         slot: usize,
         long: bool,
     },
+    /// Shows a notification, instead of an older one with this key.
+    Notice {
+        slot: usize,
+        key: String,
+        title: String,
+        text: String,
+        quiet: bool,
+    },
+    Withdrawn {
+        slot: usize,
+        key: String,
+    },
+    /// Puts a text into the clipboard, or wants to know what is in it.
+    Copies {
+        slot: usize,
+        text: String,
+    },
+    Pastes {
+        slot: usize,
+    },
+    /// Opens an address of the web.
+    Browses {
+        slot: usize,
+        url: String,
+    },
     /// It is over. If it did not end by itself, this is why.
     Over {
         slot: usize,
@@ -188,6 +225,11 @@ impl AndroidNews {
             Self::Frame { slot, .. }
             | Self::Says { slot, .. }
             | Self::Vibrates { slot, .. }
+            | Self::Notice { slot, .. }
+            | Self::Withdrawn { slot, .. }
+            | Self::Copies { slot, .. }
+            | Self::Pastes { slot }
+            | Self::Browses { slot, .. }
             | Self::Over { slot, .. } => Some(*slot),
         }
     }
@@ -226,6 +268,8 @@ pub(crate) struct Guests {
     pub about: Option<usize>,
     /// The apps that the user does not let into the internet, and what each running one was told.
     pub kept_off: [bool; GUESTS],
+    /// Those whose notifications the user does not want to see.
+    pub muted: [bool; GUESTS],
     online: [bool; GUESTS],
     /// What an earlier shell had installed: places and files.
     pub returns: Vec<(usize, PathBuf)>,
@@ -323,7 +367,7 @@ impl Guests {
             self.leaves = Some(APPS.len() + slot);
         }
         if old.is_none() {
-            self.kept_off[slot] = false;
+            (self.kept_off[slot], self.muted[slot]) = (false, false);
         }
         self.failed = None;
         self.gone = None;
@@ -346,7 +390,7 @@ impl Guests {
             return;
         };
         self.doubted = None;
-        self.kept_off[slot] = false;
+        (self.kept_off[slot], self.muted[slot]) = (false, false);
         self.gone = Some(guest.path);
         self.leaves = Some(APPS.len() + slot);
         self.commands.push(AndroidCommand::Uninstall {

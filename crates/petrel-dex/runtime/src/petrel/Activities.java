@@ -161,6 +161,30 @@ public final class Activities {
         throw new ActivityNotFoundException("No Activity found to handle " + intent);
     }
 
+    /** What the phone around the app does: pages of the web, and texts for others. True if that is so. */
+    private static boolean around(Activity from, String who, Intent intent, int request) {
+        boolean web = Packages.isWeb(intent) && (intent.getComponent() == null || intent.getComponent().equals(Packages.WEB));
+        String text = Intent.ACTION_SEND.equals(intent.getAction()) ? intent.getStringExtra(Intent.EXTRA_TEXT) : null;
+        if (!web && text == null || intent.getComponent() == null && own(intent)) return false;
+        if (web) {
+            Host.browse(intent.getDataString());
+        } else {
+            Host.copy(text);
+            Host.toast("Copied, so that you can paste it where you want");
+        }
+        if (request >= 0) handler.post(() -> {
+            Entry asks = of(from);
+            if (asks != null) answer(asks, who, request, Activity.RESULT_CANCELED, null);
+            later();
+        });
+        return true;
+    }
+
+    private static boolean own(Intent intent) {
+        ResolveInfo found = Packages.get().resolveActivity(intent, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY);
+        return found != null && !found.activityInfo.packageName.equals(Packages.WEB.getPackageName());
+    }
+
     public static void startActivity(Activity from, Intent intent, int request, Bundle options) { startActivity(from, null, intent, request, options); }
 
     /** `who` is the fragment that asks, or null. */
@@ -172,12 +196,14 @@ public final class Activities {
         if (chooser) {
             Intent target = sent.getParcelableExtra(Intent.EXTRA_INTENT);
             try {
+                if (target != null && around(from, who, target, request)) return;
                 info = target == null ? null : find(target);
                 sent = target == null ? sent : new Intent(target);
             } catch (ActivityNotFoundException e) {
                 // Android opens the chooser all the same, and says this in it.
             }
         } else {
+            if (around(from, who, sent, request)) return;
             info = find(sent);
         }
         ActivityInfo found = info;

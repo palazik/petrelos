@@ -6,7 +6,7 @@ use std::collections::HashSet;
 use std::io::{self, Read, Stdin, Stdout, stdin, stdout};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
-use petrel_dex::{Apk, App, Clock, Draw, Measure, Outline, Picture, Screen, Store, Touch};
+use petrel_dex::{Apk, App, Clock, Draw, Measure, Outline, Picture, Screen, Store, Touch, Wish};
 use petrel_render::{Stamp, Text};
 use petrel_shell::android_face;
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
@@ -135,6 +135,7 @@ fn talk(input: &mut Input, line: &mut Stdout) -> io::Result<()> {
         app,
         began,
         seen: true,
+        moved: 0,
         waits: false,
         last: Vec::new(),
         kept: HashSet::new(),
@@ -150,6 +151,9 @@ fn talk(input: &mut Input, line: &mut Stdout) -> io::Result<()> {
         }
         for ask in running.app.net_asks() {
             write_ask(&ask).send(line)?;
+        }
+        for wish in running.app.wishes() {
+            write_wish(&wish).send(line)?;
         }
         if let Some(text) = running.app.toast() {
             let text = plain(&text);
@@ -207,10 +211,35 @@ fn part(text: &str) -> String {
     name.replace('$', ".").replace(".<init>", "")
 }
 
+/// What it wants from the phone.
+fn write_wish(wish: &Wish) -> Message {
+    match wish {
+        Wish::Notice {
+            key,
+            title,
+            text,
+            quiet,
+        } => Message::new(from::NOTICE)
+            .byte(u8::from(*quiet))
+            .bytes(key.as_bytes())
+            .bytes(title.as_bytes())
+            .bytes(text.as_bytes()),
+        Wish::Withdraw { key } => Message::new(from::WITHDRAW).bytes(key.as_bytes()),
+        Wish::Copy { text } => Message::new(from::COPY).bytes(text.as_bytes()),
+        Wish::Paste => Message::new(from::PASTE),
+        Wish::Browse { url } => Message::new(from::BROWSE).bytes(url.as_bytes()),
+    }
+}
+
+/// An app that goes on while nobody sees it does so at most every 100 ms.
+const HIDDEN_PAUSE: u64 = 100;
+
 struct Running {
     app: App,
     began: Instant,
     seen: bool,
+    /// When it did something for the last time, while nobody saw it.
+    moved: u64,
     /// A frame is on its way to the screen. Until it is there, no other one is made.
     waits: bool,
     /// The last frame, as it was sent.
@@ -226,11 +255,23 @@ impl Running {
         self.began.elapsed().as_millis() as u64
     }
 
+    /// When it is time for the app, if it goes on at all. While nobody sees it, that is not often.
+    fn next(&self) -> Option<u64> {
+        let next = self.app.next_wake()?;
+        match self.seen {
+            true => (!self.waits).then_some(next),
+            false => self
+                .app
+                .goes_on()
+                .then(|| next.max(self.moved + HIDDEN_PAUSE)),
+        }
+    }
+
     /// Lets the app do what it is time for.
     fn app_moves(&mut self) {
-        let due = self.app.next_wake().is_some_and(|at| at <= self.now());
-        if self.seen && !self.waits && due {
+        if self.next().is_some_and(|at| at <= self.now()) {
             self.app.tick(self.now());
+            self.moved = self.now();
         } else if self.seen && self.waits {
             self.app.work(self.now());
         }
@@ -238,7 +279,7 @@ impl Running {
 
     /// True if there is a message. False if it is time for the app.
     fn wait(&self, input: &Input) -> io::Result<bool> {
-        let next = self.app.next_wake().filter(|_| self.seen && !self.waits);
+        let next = self.next();
         let left = if self.seen && self.waits && self.app.works() {
             Some(0)
         } else {
@@ -281,6 +322,7 @@ impl Running {
             }
             to::SHOW => {
                 self.seen = parts.byte() == Some(1);
+                self.app.set_has_clip(parts.byte() == Some(1));
                 if self.seen {
                     self.app.resume();
                 } else {
@@ -292,6 +334,15 @@ impl Running {
                 if let Some(news) = read_news(parts) {
                     self.app.net_news(news);
                 }
+            }
+            to::NOTICE => {
+                if let Some(key) = parts.text() {
+                    self.app.open_notice(&key);
+                }
+            }
+            to::CLIP => {
+                let text = (parts.byte() == Some(1)).then(|| parts.text()).flatten();
+                self.app.set_clip(text);
             }
             to::ONLINE => self.app.set_online(parts.byte() == Some(1)),
             to::NEXT => self.waits = false,
@@ -317,7 +368,7 @@ impl Running {
 
     /// Sends the picture if it is another one.
     fn draw(&mut self, line: &mut Stdout) -> io::Result<()> {
-        if self.waits {
+        if self.waits || !self.seen {
             return Ok(());
         }
         let types = u8::from(self.app.wants_keyboard()) | u8::from(self.app.frame_turned()) << 1;

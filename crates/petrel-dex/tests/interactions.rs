@@ -462,3 +462,70 @@ fn a_server_is_asked() {
     assert_eq!(phone.app.title(), "Offline");
     assert_eq!(phone.texts()[1].2, "UnknownHostException");
 }
+
+#[test]
+fn an_app_talks_to_the_phone_around_it() {
+    let mut phone = open!("Talks");
+    let notice = |title: &str, text: &str, quiet| Wish::Notice {
+        key: if title == "Beat" { "7|null" } else { "1|null" }.to_owned(),
+        title: title.to_owned(),
+        text: text.to_owned(),
+        quiet,
+    };
+    let gone = |key: &str| Wish::Withdraw {
+        key: key.to_owned(),
+    };
+    phone.press("Notify");
+    assert_eq!(phone.app.wishes(), [notice("Hello", "It is me", false)]);
+    // The same once more is nothing new.
+    phone.press("Notify");
+    assert_eq!(phone.app.wishes(), []);
+    phone.app.open_notice("1|null");
+    phone.rest(100);
+    phone.has("From a notice");
+    assert_eq!(phone.app.wishes(), [gone("1|null")]);
+    phone.app.open_notice("1|null");
+    phone.press("Cancel");
+    assert_eq!(phone.app.wishes(), []);
+
+    phone.press("Paste");
+    phone.has("Clip false null");
+    assert_eq!(phone.app.wishes(), []);
+    let text = "from the app".to_owned();
+    phone.press("Copy");
+    assert_eq!(phone.app.wishes(), [Wish::Copy { text }]);
+    phone.press("Paste");
+    assert_eq!(phone.app.wishes(), [Wish::Paste]);
+    phone.app.set_clip(Some("from outside".to_owned()));
+    phone.rest(8);
+    phone.has("Clip true from outside");
+    // Nobody answers, so the app goes on with what it knows.
+    phone.press("Paste");
+    phone.rest(600);
+    assert_eq!(phone.app.wishes(), [Wish::Paste]);
+    phone.has("Clip true from outside");
+    phone.app.set_clip(Some("too late".to_owned()));
+
+    phone.press("Link");
+    phone.has("Link true");
+    let url = "https://petrel.test/page?a=b".to_owned();
+    assert_eq!(phone.app.wishes(), [Wish::Browse { url }]);
+    phone.press("Share");
+    let text = "shared".to_owned();
+    assert_eq!(phone.app.wishes(), [Wish::Copy { text }]);
+    assert!(phone.app.toast().is_some());
+
+    phone.app.pause();
+    assert_eq!(phone.app.next_wake(), None);
+    phone.app.resume();
+    phone.press("Serve");
+    phone.app.pause();
+    assert!(phone.app.goes_on());
+    phone.rest(5000);
+    let wishes = phone.app.wishes();
+    let beats = ["0", "1", "2", "3"].map(|n| notice("Beat", n, n != "0"));
+    assert_eq!(wishes[..4], beats);
+    assert_eq!(wishes[4..], [gone("7|null")]);
+    assert!(!phone.app.goes_on());
+    assert_eq!(phone.app.next_wake(), None);
+}

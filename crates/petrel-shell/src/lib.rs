@@ -112,6 +112,9 @@ fn faded(color: Color, opacity: f32) -> Color {
     [color[0], color[1], color[2], color[3] * opacity]
 }
 
+/// So many notices one app for Android can have.
+const MOST_NOTICES: usize = 8;
+
 pub struct Shell {
     memory: Memory,
     system: System,
@@ -517,13 +520,69 @@ impl Shell {
         self.system.android.take_commands(internet)
     }
 
+    /// Takes the notifications out of what apps said, and what only the one in front may do.
+    fn post_from_apps(&mut self, mut news: Vec<AndroidNews>) -> Vec<AndroidNews> {
+        let about = |slot: usize, key: &str| format!("android {slot} {key}");
+        let front = self.stage.front_app();
+        let post = |news: &mut AndroidNews| match news {
+            AndroidNews::Notice {
+                slot,
+                key,
+                title,
+                text,
+                quiet,
+            } => {
+                let (slot, app) = (*slot, apps::APPS.len() + *slot);
+                let Some(guest) = self.system.guest(slot) else {
+                    return true;
+                };
+                if self.system.android.muted[slot] {
+                    return true;
+                }
+                // It always says whose it is.
+                let name = &guest.info.name;
+                let title = match title.trim() {
+                    "" => name.clone(),
+                    title if title == name => name.clone(),
+                    title => format!("{name}: {title}"),
+                };
+                let notice = Notice {
+                    about: about(slot, key).into(),
+                    icon: icons::PACKAGE,
+                    color: 0x3B7350,
+                    title,
+                    text: std::mem::take(text),
+                    goal: Some((app, Some(std::mem::take(key)))),
+                };
+                let quiet = *quiet || front == Some(app);
+                self.notices.make_room(app, &notice.about, MOST_NOTICES);
+                self.notices.post(notice, &self.system, quiet);
+                true
+            }
+            AndroidNews::Withdrawn { slot, key } => {
+                self.notices.withdraw(&about(*slot, key));
+                true
+            }
+            // Nobody may read the clipboard or open pages behind the user's back.
+            AndroidNews::Pastes { slot }
+            | AndroidNews::Copies { slot, .. }
+            | AndroidNews::Browses { slot, .. } => front != Some(apps::APPS.len() + *slot),
+            _ => false,
+        };
+        news.extract_if(.., post).for_each(drop);
+        news
+    }
+
     /// What they did. Before the first call there is nobody who runs any, and nothing in the shell
     /// offers it. True if the picture changes with it.
     pub fn set_android(&mut self, news: Vec<AndroidNews>) -> bool {
+        let all = news.len();
+        let news = self.post_from_apps(news);
+        let posted = news.len() < all;
         let android = &mut self.system.android;
         let installs =
             (android.installs.as_ref()).map(|(slot, guest)| (*slot, guest.info.name.clone()));
-        let changed = android.tell(news);
+        let changed = android.tell(news) || posted;
         let there = |slot: usize| android.all.get(slot).is_some_and(Option::is_some);
         self.notices
             .forget_apps(|app| app < apps::APPS.len() || there(app - apps::APPS.len()));

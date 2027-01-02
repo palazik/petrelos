@@ -247,11 +247,19 @@ impl Android {
             }
             AndroidCommand::Delete(slot) => self.say(slot, Message::new(to::DELETE)),
             AndroidCommand::Back(slot) => self.say(slot, Message::new(to::BACK)),
-            AndroidCommand::Show { slot, seen } => {
+            AndroidCommand::Show { slot, seen, clip } => {
                 if let Some(running) = self.running.get(&slot) {
                     running.state.seen.store(seen, Relaxed);
-                    running.say(Message::new(to::SHOW).byte(u8::from(seen)));
+                    let message = Message::new(to::SHOW).byte(u8::from(seen));
+                    running.say(message.byte(u8::from(clip)));
                 }
+            }
+            AndroidCommand::OpenNotice { slot, key } => {
+                self.say(slot, Message::new(to::NOTICE).bytes(key.as_bytes()));
+            }
+            AndroidCommand::Clip { slot, text } => {
+                let message = Message::new(to::CLIP).byte(u8::from(text.is_some()));
+                self.say(slot, message.bytes(text.unwrap_or_default().as_bytes()));
             }
             AndroidCommand::Online { slot, on } => self.online(slot, on),
             AndroidCommand::Stop(slot) => drop(self.running.remove(&slot)),
@@ -507,6 +515,31 @@ impl Teller {
                     lines.ask(ask);
                 }
             }
+            from::NOTICE => {
+                let quiet = parts.byte()? != 0;
+                let key = parts.text()?;
+                let (title, text) = (clean(&parts.text()?), clean(&parts.text()?));
+                self.tell(AndroidNews::Notice {
+                    slot,
+                    key,
+                    title,
+                    text,
+                    quiet,
+                });
+            }
+            from::WITHDRAW => self.tell(AndroidNews::Withdrawn {
+                slot,
+                key: parts.text()?,
+            }),
+            from::COPY => self.tell(AndroidNews::Copies {
+                slot,
+                text: parts.text()?,
+            }),
+            from::PASTE => self.tell(AndroidNews::Pastes { slot }),
+            from::BROWSE => self.tell(AndroidNews::Browses {
+                slot,
+                url: clean(&parts.text()?),
+            }),
             from::PICTURE => {
                 let number = parts.long()?;
                 let picture = picture(parts)??;
