@@ -17,7 +17,16 @@ public abstract class SAXParser {
     public abstract boolean isNamespaceAware();
     public abstract boolean isValidating();
     public void parse(InputStream in, DefaultHandler to) throws SAXException, IOException { parse(new InputSource(in), to); }
-    public void parse(InputStream in, DefaultHandler to, String id) throws SAXException, IOException { parse(new InputSource(in), to); }
+    public boolean isXIncludeAware() { return false; }
+    public abstract Object getProperty(String name) throws org.xml.sax.SAXNotRecognizedException, org.xml.sax.SAXNotSupportedException;
+    public abstract void setProperty(String name, Object value) throws org.xml.sax.SAXNotRecognizedException, org.xml.sax.SAXNotSupportedException;
+
+    public void parse(InputStream in, DefaultHandler to, String id) throws SAXException, IOException {
+        InputSource from = new InputSource(in);
+        from.setSystemId(id);
+        parse(from, to);
+    }
+
     public void parse(String uri, DefaultHandler to) throws SAXException, IOException { parse(new InputSource(uri), to); }
 
     public void parse(File file, DefaultHandler to) throws SAXException, IOException {
@@ -30,6 +39,8 @@ public abstract class SAXParser {
         XMLReader reader = getXMLReader();
         reader.setContentHandler(to);
         reader.setErrorHandler(to);
+        reader.setEntityResolver(to);
+        reader.setDTDHandler(to);
         reader.parse(in);
     }
 }

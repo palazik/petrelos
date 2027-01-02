@@ -59,6 +59,7 @@ programs! {
     together_is_as_in_java "Together"
     words_is_as_in_java "Words"
     bytes_is_as_in_java "Bytes"
+    papers_is_as_in_java "Papers"
 }
 
 #[test]

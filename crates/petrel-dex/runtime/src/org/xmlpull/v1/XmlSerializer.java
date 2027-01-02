@@ -10,6 +10,10 @@ public interface XmlSerializer {
     void setProperty(String name, Object value);
     void setOutput(OutputStream out, String charset) throws IOException;
     void setOutput(Writer out) throws IOException;
+    boolean getFeature(String name);
+    Object getProperty(String name);
+    String getPrefix(String space, boolean make);
+    String getNamespace();
     void startDocument(String charset, Boolean alone) throws IOException;
     void endDocument() throws IOException;
     void setPrefix(String prefix, String space) throws IOException;
@@ -19,6 +23,10 @@ public interface XmlSerializer {
     XmlSerializer attribute(String space, String name, String value) throws IOException;
     XmlSerializer endTag(String space, String name) throws IOException;
     XmlSerializer text(String text) throws IOException;
+    XmlSerializer text(char[] text, int start, int count) throws IOException;
+    void entityRef(String name) throws IOException;
+    void processingInstruction(String text) throws IOException;
+    void docdecl(String text) throws IOException;
     void cdsect(String text) throws IOException;
     void comment(String text) throws IOException;
     void ignorableWhitespace(String text) throws IOException;

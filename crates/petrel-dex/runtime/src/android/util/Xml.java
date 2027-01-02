@@ -19,25 +19,19 @@ public class Xml {
 
     public static XmlSerializer newSerializer() { return new petrel.XmlWriter(); }
 
-    public static void parse(java.io.InputStream in, Encoding letters, org.xml.sax.ContentHandler to) throws java.io.IOException, org.xml.sax.SAXException {
-        XmlPullParser parser = newPullParser();
-        try {
-            parser.setInput(in, letters == null ? null : letters.name().replace('_', '-'));
-            petrel.Sax.run(parser, to);
-        } catch (org.xmlpull.v1.XmlPullParserException e) {
-            throw new org.xml.sax.SAXException(e);
-        }
+    private static void parse(org.xml.sax.InputSource from, org.xml.sax.ContentHandler to) throws java.io.IOException, org.xml.sax.SAXException {
+        petrel.SaxParser parser = new petrel.SaxParser(true);
+        parser.setContentHandler(to);
+        parser.parse(from);
     }
 
-    public static void parse(java.io.Reader in, org.xml.sax.ContentHandler to) throws java.io.IOException, org.xml.sax.SAXException {
-        XmlPullParser parser = newPullParser();
-        try {
-            parser.setInput(in);
-            petrel.Sax.run(parser, to);
-        } catch (org.xmlpull.v1.XmlPullParserException e) {
-            throw new org.xml.sax.SAXException(e);
-        }
+    public static void parse(java.io.InputStream in, Encoding letters, org.xml.sax.ContentHandler to) throws java.io.IOException, org.xml.sax.SAXException {
+        org.xml.sax.InputSource from = new org.xml.sax.InputSource(in);
+        if (letters != null) from.setEncoding(letters.name().replace('_', '-'));
+        parse(from, to);
     }
+
+    public static void parse(java.io.Reader in, org.xml.sax.ContentHandler to) throws java.io.IOException, org.xml.sax.SAXException { parse(new org.xml.sax.InputSource(in), to); }
 
     public static void parse(String text, org.xml.sax.ContentHandler to) throws org.xml.sax.SAXException {
         try {

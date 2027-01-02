@@ -9,7 +9,9 @@ import org.xmlpull.v1.XmlPullParserException;
 /** What walking through XML is, whatever it was read from. Namespaces of names are only known by their prefix. */
 public abstract class Xml implements XmlPullParser {
     protected static final class Attribute {
-        public String space = "", prefix, name, value;
+        public String space = "", prefix, name, value, type = "CDATA";
+        /** Whether the document only says it for all elements of this name. */
+        public boolean implied;
     }
 
     protected int type = START_DOCUMENT, depth, line = 1;
@@ -40,8 +42,8 @@ public abstract class Xml implements XmlPullParser {
     public String getAttributeNamespace(int index) { return attributes.get(index).space; }
     public String getAttributeName(int index) { return attributes.get(index).name; }
     public String getAttributePrefix(int index) { return attributes.get(index).prefix; }
-    public String getAttributeType(int index) { return "CDATA"; }
-    public boolean isAttributeDefault(int index) { return false; }
+    public String getAttributeType(int index) { return attributes.get(index).type; }
+    public boolean isAttributeDefault(int index) { return attributes.get(index).implied; }
     public String getAttributeValue(int index) { return attributes.get(index).value; }
     public int getEventType() { return type; }
 
@@ -65,8 +67,17 @@ public abstract class Xml implements XmlPullParser {
     }
 
     public String getPositionDescription() {
-        String[] names = {"START_DOCUMENT", "END_DOCUMENT", "START_TAG", "END_TAG", "TEXT"};
-        return (type < names.length ? names[type] : "OTHER") + (name == null ? "" : " <" + name + ">") + " at line " + line;
+        StringBuilder out = new StringBuilder(TYPES[type]).append(' ');
+        if (type == START_TAG || type == END_TAG) {
+            out.append(type == END_TAG ? "</" : "<");
+            if (!space.isEmpty()) out.append('{').append(space).append('}').append(getPrefix() == null ? "" : getPrefix() + ":");
+            out.append(name);
+            for (Attribute one : attributes) out.append(' ').append(one.space.isEmpty() ? "" : "{" + one.space + "}").append(one.prefix == null ? "" : one.prefix + ":").append(one.name).append("='").append(one.value).append('\'');
+            out.append(">");
+        } else if (type == TEXT && text != null) {
+            out.append(isWhitespace() ? "(whitespace)" : text.length() > 16 ? text.substring(0, 16) + "..." : text);
+        }
+        return out.append("@").append(getLineNumber()).append(':').append(getColumnNumber()).toString();
     }
 
     public void require(int type, String space, String name) throws XmlPullParserException {

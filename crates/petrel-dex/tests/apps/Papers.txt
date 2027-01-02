@@ -1,0 +1,143 @@
+tree: 9 #document ns=null local=null prefix=null value=null|>10 shop ns=null local=null prefix=null value=null|>7 style ns=null local=null prefix=null value=big|>1 shop ns=null local=shop prefix=null value=null [owner{null}=Anna & Ben, xmlns:p{http://www.w3.org/2000/xmlns/}=urn:price]|>>3 #text ns=null local=null prefix=null value=\n  |>>8 #comment ns=null local=null prefix=null value= first |>>3 #text ns=null local=null prefix=null value=\n  |>>1 item ns=null local=item prefix=null value=null [id{null}=a (id), kind{null}=plain (default), p:cost{urn:price}=3.5]|>>>3 #text ns=null local=null prefix=null value=Tea <green>|>>3 #text ns=null local=null prefix=null value=\n  |>>1 item ns=null local=item prefix=null value=null [id{null}=b (id), kind{null}=hot, p:cost{urn:price}=12]|>>>3 #text ns=null local=null prefix=null value=Cof|>>>4 #cdata-section ns=null local=null prefix=null value=<f>|>>>3 #text ns=null local=null prefix=null value=ee|>>3 #text ns=null local=null prefix=null value=\n  |>>1 p:note ns=urn:price local=note prefix=p value=null [lang{null}=de, xml:lang{http://www.w3.org/XML/1998/namespace}=de-AT]|>>>3 #text ns=null local=null prefix=null value=Grüße Anna & Ben 😀|>>3 #text ns=null local=null prefix=null value=\n  |>>1 box ns=null local=box prefix=null value=null|>>>1 item ns=null local=item prefix=null value=null [id{null}=c (id), kind{null}=plain (default), p:cost{urn:price}=-1]|>>>>3 #text ns=null local=null prefix=null value=Cup|>>>>1 b ns=null local=b prefix=null value=null|>>>>>3 #text ns=null local=null prefix=null value=big|>>>>3 #text ns=null local=null prefix=null value=tail|>>>1 empty ns=null local=empty prefix=null value=null|>>3 #text ns=null local=null prefix=null value=\n|
+without namespaces: 9 #document ns=null local=null prefix=null value=null|>1 a:b ns=null local=null prefix=null value=null [a:c{null}=1, xmlns:a{null}=u]|>>1 d ns=null local=null prefix=null value=null|
+text: \n  \n  Tea <green>\n  Cof<f>ee\n  Grüße Anna & Ben 😀\n  Cupbigtail\n
+about: 1.0 false shop null
+by id: Cof<f>ee null
+by name: 3 item=Tea <green> item=Cof<f>ee item=Cupbigtail
+by namespace: 1 p:note=Grüße Anna & Ben 😀 / 3 item=Tea <green> item=Cof<f>ee item=Cupbigtail
+lookup: urn:price p null
+bad <a>: org.xml.sax.SAXParseException
+bad <a></b>: org.xml.sax.SAXParseException
+bad <a b='1' b='2'/>: org.xml.sax.SAXParseException
+bad <a>&none;</a>: org.xml.sax.SAXParseException
+bad <a b=c/>: org.xml.sax.SAXParseException
+bad : org.xml.sax.SAXParseException
+bad <a/><b/>: org.xml.sax.SAXParseException
+bad <x:a/>: org.xml.sax.SAXParseException
+bad <a>]]></a>: org.xml.sax.SAXParseException
+bad <a b='<'/>: org.xml.sax.SAXParseException
+bad text: org.xml.sax.SAXParseException
+bad <a><!-- -- --></a>: org.xml.sax.SAXParseException
+live: 4
+changed: <list><one n="3">t3</one><!--gone--><one n="2">t2</one></list>2
+fragment: <list><x/><![CDATA[raw <&>]]><one n="3">t3</one><!--gone--><one n="2">t2</one></list>false
+second root: DOMException 3
+itself: DOMException 3
+not there: DOMException 8
+other document: DOMException 4
+bad name: DOMException 5
+bad prefix: DOMException 14
+import: true
+copy: true false
+rename: n:new
+order: 20 10 4
+split:  world|Hello|Hello world
+joined: Hello world
+letters: Bye!orld.9e!orld.
+too far: DOMException 1
+attributes: 222false[]
+signs: <o z="&lt;&quot;'&#9;&amp;&gt;"/>
+used attribute: DOMException 10
+set text: <?xml version="1.0" encoding="UTF-8" standalone="no"?><list>only &lt;this&gt;</list>
+plain: <?xml version="1.0" encoding="UTF-8" standalone="no"?><a><b x="1"><c/></b><d>text</d><!-- note --><?go on?></a>
+indented: <a>\n  <b x="1">\n    <c/>\n  </b>\n  <d>text</d>\n  <!-- note -->\n  <?go on?>\n</a>\n
+ascii: <?xml version="1.0" encoding="US-ASCII" standalone="no"?><a b="&#233;">&#8364;&#128512;</a>
+text: text
+doctype: <!DOCTYPE b PUBLIC "-//B" "b.dtd">\n<b x="1"><c/></b>
+raw: <a><b x="1"><c/></b><d><![CDATA[text]]></d><!-- note --><?go on?></a>
+stream: <?xml version="1.0" encoding="UTF-8"?><a xmlns="u" xmlns:q="v"><q:b q:c="1"/>&#13;x</a>
+namespaces: <r xmlns="urn:r"><s:in xmlns:s="urn:s"><r/></s:in><none xmlns=""/></r>
+to a tree: <a b="1">x<c/><!--n--></a>
+to events: <|a|a><|b|b |x|x|CDATA=1><|c|c></c></b><|d|d>text</d><?go on?></a>
+bad property: java.lang.IllegalArgumentException
+events: <?style big?>(+p=urn:price)<|shop|shop |owner|owner|CDATA=Anna & Ben>\n  \n  <|item|item |id|id|ID=a urn:price|cost|p:cost|CDATA=3.5 |kind|kind|CDATA=plain>Tea <green></item>\n  <|item|item |id|id|ID=b |kind|kind|CDATA=hot urn:price|cost|p:cost|CDATA=12>Cof<f>ee</item>\n  <urn:price|note|p:note |lang|lang|CDATA=de http://www.w3.org/XML/1998/namespace|lang|xml:lang|CDATA=de-AT>Grüße Anna & Ben 😀</p:note>\n  <|box|box><|item|item |id|id|ID=c urn:price|cost|p:cost|CDATA=-1 |kind|kind|CDATA=plain>Cup<|b|b>big</b>tail</item><|empty|empty></empty></box>\n</shop>(-p)
+/shop/item: 2 item=Tea <green> item=Cof<f>ee
+//item: 3 item=Tea <green> item=Cof<f>ee item=Cupbigtail
+//item[2]: 1 item=Cof<f>ee
+//item[last()]: 2 item=Cof<f>ee item=Cupbigtail
+/shop/item[position()<2]: 1 item=Tea <green>
+//item[@kind=$want]: 1 item=Cof<f>ee
+//@id: 3 id=a id=b id=c
+//p:note: 1 p:note=Grüße Anna & Ben 😀
+//*[@p:cost>3]: 2 item=Tea <green> item=Cof<f>ee
+//item/..: 2 shop=Tea <green>\n  Cof<f>ee\n  Grüße Anna & Ben 😀\n  Cupbigtail box=Cupbigtail
+//b/ancestor::*: 3 shop=Tea <green>\n  Cof<f>ee\n  Grüße Anna & Ben 😀\n  Cupbigtail box=Cupbigtail item=Cupbigtail
+//b/ancestor::*[1]: 1 item=Cupbigtail
+//empty/preceding::item: 3 item=Tea <green> item=Cof<f>ee item=Cupbigtail
+//item[1]/following::*: 6 item=Cof<f>ee p:note=Grüße Anna & Ben 😀 box=Cupbigtail item=Cupbigtail b=big empty=
+//item[@id='b']/preceding-sibling::*[1]: 1 item=Tea <green>
+//item[@id='a']/following-sibling::*: 3 item=Cof<f>ee p:note=Grüße Anna & Ben 😀 box=Cupbigtail
+//comment(): 1 #comment=first
+//processing-instruction('style'): 1 style=big
+//item | //empty: 4 item=Tea <green> item=Cof<f>ee item=Cupbigtail empty=
+(//item)[3]: 1 item=Cupbigtail
+//item[b]: 1 item=Cupbigtail
+//item[not(b)]: 2 item=Tea <green> item=Cof<f>ee
+/shop/box/item/text(): 2 #text=Cup #text=tail
+descendant::box/child::node(): 2 item=Cupbigtail empty=
+//*[self::empty or self::b]: 2 b=big empty=
+id('c a'): 2 item=Tea <green> item=Cupbigtail
+//*[lang('de')]: 1 p:note=Grüße Anna & Ben 😀
+//item[@id='a' or @id='c'][2]: 0
+nowhere: 0
+count(//item): 3
+sum(//item/@p:cost): 14.5
+string(//item): Tea <green>
+name(//p:note): p:note
+local-name(//p:note): note
+namespace-uri(//p:note): urn:price
+concat('a', 1, true()): a1true
+substring('12345', 2, 3): 234
+substring('12345', 1.5, 2.6): 234
+substring('12345', 0): 12345
+substring-before('1999/04', '/'): 1999
+substring-after('1999/04', '/'): 04
+normalize-space('  a  b '): a b
+translate('bar', 'abc', 'AB'): BAr
+string-length('hé😀'): 4
+floor(-1.5): -2
+ceiling(-1.5): -1
+round(-1.5): -1
+round(2.5): 3
+7 mod -2: 1
+-7 mod 2: -1
+1 div 0: Infinity
+-1 div 0: -Infinity
+0 div 0: NaN
+1 div 3: 0.3333333333333333
+1.0: 1
+1000000 * 1000000: 1000000000000
+0.0001: 0.0001
+2 + 3 * 4 - 1: 13
+-(3): -3
+'a' = 'a': true
+1 = '1': true
+true() = 'x': true
+//item = 'Cupbigtail': true
+//item != 'Cupbigtail': true
+//@p:cost < 0: true
+1 < 2 and 2 < 1: false
+1 < 2 or nowhere: true
+starts-with('abc', 'ab'): true
+contains('abc', 'd'): false
+boolean(//item): true
+number('x'): NaN
+number(' 12 '): 12
+not(0): true
+/shop/@owner: Anna & Ben
+string(/): \n  \n  Tea <green>\n  Cof<f>ee\n  Grüße Anna & Ben 😀\n  Cupbigtail\n
+count(//item[1]): 2
+div: 
+1 +: javax.xml.xpath.XPathExpressionException
+//: javax.xml.xpath.XPathExpressionException
+foo(): javax.xml.xpath.XPathExpressionException
+$none: javax.xml.xpath.XPathExpressionException
+//item[: javax.xml.xpath.XPathExpressionException
+q:x: javax.xml.xpath.XPathExpressionException
+'open: javax.xml.xpath.XPathExpressionException
+as number: 12.0
+as truth: false
+as node: bnull
+number as nodes: javax.xml.xpath.XPathExpressionException
+from text: 7
+from a node: big
