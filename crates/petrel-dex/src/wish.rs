@@ -50,6 +50,15 @@ pub struct Document {
     pub name: String,
 }
 
+/// A file that the user opens with an app, or sends to it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Opened {
+    pub file: Document,
+    /// Its type, as "text/plain".
+    pub kind: String,
+    pub sent: bool,
+}
+
 /// A thread that waits for something about a file.
 pub(crate) struct Waiting {
     pub ask: u64,

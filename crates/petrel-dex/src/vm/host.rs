@@ -2,7 +2,7 @@
 //! The world around an app: its screen, what it has saved, and what it was told and has said.
 use super::app::{Clock, Draw, Measure, Screen, Touch};
 use super::*;
-use crate::wish::{MOST_WISHES, Waiting, Wish};
+use crate::wish::{Document, MOST_WISHES, Opened, Waiting, Wish};
 use crate::{Store, res::Device, res::Resources, system};
 use std::collections::VecDeque;
 
@@ -21,6 +21,8 @@ pub(super) enum Event {
     Online,
     /// Somebody tapped a notification.
     Notice(String),
+    /// How it is opened, the number of a file, a space, and its type.
+    Opens(String),
     /// A file was chosen, or none.
     Given(Option<u64>),
 }
@@ -64,6 +66,8 @@ pub(super) struct Host {
     pub online: bool,
     pub lines: native::net::Lines,
     pub finished: bool,
+    /// The file that it was started for, as in `Event::Opens`.
+    pub opens: String,
     /// What the app writes for those who made it, if somebody looks for a fault.
     pub log: Option<Vec<String>>,
     /// The last time that was given out in nanoseconds. Each one is later than that before.
@@ -86,6 +90,14 @@ fn resources(apk: &Apk, screen: &Screen) -> Result<Resources, Error> {
 }
 
 impl Host {
+    /// Lets the app know a file that is opened with it, and says so in the words of `Event::Opens`.
+    pub fn opened(&mut self, opened: Opened) -> String {
+        let Document { id, name } = opened.file;
+        self.names.insert(id, name);
+        let way = if opened.sent { 's' } else { 'v' };
+        format!("{way}{id} {}", opened.kind)
+    }
+
     pub fn new(
         apk: &Apk,
         screen: Screen,
@@ -124,6 +136,7 @@ impl Host {
             online: false,
             lines: native::net::Lines::default(),
             finished: false,
+            opens: String::new(),
             log: None,
             nanos: 0,
         })

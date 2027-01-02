@@ -35,6 +35,8 @@ pub mod to {
     pub const GIVEN: u8 = 14;
     /// What became of reading or writing a file.
     pub const DOCUMENT: u8 = 15;
+    /// A file that is opened with it, or sent to it.
+    pub const OPENS: u8 = 16;
 }
 
 /// From an app's process.

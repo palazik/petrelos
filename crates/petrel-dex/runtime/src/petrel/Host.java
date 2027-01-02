@@ -5,7 +5,7 @@ package petrel;
 public final class Host {
     /** What `event` gives. */
     public static final int NONE = 0, DOWN = 1, UP = 2, MOVE = 3, CANCEL = 4, TEXT = 5, BACKSPACE = 6, BACK = 7,
-        PAUSE = 8, RESUME = 9, ONLINE = 10, NOTICE = 11, GIVEN = 12;
+        PAUSE = 8, RESUME = 9, ONLINE = 10, NOTICE = 11, GIVEN = 12, OPENS = 13;
     /** What `info` is asked for. */
     public static final int PACKAGE = 0, LABEL = 1, ACTIVITY = 2;
 
@@ -60,7 +60,7 @@ public final class Host {
     public static native void log(int level, String tag, String text);
     public static native String describe(Throwable error);
     /** For `info`: "1" if there is a way to the internet. */
-    public static final int INFO_ONLINE = 3, INFO_HAS_CLIP = 4;
+    public static final int INFO_ONLINE = 3, INFO_HAS_CLIP = 4, INFO_OPENS = 5;
     public static native String info(int what);
 
     /** Settings: `kind` is -1 for none, 0 for an old number, 1 text, 2 many texts, 3 to 6 typed numbers. */

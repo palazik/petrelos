@@ -40,7 +40,10 @@ public class Talks extends Column {
             output.setText("Nothing for " + request);
             return;
         }
-        Uri uri = data.getData();
+        show(data.getData(), request == 1);
+    }
+
+    private void show(Uri uri, boolean reads) {
         if (checkCallingOrSelfUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             output.setText("Not allowed");
             return;
@@ -51,7 +54,7 @@ public class Talks extends Column {
         }
         StringBuilder text = new StringBuilder();
         try {
-            if (request == 1) {
+            if (reads) {
                 try (java.io.InputStream in = getContentResolver().openInputStream(uri)) {
                     for (int c; (c = in.read()) >= 0; ) text.append((char) c);
                 }
@@ -89,6 +92,9 @@ public class Talks extends Column {
             // Some go away while a frame is made, and not between two of them.
             view.postDelayed(() -> android.view.Choreographer.getInstance().postFrameCallback(time -> dialog.dismiss()), 500);
         });
+        Intent intent = getIntent();
+        if (Intent.ACTION_VIEW.equals(intent.getAction())) show(intent.getData(), true);
+        if (Intent.ACTION_SEND.equals(intent.getAction())) output.setText("Sent " + intent.getType() + " " + intent.getParcelableExtra(Intent.EXTRA_STREAM));
         button("Serve", view -> startService(new Intent(this, Beat.class)));
     }
 }

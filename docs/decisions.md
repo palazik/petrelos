@@ -166,6 +166,7 @@ An app says what it wants, and the shell decides.
 - **The clipboard** can be read only by the app in front, and only when it asks. Each time a line says so.
 - **Links** open in Web, also only for the app in front, and only `http` and `https`.
 - **Files** are chosen by the user in Files, which opens for that. The app gets a number for each, and asks for the contents by it; where a file is, it does not learn. It can write only what was opened for that or made by "Save here". The numbers are forgotten when its process ends. A file may have 16 MB.
+- **Open with.** The details of a file list the apps whose manifest says that they can show its type, and those that take it from others. Nobody is asked before, and the app gets this one file. The type comes from the end of the name.
 - **In the background** an app rests, as before. Only one whose service shows a notification goes on, at most ten times a second, until the service ends or its card is thrown away.
 
 Tested on the PC with an app of our own. Not tested on the phone.

@@ -25,6 +25,7 @@ use crate::{
 
 use super::line::{self, Set};
 use super::notes::Writing;
+use super::opens;
 use crate::marking::Paper;
 
 const ROW: f32 = 64.0;
@@ -462,8 +463,11 @@ impl Files {
     }
 
     fn open_file(&mut self, ui: &mut Ui, path: PathBuf) {
-        if FileKind::of(path.file_name().unwrap_or_default()) == FileKind::Film {
-            return self.about(ui, path); // nothing here can play it
+        let kind = FileKind::of(path.file_name().unwrap_or_default());
+        // Nothing here can play a film. What else has no page of its own is better off in an app.
+        let other = kind == FileKind::Other && opens::can_open(ui.system, &path);
+        if kind == FileKind::Film || other {
+            return self.about(ui, path);
         }
         let key = self.next();
         self.files.push(Viewer::new(ui, key, path));
@@ -896,6 +900,12 @@ impl Files {
             ui.group((0.0, 0.0), 1.0, (0.0, 0.0), come, |ui| {
                 if let Some(path) = &package {
                     super::package::show(ui, path);
+                }
+                let file = !details.kind.is_folder()
+                    && !matches!(details.kind, FileKind::Package | FileKind::Special)
+                    && details.zone != Zone::Names;
+                if file {
+                    opens::show(ui, &details.path, details.zone == Zone::Home);
                 }
                 let mut rows = vec![("Kind", kind_name(details.kind).to_owned())];
                 let more = if details.more { "More than " } else { "" };
@@ -1620,8 +1630,15 @@ impl App for Files {
             Page::Folder(key) => self.list(ui, key),
             Page::File(key) => {
                 let file = self.files.iter_mut().find(|file| file.key == key);
-                if file.is_some_and(|file| file.show(ui)) {
+                let Some(file) = file else {
+                    return;
+                };
+                let went = file.show(ui);
+                let asks = std::mem::take(&mut file.asks).then(|| file.path.clone());
+                if went {
                     self.step = Some(Step::Back(1));
+                } else if let Some(path) = asks {
+                    self.about(ui, path);
                 }
             }
             Page::About(key) => self.details(ui, key),

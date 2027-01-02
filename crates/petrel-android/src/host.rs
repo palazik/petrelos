@@ -115,10 +115,22 @@ impl Drop for Running {
 }
 
 /// What an app is started for.
-#[derive(Clone, Copy)]
 enum Aim {
     Look,
-    Run { slot: usize, looks: AndroidLooks },
+    Run {
+        slot: usize,
+        looks: AndroidLooks,
+        /// A file that it shall open.
+        opens: Option<Opens>,
+    },
+}
+
+/// A file that the user opens with an app, or sends to it.
+struct Opens {
+    path: PathBuf,
+    writes: bool,
+    kind: String,
+    sent: bool,
 }
 
 /// All Android apps.
@@ -126,6 +138,8 @@ pub struct Android {
     shared: Arc<Shared>,
     running: HashMap<usize, Running>,
     looks: Option<Running>,
+    /// Files for apps that do not run yet.
+    opens: HashMap<usize, Opens>,
     started: u64,
 }
 
@@ -153,6 +167,7 @@ impl Android {
             }),
             running: HashMap::new(),
             looks: None,
+            opens: HashMap::new(),
             started: 0,
         }
     }
@@ -217,6 +232,7 @@ impl Android {
                 });
             }
             AndroidCommand::Uninstall { slot, package } => {
+                self.opens.remove(&slot);
                 let running = self.running.remove(&slot);
                 lock(&self.shared.chosen).remove(&package);
                 let mut saved = lock(&self.shared.saved);
@@ -241,7 +257,8 @@ impl Android {
             } => {
                 // The old one goes first.
                 self.running.remove(&slot);
-                let running = self.start(path, Aim::Run { slot, looks });
+                let opens = self.opens.remove(&slot);
+                let running = self.start(path, Aim::Run { slot, looks, opens });
                 self.running.insert(slot, running);
                 self.online(slot, online);
             }
@@ -294,6 +311,28 @@ impl Android {
                     let _ = say.send(message);
                 };
                 thread::spawn(give);
+            }
+            AndroidCommand::Open {
+                slot,
+                package,
+                path,
+                writes,
+                kind,
+                sent,
+            } => {
+                let opens = Opens {
+                    path,
+                    writes,
+                    kind,
+                    sent,
+                };
+                if let Some(running) = self.running.get(&slot) {
+                    if let Some(tell) = self.shared.opens(package, opens) {
+                        running.say(tell(Message::new(to::OPENS)));
+                    }
+                } else {
+                    self.opens.insert(slot, opens);
+                }
             }
             AndroidCommand::Online { slot, on } => self.online(slot, on),
             AndroidCommand::Stop(slot) => drop(self.running.remove(&slot)),
@@ -353,6 +392,17 @@ impl Android {
 }
 
 impl Shared {
+    /// Lets an app use a file that is opened with it. What comes back adds that to a message. An app can
+    /// have so many files that there is no room for this one.
+    fn opens(&self, package: String, opens: Opens) -> Option<impl FnOnce(Message) -> Message> {
+        let Opens { path, writes, .. } = opens;
+        let (id, name) = self.choose(package, AndroidFile::There { path, writes })?;
+        Some(move |message: Message| {
+            let message = message.byte(u8::from(opens.sent)).long(id);
+            message.bytes(name.as_bytes()).bytes(opens.kind.as_bytes())
+        })
+    }
+
     /// Lets an app use a file, and makes it if it is a new one. Returns its number and its name.
     fn choose(&self, package: String, file: AndroidFile) -> Option<(u64, String)> {
         let (path, writes) = match file {
@@ -568,7 +618,7 @@ impl Teller {
             from::INFO if self.package.is_empty() => {
                 let info = information(parts)?;
                 self.package.clone_from(&info.package);
-                match self.aim {
+                match &mut self.aim {
                     Aim::Look => {
                         self.told = true;
                         let path = self.path.clone();
@@ -576,7 +626,8 @@ impl Teller {
                         self.tell(AndroidNews::Looked { path, info });
                         let _ = self.say.send(Message::new(to::QUIT));
                     }
-                    Aim::Run { looks, .. } => {
+                    Aim::Run { looks, opens, .. } => {
+                        let (looks, opens) = (*looks, opens.take());
                         let saved = self.take_over();
                         let message = Message::new(to::START)
                             .numbers(&[ANDROID_SIZE.0, ANDROID_SIZE.1, DENSITY])
@@ -585,6 +636,12 @@ impl Teller {
                             .byte(u8::from(lock(&self.state.lines).is_some()))
                             .number(looks.zone as i32 as u32)
                             .bytes(&saved.unwrap_or_default());
+                        let package = self.package.clone();
+                        let opens = opens.and_then(|opens| self.shared.opens(package, opens));
+                        let message = match opens {
+                            Some(tell) => tell(message),
+                            None => message,
+                        };
                         let _ = self.say.send(message);
                     }
                 }
@@ -860,12 +917,20 @@ fn information(parts: &mut Parts) -> Option<AndroidInfo> {
             wants.push(want);
         }
     }
+    let mut types = || {
+        let count = parts.number().filter(|&count| count <= 1000)?;
+        let texts = (0..count).map(|_| Some(clean(&parts.text()?)));
+        texts.collect::<Option<Vec<_>>>()
+    };
+    let (opens, takes) = (types()?, types()?);
     Some(AndroidInfo {
         package,
         name,
         version,
         icon: picture(parts)?,
         wants,
+        opens,
+        takes,
     })
 }
 

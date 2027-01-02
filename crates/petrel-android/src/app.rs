@@ -7,7 +7,7 @@ use std::io::{self, Read, Stdin, Stdout, stdin, stdout};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use petrel_dex::{
-    Apk, App, Clock, Document, Draw, Measure, Outline, Picture, Screen, Store, Touch, Wish,
+    Apk, App, Clock, Document, Draw, Measure, Opened, Outline, Picture, Screen, Store, Touch, Wish,
 };
 use petrel_render::{Stamp, Text};
 use petrel_shell::android_face;
@@ -85,6 +85,12 @@ fn talk(input: &mut Input, line: &mut Stdout) -> io::Result<()> {
     for permission in &info.permissions {
         message = message.bytes(permission.as_bytes());
     }
+    for types in [&info.opens, &info.takes] {
+        message = message.number(types.len() as u32);
+        for kind in types {
+            message = message.bytes(kind.as_bytes());
+        }
+    }
     let (w, h, pixels) = icon.unwrap_or_default();
     message.number(w).number(h).bytes(&pixels).send(line)?;
 
@@ -102,6 +108,7 @@ fn talk(input: &mut Input, line: &mut Stdout) -> io::Result<()> {
     let store = parts
         .bytes()
         .and_then(|bytes| Store::from_bytes(bytes).ok());
+    let opens = opened(&mut parts);
     let screen = Screen {
         width,
         height,
@@ -124,6 +131,7 @@ fn talk(input: &mut Input, line: &mut Stdout) -> io::Result<()> {
         letters,
         clock,
         online,
+        opens,
     ) {
         Ok(app) => app,
         Err(why) => return over(line, Some(&why)),
@@ -178,6 +186,14 @@ fn talk(input: &mut Input, line: &mut Stdout) -> io::Result<()> {
             return Ok(());
         }
     }
+}
+
+/// A file that it was started for or is opened with it, if there is one.
+fn opened(parts: &mut Parts) -> Option<Opened> {
+    let sent = parts.byte()? != 0;
+    let (id, name, kind) = (parts.long()?, parts.text()?, parts.text()?);
+    let file = Document { id, name };
+    Some(Opened { file, kind, sent })
 }
 
 /// What a message or a problem of an app says to people.
@@ -356,6 +372,11 @@ impl Running {
                 let name = parts.text();
                 let file = id.zip(name).map(|(id, name)| Document { id, name });
                 self.app.give(file);
+            }
+            to::OPENS => {
+                if let Some(opened) = opened(parts) {
+                    self.app.open(opened);
+                }
             }
             to::DOCUMENT => {
                 let (ask, good) = (parts.long(), parts.byte() == Some(1));

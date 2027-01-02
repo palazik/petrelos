@@ -18,7 +18,7 @@ pub use manifest::{Apk, Info};
 pub use net::{NET_WINDOW, NetAsk, NetFailure, NetNews};
 pub use store::Store;
 pub use vm::app::{App, Clock, Draw, Measure, Outline, Screen, Touch};
-pub use wish::{Document, Wish};
+pub use wish::{Document, Opened, Wish};
 
 use image::{encode, picture, picture_id};
 

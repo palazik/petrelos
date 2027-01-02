@@ -4,7 +4,7 @@ use super::host::{Event, Host};
 use super::*;
 use crate::Store;
 use crate::net::{NetAsk, NetNews};
-use crate::wish::{Document, Wish};
+use crate::wish::{Document, Opened, Wish};
 
 /// Sizes in points, and how many pixels a point has.
 #[derive(Clone, Copy, Debug, Default)]
@@ -129,10 +129,10 @@ impl App {
         store: Store,
         measure: Box<dyn Measure + Send>,
     ) -> Result<Self, Error> {
-        Self::start_at(apk, screen, store, measure, Clock::default(), false)
+        Self::start_at(apk, screen, store, measure, Clock::default(), false, None)
     }
 
-    /// Starts an app at a certain time, and with the internet if it is there.
+    /// Starts an app at a certain time, with the internet if it is there, and maybe for a file.
     pub fn start_at(
         apk: Apk,
         screen: Screen,
@@ -140,6 +140,7 @@ impl App {
         measure: Box<dyn Measure + Send>,
         clock: Clock,
         online: bool,
+        opens: Option<Opened>,
     ) -> Result<Self, Error> {
         let sizes = [screen.width, screen.height, screen.density];
         if !sizes
@@ -153,6 +154,7 @@ impl App {
         }
         let mut host = Host::new(&apk, screen, store, measure, clock)?;
         host.online = online;
+        host.opens = opens.map(|opened| host.opened(opened)).unwrap_or_default();
         let mut vm = Vm::new(apk, host)?;
         vm.begin().map_err(|stop| vm.describe(stop))?;
         vm.pump(false)?;
@@ -329,6 +331,12 @@ impl App {
             self.vm.unpark(self.vm.host.clip_for);
             self.run(false);
         }
+    }
+
+    /// The user opens a file with this app, or sends it one.
+    pub fn open(&mut self, opened: Opened) {
+        let words = self.vm.host.opened(opened);
+        self.tell(Event::Opens(words));
     }
 
     /// The answer to `Wish::Pick`, or `None` if nothing was chosen.

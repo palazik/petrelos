@@ -42,6 +42,9 @@ pub struct AndroidInfo {
     pub icon: Option<Arc<Stamp>>,
     /// The names of what it wants to be allowed.
     pub wants: Vec<String>,
+    /// The types of files that it can open, and of those that it takes from others, as "text/*".
+    pub opens: Vec<String>,
+    pub takes: Vec<String>,
 }
 
 /// One thing to draw, in points from the top left corner of the app.
@@ -192,6 +195,17 @@ pub enum AndroidCommand {
         slot: usize,
         package: String,
         file: Option<AndroidFile>,
+    },
+    /// A file that the user opens with an app, or sends to it. If the app does not run, its start comes
+    /// next.
+    Open {
+        slot: usize,
+        package: String,
+        path: PathBuf,
+        writes: bool,
+        /// Its type, as "text/plain".
+        kind: String,
+        sent: bool,
     },
     /// What is in the clipboard, as an answer. `None` if it may not know.
     Clip {

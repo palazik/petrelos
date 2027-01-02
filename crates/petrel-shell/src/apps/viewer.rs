@@ -51,6 +51,8 @@ pub(super) struct Viewer {
     writes: bool,
     /// There is something that is not saved.
     pub changed: bool,
+    /// Somebody wants to know more about it, or to open it with an app.
+    pub asks: bool,
     /// The question whose answer it waits for.
     pub waits: Option<u64>,
     saves: Option<u64>,
@@ -66,6 +68,7 @@ impl Viewer {
             inside: Inside::Nothing,
             writes: false,
             changed: false,
+            asks: false,
             waits: Some(waits),
             saves: None,
         }
@@ -162,7 +165,7 @@ impl Viewer {
             return self.picture(ui, &title);
         }
         let page = nth(id("file"), self.key as usize);
-        let title = fit(ui.p, &title, TITLE, HEAVY, WIDTH - 84.0);
+        let title = fit(ui.p, &title, TITLE, HEAVY, WIDTH - 124.0);
         let mut moved = false;
         let may_change =
             self.zone == Zone::Home && matches!(self.inside, Inside::Text { whole: true, .. });
@@ -206,6 +209,11 @@ impl Viewer {
             });
             end + 90.0
         });
+        if !self.writes {
+            let offset = ui.scrolled(page);
+            let y = lerp(109.0, 68.0, part(offset, 0.0, 47.0)) + (-offset).max(0.0) * 0.6;
+            self.asks |= details(ui, nth(page, 3), y);
+        }
         if may_change {
             let at = (WIDTH - 62.0, ui.bottom() - 56.0);
             let icon = if self.writes {
@@ -285,7 +293,7 @@ impl Viewer {
                 ui.p.photo(r, photo);
             });
         });
-        let title = fit(ui.p, title, 21.0, HEAVY, WIDTH - 84.0);
+        let title = fit(ui.p, title, 21.0, HEAVY, WIDTH - 124.0);
         ui.p.text(56.0, 68.0, &title, 21.0, HEAVY, t.ink, Align::Left);
         let text = format!("{} × {}", size.0, size.1);
         ui.p.text(56.5, 86.0, &text, 13.0, MEDIUM, t.soft, Align::Left);
@@ -294,6 +302,7 @@ impl Viewer {
         let went = ui.tapped(key).is_some();
         let down = ui.pressed(key);
         ui.p.icon(34.0 - down * 4.0, 66.0, icons::BACK, 28.0, t.ink);
+        self.asks |= details(ui, nth(page, 4), 66.0);
         let taste = &mut ui.system.taste;
         let is_wall = (taste.picture.as_ref()).is_some_and(|there| there.id() == photo.id());
         let label = if is_wall {
@@ -310,6 +319,15 @@ impl Viewer {
         }
         went
     }
+}
+
+/// The way to everything else about a file, in the corner at the top. True if it was tapped.
+fn details(ui: &mut Ui, key: Id, y: f32) -> bool {
+    let went = ui.tap(key, Rect::new(WIDTH - 60.0, y - 30.0, 56.0, 60.0));
+    let down = ui.pressed(key);
+    let ink = faded(ui.theme.ink, 1.0 - 0.4 * down);
+    ui.p.icon(WIDTH - 36.0, y, icons::INFO, 26.0, ink);
+    went
 }
 
 /// Bytes as numbers and as the letters they would be.

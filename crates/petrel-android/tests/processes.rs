@@ -426,3 +426,38 @@ fn it_reads_and_writes_only_what_was_chosen() {
     holds(&mut android, "a (2).txt", "+ours");
     holds(&mut android, "a.txt", "old+ours");
 }
+
+#[test]
+fn files_are_opened_with_apps() {
+    let place = Place::new("opens");
+    place.put("Talks.apk");
+    let home = place.0.join("root/home");
+    std::fs::write(home.join("a.txt"), "old").unwrap();
+    std::fs::write(home.join("b.txt"), "second").unwrap();
+    let mut android = place.android();
+    let open = |name: &str, writes| AndroidCommand::Open {
+        slot: 2,
+        package: "test".to_owned(),
+        path: format!("/home/{name}").into(),
+        writes,
+        kind: "text/plain".to_owned(),
+        sent: false,
+    };
+    // One that does not run yet is started for it.
+    android.pass(vec![open("a.txt", true)]);
+    android.pass(start("Talks.apk"));
+    text(&mut android, "a.txt text/plain: old");
+    assert_eq!(
+        std::fs::read_to_string(home.join("a.txt")).unwrap(),
+        "old+ours"
+    );
+    android.pass(vec![open("b.txt", false)]);
+    text(
+        &mut android,
+        "b.txt text/plain: second but This file can only be read",
+    );
+    assert_eq!(
+        std::fs::read_to_string(home.join("b.txt")).unwrap(),
+        "second"
+    );
+}

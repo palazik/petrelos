@@ -12,6 +12,7 @@ import android.content.pm.ComponentInfo;
 import android.content.pm.ProviderInfo;
 import android.content.pm.ResolveInfo;
 import android.content.res.TypedArray;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -94,7 +95,7 @@ public final class Activities {
         }
         if (first == null) throw new IllegalStateException("The app has no activity to start with");
         Intent intent = Intent.makeMainActivity(new ComponentName(own.pack, first.name)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        STACK.add(new Entry(first, intent));
+        if (!opens(Host.info(Host.INFO_OPENS))) STACK.add(new Entry(first, intent));
         settle();
     }
 
@@ -206,6 +207,27 @@ public final class Activities {
         }
         String[] types = intent.getStringArrayExtra(Intent.EXTRA_MIME_TYPES);
         Host.pick(types != null && types.length > 0 ? String.join(" ", types) : Packages.pickType(intent), name);
+    }
+
+    /** The user opens a file with this app, or sends it one. False if nothing here wants it. */
+    static boolean opens(String words) {
+        int end = words.indexOf(' ');
+        if (end < 0) return false;
+        boolean sent = words.charAt(0) == 's';
+        Uri uri = Documents.uri(words.substring(1, end));
+        String type = words.substring(end + 1);
+        Intent intent = new Intent(sent ? Intent.ACTION_SEND : Intent.ACTION_VIEW);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        if (sent) intent.setType(type).putExtra(Intent.EXTRA_STREAM, uri).setClipData(android.content.ClipData.newRawUri(null, uri));
+        else intent.setDataAndType(uri, type);
+        if (!own(intent)) {
+            Host.toast("The app has no use for this file");
+            return false;
+        }
+        ActivityInfo info = find(intent);
+        push(null, null, intent.setComponent(new ComponentName(info.packageName, info.name)), info, -1);
+        later();
+        return true;
     }
 
     /** The user has chosen a file, or none. */

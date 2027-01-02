@@ -601,3 +601,51 @@ fn a_file_is_chosen_read_and_written() {
     // An answer that nobody waits for.
     phone.app.answer_document(ask, good(""));
 }
+
+#[test]
+fn files_are_opened_with_an_app_and_sent_to_it() {
+    let opened = |id, kind: &str, sent| Opened {
+        file: Document {
+            id,
+            name: "a.txt".to_owned(),
+        },
+        kind: kind.to_owned(),
+        sent,
+    };
+    let mut phone = open!("Talks");
+    let info = Apk::read(include_bytes!("apps/Talks.apk").to_vec())
+        .unwrap()
+        .info();
+    assert_eq!(info.opens, ["text/*"]);
+    assert_eq!(info.takes, ["image/png"]);
+
+    phone.app.open(opened(5, "text/plain", false));
+    for _ in 0..8 {
+        for wish in phone.app.wishes() {
+            let (ask, text) = match wish {
+                Wish::Read { ask, id: 5 } => (ask, "old"),
+                Wish::Write { ask, id: 5, .. } => (ask, ""),
+                other => panic!("{other:?}"),
+            };
+            let answer = Ok(("a.txt".to_owned(), text.as_bytes().to_vec()));
+            phone.app.answer_document(ask, answer);
+        }
+    }
+    phone.rest(400);
+    phone.has("a.txt text/plain: old");
+
+    phone.app.open(opened(6, "image/png", true));
+    phone.rest(400);
+    phone.has("Sent image/png content://");
+    phone.has("org.petrelos.documents/document/6");
+    assert!(phone.app.back());
+    phone.rest(400);
+    phone.has("a.txt text/plain: old");
+
+    // It has no use for this, and stays as it was.
+    phone.app.open(opened(7, "video/mp4", false));
+    phone.rest(400);
+    phone.has("a.txt text/plain: old");
+    let says = phone.app.toast();
+    assert_eq!(says.as_deref(), Some("The app has no use for this file"));
+}

@@ -243,20 +243,22 @@ impl Painter {
 }
 fn main() -> Result<()> {
     let mut args = std::env::args().skip(1);
-    let usage = "apk info FILE | apk run FILE [X Y | text=WORDS | give=FILE | wait=MS | back | swipe X Y X Y ...] [--out FILE.png]";
+    let usage = "apk info FILE | apk run FILE [X Y | text=WORDS | give=FILE | opens=TYPE:FILE | sends=TYPE:FILE | wait=MS | back | swipe X Y X Y ...] [--out FILE.png]";
     let command = args.next().ok_or(usage)?;
     let path = args.next().ok_or(usage)?;
     let apk = Apk::read(std::fs::read(path)?)?;
     if command == "info" {
         let i = apk.info();
         println!(
-            "{} ({})\nVersion {}\nMinimum SDK {}\nActivity {}\nPermissions {}",
+            "{} ({})\nVersion {}\nMinimum SDK {}\nActivity {}\nPermissions {}\nOpens {}\nTakes {}",
             i.label,
             i.package,
             i.version_name,
             i.min_sdk,
             i.main_activity,
-            i.permissions.join(", ")
+            i.permissions.join(", "),
+            i.opens.join(", "),
+            i.takes.join(", "),
         );
         if let Some(icon) = i.icon {
             println!("Icon {}x{}", icon.width, icon.height)
@@ -325,13 +327,26 @@ fn main() -> Result<()> {
             continue;
         }
         // Chooses a file for an app that wants one, and answers it from then on.
-        if let Some(file) = arg.strip_prefix("give=") {
+        // `opens=` and `sends=` do so with a type and a file, as in opens=text/plain:a.txt
+        let gives = arg.strip_prefix("give=").map(|file| (file, None));
+        let typed = |start: &str| arg.strip_prefix(start)?.split_once(':');
+        let opens = typed("opens=").map(|(kind, file)| (file, Some((kind, false))));
+        let sends = typed("sends=").map(|(kind, file)| (file, Some((kind, true))));
+        if let Some((file, way)) = gives.or(opens).or(sends) {
             eprintln!("it wants {:?}", app.wishes());
             let name = file.rsplit('/').next().unwrap_or(file).to_owned();
-            app.give(Some(Document {
+            let document = Document {
                 id: 1,
                 name: name.clone(),
-            }));
+            };
+            match way {
+                None => app.give(Some(document)),
+                Some((kind, sent)) => app.open(Opened {
+                    file: document,
+                    kind: kind.to_owned(),
+                    sent,
+                }),
+            }
             for _ in 0..20 {
                 until = go(&mut app, until + 50);
                 for wish in app.wishes() {

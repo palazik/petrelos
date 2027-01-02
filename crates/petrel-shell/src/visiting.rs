@@ -99,6 +99,8 @@ impl Runner {
                         version: "1.0".to_owned(),
                         icon: Some(Arc::clone(&self.icon)),
                         wants: vec!["internet".to_owned()],
+                        opens: vec!["text/*".to_owned()],
+                        takes: Vec::new(),
                     };
                     self.news.push(AndroidNews::Looked {
                         path: path.clone(),
@@ -144,7 +146,8 @@ impl Runner {
                 | AndroidCommand::OpenNotice { .. }
                 | AndroidCommand::Clip { .. }
                 | AndroidCommand::Give { .. }
-                | AndroidCommand::Online { .. } => {}
+                | AndroidCommand::Online { .. }
+                | AndroidCommand::Open { .. } => {}
             }
             self.news
                 .extend(changed.and_then(|slot| self.picture(slot)));
@@ -466,6 +469,43 @@ fn back_ends_it_and_a_thrown_card_stops_it() {
     phone.swipe((200.0, 450.0), (200.0, 60.0), 0.08);
     phone.rest();
     assert!(log(&mut phone).contains(&AndroidCommand::Stop(0)));
+}
+
+#[test]
+fn a_file_is_opened_with_it() {
+    let mut phone = Phone::new("home");
+    phone.disk = Some(crate::filing::Disk::new());
+    invite(&mut phone, "Texts");
+    let guest = phone.shell.system.android.all[0].as_mut().unwrap();
+    guest.info.opens = vec!["text/*".to_owned()];
+    phone.open(FILES);
+    phone.rest();
+    // Documents, and the first text in it.
+    for at in [(200.0, 268.0), (200.0, 286.0)] {
+        phone.tap(at);
+        phone.frames(4);
+        phone.rest();
+    }
+    let text = phone.shell.stage.text(FILES);
+    assert!(text.starts_with("/home/Documents/"), "{text}");
+    for at in [(WIDTH - 36.0, 109.0), (200.0, 217.0)] {
+        assert_eq!(phone.showing(), "Files");
+        log(&mut phone);
+        phone.tap(at);
+        phone.frames(4);
+        phone.rest();
+    }
+    assert_eq!(phone.showing(), "Android");
+    let log = log(&mut phone);
+    let [
+        AndroidCommand::Open { slot: 0, path, .. },
+        AndroidCommand::Start { .. },
+        ..,
+    ] = &log[..]
+    else {
+        panic!("{log:?}");
+    };
+    assert!(path.starts_with("/home/Documents"), "{path:?}");
 }
 
 #[test]

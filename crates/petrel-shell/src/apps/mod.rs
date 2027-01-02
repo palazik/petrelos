@@ -15,6 +15,7 @@ mod glide;
 pub(crate) mod line;
 mod monitor;
 pub(crate) mod notes;
+mod opens;
 mod package;
 mod reader;
 mod rows;

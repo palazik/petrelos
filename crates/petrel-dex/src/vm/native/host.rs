@@ -84,6 +84,10 @@ fn world(name: &str) -> Option<Native> {
                     vm.host.typed = key;
                     (11, 0., 0.)
                 }
+                Event::Opens(words) => {
+                    vm.host.typed = words;
+                    (13, 0., 0.)
+                }
                 Event::Given(id) => {
                     vm.host.typed = id.map_or(String::new(), |id| id.to_string());
                     (12, 0., 0.)
@@ -283,6 +287,7 @@ fn world(name: &str) -> Option<Native> {
                 // Whether there is a way to the internet.
                 3 => u8::from(vm.host.online).to_string(),
                 4 => u8::from(vm.host.has_clip).to_string(),
+                5 => vm.host.opens.clone(),
                 _ => info.main_activity.clone(),
             };
             vm.string(&text)
