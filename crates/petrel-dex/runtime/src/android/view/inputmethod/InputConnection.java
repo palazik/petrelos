@@ -47,6 +47,8 @@ public interface InputConnection {
     default boolean performSpellCheck() { return false; }
     boolean performPrivateCommand(String action, Bundle data);
     boolean requestCursorUpdates(int mode);
+    default void performHandwritingGesture(HandwritingGesture gesture, java.util.concurrent.Executor on, java.util.function.IntConsumer result) { if (result != null && on != null) on.execute(() -> result.accept(HANDWRITING_GESTURE_RESULT_UNSUPPORTED)); }
+    default boolean previewHandwritingGesture(PreviewableHandwritingGesture gesture, android.os.CancellationSignal stop) { return false; }
     default boolean requestCursorUpdates(int mode, int filter) { return filter == 0 && requestCursorUpdates(mode); }
     Handler getHandler();
     void closeConnection();

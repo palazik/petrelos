@@ -67,6 +67,10 @@ public class AudioManager {
     public void unloadSoundEffects() {}
     public void registerMediaButtonEventReceiver(ComponentName one) {}
     public void unregisterMediaButtonEventReceiver(ComponentName one) {}
+    public void registerMediaButtonEventReceiver(android.app.PendingIntent one) {}
+    public void unregisterMediaButtonEventReceiver(android.app.PendingIntent one) {}
+    public void registerRemoteControlClient(RemoteControlClient one) {}
+    public void unregisterRemoteControlClient(RemoteControlClient one) {}
 
     public int requestAudioFocus(OnAudioFocusChangeListener one, int stream, int gain) {
         OnAudioFocusChangeListener old = holder;
