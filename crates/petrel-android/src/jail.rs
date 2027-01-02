@@ -18,7 +18,7 @@ use rustix::{fs, io, process};
 
 /// The user that owns nothing.
 const NOBODY: u32 = 65534;
-/// An app's code, its pictures and its 64 MB of memory, several times over.
+/// An app's code, its pictures and its 192 MB of memory, several times over.
 const MEMORY: u64 = 1 << 30;
 /// The same with libraries, which have memory of their own and a stack for each thread.
 const MEMORY_WITH_LIBRARIES: u64 = 4 << 30;

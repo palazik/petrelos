@@ -7,7 +7,7 @@ use path::{Matrix, Part, Path};
 use tape::{Cast, Effect, Op, Room, Shared, Thing, What, look};
 
 /// The largest picture that an app may make, in pixels.
-const MOST: i64 = 8 << 20;
+const MOST: i64 = 32 << 20;
 
 pub(super) fn find(name: &str) -> Option<Native> {
     path_native(name)
@@ -429,7 +429,8 @@ fn picture_native(name: &str) -> Option<Native> {
                 return refuse("width and height must be > 0");
             }
             if a[0] * a[1] > MOST {
-                return raise("java/lang/OutOfMemoryError", "a bitmap that is too large");
+                let text = format!("a bitmap of {} x {} is too large", a[0], a[1]);
+                return raise("java/lang/OutOfMemoryError", &text);
             }
             let size = (a[0] * a[1]) as usize * 4;
             vm.charge(size)?;

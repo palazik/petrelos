@@ -130,7 +130,8 @@ public final class ViewRoot implements ViewParent {
     }
 
     public void forget(View view) { again.remove(view); }
-    public int visibility() { return attached ? view.getVisibility() : View.GONE; }
+    /** An app that nobody sees hides its window, and on Android its views are told that it is gone. */
+    public int visibility() { return attached && view.getVisibility() == View.VISIBLE ? View.VISIBLE : View.GONE; }
 
     // ---- A frame
 

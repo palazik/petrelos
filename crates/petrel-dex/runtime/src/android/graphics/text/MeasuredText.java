@@ -122,4 +122,5 @@ public class MeasuredText {
             return new MeasuredText(text, runs, widths);
         }
     }
+    public char[] petrelText() { return text; }
 }

@@ -20,6 +20,9 @@ public class StatusBarNotification {
     public String getPackageName() { return pack; }
     public int getId() { return id; }
     public String getTag() { return tag; }
+    public android.os.UserHandle getUser() { return android.os.Process.myUserHandle(); }
+    public boolean isGroup() { return notification.getGroup() != null; }
+    public String getGroupKey() { return isGroup() ? "0|" + pack + "|g:" + notification.getGroup() : getKey(); }
     public String getKey() { return "0|" + pack + "|" + id + "|" + tag; }
     public long getPostTime() { return time; }
     public Notification getNotification() { return notification; }

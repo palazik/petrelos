@@ -618,6 +618,13 @@ public abstract class ViewGroup extends View implements ViewParent, ViewManager 
         for (int i = 0; i < count; i++) children[i].dispatchVisibilityChanged(changed, visibility);
     }
 
+    boolean petrelAggregated(boolean on) {
+        on = super.petrelAggregated(on);
+        for (int i = 0; i < count; i++) if (children[i].getVisibility() == VISIBLE) children[i].petrelAggregated(on);
+        return on;
+    }
+
+    @Override
     public void dispatchWindowVisibilityChanged(int visibility) {
         super.dispatchWindowVisibilityChanged(visibility);
         for (int i = 0; i < count; i++) children[i].dispatchWindowVisibilityChanged(visibility);

@@ -556,7 +556,18 @@ public class View implements Drawable.Callback, KeyEvent.Callback, Accessibility
         if (old == GONE || visibility == GONE) requestLayout();
         invalidate();
         if (parent instanceof View) ((View) parent).invalidate();
-        if (root != null) dispatchVisibilityChanged(this, visibility);
+        if (root == null) return;
+        dispatchVisibilityChanged(this, visibility);
+        boolean window = root.view == this;
+        if (window) dispatchWindowVisibilityChanged(root.visibility());
+        if (window || root.visibility() == VISIBLE && (!(parent instanceof View) || ((View) parent).isShown())) petrelAggregated(visibility == VISIBLE);
+    }
+
+    /** Tells it and what is in it whether all of this can be seen. Who is hidden anyway only hears of the bad news. */
+    boolean petrelAggregated(boolean on) {
+        boolean self = visibility == VISIBLE;
+        if (self || !on) onVisibilityAggregated(on);
+        return self && on;
     }
 
     protected void dispatchVisibilityChanged(View changed, int visibility) { onVisibilityChanged(changed, visibility); }
@@ -1844,14 +1855,20 @@ public class View implements Drawable.Callback, KeyEvent.Callback, Accessibility
         onAttachedToWindow();
         if (more != null && more.attach != null) for (Object one : more.attach.toArray()) ((OnAttachStateChangeListener) one).onViewAttachedToWindow(this);
         int seen = root.visibility();
-        if (seen != GONE) onWindowVisibilityChanged(seen);
         onVisibilityChanged(this, visibility);
+        if (seen != GONE) {
+            onWindowVisibilityChanged(seen);
+            if (isShown()) onVisibilityAggregated(true);
+        }
         if (is(STATES_STALE)) refreshDrawableState();
     }
 
     void dispatchDetachedFromWindow() {
         if (root == null) return;
-        onWindowVisibilityChanged(GONE);
+        if (root.visibility() != GONE) {
+            onWindowVisibilityChanged(GONE);
+            if (isShown()) onVisibilityAggregated(false);
+        }
         onDetachedFromWindow();
         if (more != null && more.attach != null) for (Object one : more.attach.toArray()) ((OnAttachStateChangeListener) one).onViewDetachedFromWindow(this);
         flags &= ~(PRESSED | PREPRESSED | LAID_OUT);
@@ -2573,4 +2590,16 @@ public class View implements Drawable.Callback, KeyEvent.Callback, Accessibility
         String name = id == NO_ID ? null : petrel.Host.resourceName(id);
         return getClass().getName() + "{" + Integer.toHexString(System.identityHashCode(this)) + " " + left + "," + top + "-" + right + "," + bottom + (name == null ? "" : " " + name) + "}";
     }
+    /** Nothing here translates, so what an app would show then is never asked for. */
+    private android.view.translation.ViewTranslationCallback translator;
+    public void setViewTranslationCallback(android.view.translation.ViewTranslationCallback one) { translator = one; }
+    public void clearViewTranslationCallback() { translator = null; }
+    public android.view.translation.ViewTranslationCallback getViewTranslationCallback() { return translator; }
+    public boolean isShowingLayoutBounds() { return false; }
+    /** The screen always goes as fast as it can while something moves. */
+    public void setRequestedFrameRate(float rate) {}
+    private int sensitive;
+    public void setContentSensitivity(int how) { sensitive = how; }
+    public int getContentSensitivity() { return sensitive; }
+    public boolean isContentSensitive() { return sensitive == 1; }
 }

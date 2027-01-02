@@ -76,4 +76,5 @@ public class Surface implements Parcelable {
     public void setFrameRate(float rate, int how) {}
     public int describeContents() { return 0; }
     public void writeToParcel(Parcel out, int flags) {}
+    synchronized int[] petrelSize() { return new int[] {width, height}; }
 }

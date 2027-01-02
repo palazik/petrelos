@@ -146,6 +146,7 @@ struct Known {
     string: Id,
     /// Where a throwable keeps its message and the way that led to it.
     message: usize,
+    cause: usize,
     trace: usize,
 }
 
@@ -230,6 +231,7 @@ impl Vm {
             Ok::<_, Stop>(vm.classes[class as usize].fields[i].slot as usize)
         };
         self.known.message = slot(self, "message", "Ljava/lang/String;")?;
+        self.known.cause = slot(self, "cause", "Ljava/lang/Throwable;")?;
         self.known.trace = slot(self, "trace", "[I")?;
         Ok(())
     }
@@ -251,8 +253,26 @@ impl Vm {
         }
     }
 
-    /// What an exception says.
+    /// What an exception says, and what it came from. If something was missing, only that counts.
     fn described(&self, id: i64) -> String {
+        let (mut all, mut at) = (self.said(id), id);
+        for _ in 0..8 {
+            at = match self.field(at, self.known.cause) {
+                Ok(next) if next != 0 && next != at => next,
+                _ => break,
+            };
+            let text = self.said(at);
+            if text.ends_with("is not supported") || text.starts_with("This needs") {
+                return text;
+            }
+            if !all.contains(&text) {
+                all = format!("{all}, because of {text}");
+            }
+        }
+        all
+    }
+
+    fn said(&self, id: i64) -> String {
         let Ok(o) = self.obj(id) else {
             return BAD.into();
         };

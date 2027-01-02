@@ -489,4 +489,18 @@ public class Canvas {
     }
 
     public void drawPatch(NinePatch patch, Rect to, Paint paint) { patch.draw(this, to, paint); }
+    /** A sign's number is the code of its letter, see `PositionedGlyphs`. */
+    public void drawGlyphs(int[] signs, int firstSign, float[] places, int firstPlace, int count, android.graphics.fonts.Font font, Paint paint) {
+        Paint with = new Paint(paint);
+        android.graphics.fonts.FontStyle style = font.getStyle();
+        boolean bold = style.getWeight() >= 600, slant = style.getSlant() != 0;
+        with.setTypeface(Typeface.defaultFromStyle((bold ? Typeface.BOLD : 0) | (slant ? Typeface.ITALIC : 0)));
+        with.setTextAlign(Paint.Align.LEFT);
+        for (int i = 0; i < count; i++) drawText(new String(Character.toChars(signs[firstSign + i])), places[firstPlace + 2 * i], places[firstPlace + 2 * i + 1], with);
+    }
+
+    public void drawTextRun(android.graphics.text.MeasuredText text, int start, int end, int from, int to, float x, float y, boolean rtl, Paint paint) {
+        char[] all = text.petrelText();
+        drawTextRun(all, start, end - start, from, to - from, x, y, rtl, paint);
+    }
 }

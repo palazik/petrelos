@@ -3,7 +3,7 @@
 use super::*;
 
 /// All that an app may have in its memory, in bytes.
-pub(super) const LIMIT: usize = 64 << 20;
+pub(super) const LIMIT: usize = 192 << 20;
 /// What an object costs by itself.
 const EACH: usize = 48;
 

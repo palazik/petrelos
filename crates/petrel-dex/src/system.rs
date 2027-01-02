@@ -77,6 +77,9 @@ const COLORS: &[(u32, u32)] = &[
     (0x001b, 0xff00ddff),
 ];
 
+/// What is behind everything, in light and in dark. Apps ask for it as a resource.
+const BEHIND: [u32; 2] = [0xfffafafa, 0xff151618];
+
 const TEXTS: &[(u32, &str)] = &[
     (0x00, "Cancel"),
     (0x01, "Copy"),
@@ -102,6 +105,9 @@ pub(crate) fn entry(id: u32) -> Option<(&'static Value, u32)> {
         let mut map = HashMap::new();
         for &(id, value) in COLORS {
             map.insert(0x0106_0000 | id, color(value));
+        }
+        for (i, value) in BEHIND.into_iter().enumerate() {
+            map.insert(0x0106_ff00 | i as u32, color(value));
         }
         for &(id, value) in TEXTS {
             map.insert(0x0104_0000 | id, text(value));
@@ -182,7 +188,6 @@ const THEMES: &[(u32, u8)] = &[
 #[rustfmt::skip]
 const LOOKS: &[(u32, u32, u32)] = &[
     (0x0030, 0xff1d2024, 0xffe8eaee), // colorForeground
-    (0x0031, 0xfffafafa, 0xff151618), // colorBackground
     (0x04e2, 0xffffffff, 0xff24272c), // colorBackgroundFloating
     (0x0036, 0xff1d2024, 0xffe8eaee), // textColorPrimary
     (0x0037, 0xff1d2024, 0xffe8eaee), // and where it is never faint
@@ -313,6 +318,8 @@ fn theme(flags: u8) -> Bag {
         }
         set(id, color(if light { in_light } else { in_dark }));
     }
+    let behind = 0x0106_ff00 | u32::from(!light);
+    set(0x0031, Value::new(kind::REFERENCE, behind)); // colorBackground
     if flags & DARK_BAR != 0 {
         set(0x0433, color(0xff23272e));
         set(0x0434, color(0xff15171b));
@@ -580,8 +587,9 @@ pub(crate) fn bag(id: u32) -> Option<&'static Bag> {
 #[test]
 fn themes_are_light_or_dark() {
     let look = |id: u32, attr: u32| bag(id).unwrap().items[&attr].data;
-    assert_eq!(look(0x0103_0237, 0x0101_0031), 0xfffafafa);
-    assert_eq!(look(0x0103_0224, 0x0101_0031), 0xff151618);
+    let behind = |id: u32| entry(look(id, 0x0101_0031)).unwrap().0.data;
+    assert_eq!(behind(0x0103_0237), 0xfffafafa);
+    assert_eq!(behind(0x0103_0224), 0xff151618);
     assert_eq!(look(0x0103_0241, 0x0101_0056), u32::MAX);
     assert!(bag(0x0103_ffff).is_none() && bag(0x7f03_0237).is_none());
     assert_eq!(entry(0x0104_000a).unwrap().0.text(), "OK");

@@ -48,7 +48,7 @@ An app has 8.3 ms for a frame at 120 Hz. Scrolling and playing in nine of the ap
 
 ## Limits
 
-An app gets 64 MiB of memory, 64 threads, and a number of steps for each event that the host sets (`App::set_step_budget`). Signatures of `.apk` files are not checked.
+An app gets 192 MiB of memory, 64 threads, and a number of steps for each event that the host sets (`App::set_step_budget`). Signatures of `.apk` files are not checked.
 
 Known differences: the last digit of `Random.nextGaussian`, and a file that the user has chosen has to be chosen again after the app was closed.
 

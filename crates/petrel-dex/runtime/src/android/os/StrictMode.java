@@ -30,6 +30,9 @@ public final class StrictMode {
             public Builder(VmPolicy policy) {}
 
             public Builder detectAll() { return this; }
+            public Builder detectImplicitDirectBoot() { return this; }
+            public Builder detectUnsafeIntentLaunch() { return this; }
+            public Builder permitUnsafeIntentLaunch() { return this; }
             public Builder penaltyLog() { return this; }
             public Builder penaltyDeath() { return this; }
             public VmPolicy build() { return LAX; }
