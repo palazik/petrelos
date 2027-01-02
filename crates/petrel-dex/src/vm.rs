@@ -21,6 +21,7 @@ mod path;
 mod raster;
 mod regex;
 mod run;
+mod tape;
 mod threads;
 
 use class::{Class, Id, Method, Ready, Shape, flag};

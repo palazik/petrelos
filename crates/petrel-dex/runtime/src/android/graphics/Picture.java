@@ -20,12 +20,15 @@ public class Picture {
     public Canvas beginRecording(int width, int height) {
         this.width = width;
         this.height = height;
-        peer = Draw.onScreen(width, height);
+        peer = Draw.tape(width, height);
         return Canvas.petrelOn(peer, width, height);
     }
 
     public void endRecording() {}
     public int getWidth() { return width; }
     public int getHeight() { return height; }
-    public void draw(Canvas canvas) { if (peer != null) Draw.play(canvas.petrel, peer); }
+    public void draw(Canvas canvas) {
+        RenderNode.petrelSettle();
+        if (peer != null) Draw.play(canvas.petrel, peer);
+    }
 }

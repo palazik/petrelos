@@ -204,9 +204,9 @@ public final class ViewRoot implements ViewParent {
         if ((params.flags & WindowManager.LayoutParams.FLAG_DIM_BEHIND) != 0) canvas.drawColor(Math.round(Math.min(0.6f, params.dimAmount) * t * 255) << 24);
         int count = canvas.save();
         canvas.translate(x, y);
-        if (params.alpha < 1) canvas.saveLayerAlpha(null, Math.round(params.alpha * 255));
+        if (params.alpha < 1) canvas.petrelFade(params.alpha);
         if (t < 1) {
-            canvas.saveLayerAlpha(null, Math.round(t * 255));
+            canvas.petrelFade(t);
             if (isSmall()) canvas.scale(0.92f + 0.08f * t, 0.92f + 0.08f * t, width / 2f, isPanel() ? 0 : height / 2f);
             else canvas.translate(0, (1 - t) * 0.06f * height);
         }

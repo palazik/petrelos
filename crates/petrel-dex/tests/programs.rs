@@ -80,3 +80,12 @@ fn shapes_are_drawn_and_files_are_kept() {
     assert_eq!((*x, *w, *color), (5., 50., 0xff0000ff));
     assert_eq!((text.as_str(), picture.width), ("Hello", 40));
 }
+
+#[test]
+fn layers_and_tapes_look_like_what_was_drawn() {
+    assert_eq!(
+        said(include_bytes!("apps/Layers.apk")),
+        "picture true\nnode true\nnested true\nmoved later 0 ff2060c0\nfaint 802060c0\nwide ff2060c0 ff30a040\n\
+         ring ffffe0a0 ff8020a0 ffffe0a0\nblurred true\nitself 0\nasks Rect(0, 0 - 10, 10) 2 true"
+    );
+}

@@ -3,6 +3,7 @@
 //! are pixels. What the list cannot say is drawn on a picture, which then goes into the list.
 use super::path::{Matrix, Part, Path, Pen, Point, stroke};
 use super::raster::{Box4, Filter, Ink, Lay, Mask, OVER, cut, lay, outer};
+use super::tape::Op;
 use super::*;
 use crate::{Draw, picture_id};
 use std::hash::{DefaultHasher, Hash, Hasher};
@@ -11,10 +12,28 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 const MOST: usize = 8 << 20;
 /// Pictures of shapes that are kept from one frame to the next, in bytes.
 const KEPT: usize = 24 << 20;
+/// How many things one tape may hold.
+const MANY: usize = 200_000;
+/// How often a canvas may be saved.
+const DEEP: usize = 4096;
 
 pub(super) enum Target {
     List,
     Bitmap(i64),
+    /// Nothing is drawn, only remembered.
+    Tape,
+}
+
+/// What is drawn between `saveLayer` and its `restore`.
+pub(super) struct Layer {
+    pub ops: Vec<Op>,
+    pub paint: Arc<Paint>,
+    /// What it covers, in pixels.
+    pub area: [f32; 4],
+    /// How often was saved when it began.
+    depth: usize,
+    /// Leads from the canvas to where the layer began.
+    back: Matrix,
 }
 
 #[derive(Clone)]
@@ -31,6 +50,9 @@ pub(super) struct Canvas {
     state: State,
     stack: Vec<State>,
     pub list: Vec<Draw>,
+    /// What a tape has collected.
+    pub ops: Arc<Vec<Op>>,
+    layer: Option<Box<Layer>>,
     /// The box that the list is cut to right now.
     cut: Option<Box4>,
     bytes: usize,
@@ -44,18 +66,19 @@ pub(super) struct Kept {
 }
 
 /// What `android.graphics.Paint` says. Java keeps it in an array, in this order.
-struct Paint {
-    color: u32,
-    style: i32,
-    pen: Pen,
-    size: f32,
-    flags: i32,
-    align: i32,
-    mode: i32,
-    stretch: f32,
-    spacing: f32,
-    filter: Option<Filter>,
-    ink: Option<Ink>,
+#[derive(Clone)]
+pub(super) struct Paint {
+    pub color: u32,
+    pub style: i32,
+    pub pen: Pen,
+    pub size: f32,
+    pub flags: i32,
+    pub align: i32,
+    pub mode: i32,
+    pub stretch: f32,
+    pub spacing: f32,
+    pub filter: Option<Filter>,
+    pub ink: Option<Ink>,
 }
 
 const BOLD: i32 = 1;
@@ -88,6 +111,8 @@ impl Canvas {
             },
             stack: vec![],
             list: vec![],
+            ops: Arc::default(),
+            layer: None,
             cut: None,
             bytes: 0,
             size,
@@ -95,20 +120,108 @@ impl Canvas {
     }
 
     pub fn size(&self) -> usize {
-        self.list.capacity() * size_of::<Draw>() + self.stack.len() * size_of::<State>()
+        self.list.capacity() * size_of::<Draw>()
+            + self.stack.len() * size_of::<State>()
+            + self.ops.capacity() * size_of::<Op>()
+    }
+
+    /// Whether things are kept and not drawn right now.
+    pub fn remembers(&self) -> bool {
+        self.layer.is_some() || matches!(self.target, Target::Tape)
+    }
+
+    pub fn record(&mut self, op: impl FnOnce() -> Op) {
+        let ops = match &mut self.layer {
+            Some(layer) => &mut layer.ops,
+            None if matches!(self.target, Target::Tape) => Arc::make_mut(&mut self.ops),
+            None => return,
+        };
+        if ops.len() < MANY {
+            ops.push(op());
+        }
+    }
+
+    /// Forgets what a tape has drawn so far, because something hides all of it.
+    pub fn hide(&mut self, paint: &Paint) {
+        let whole = self.state.clip == [0, 0, self.size.0, self.size.1];
+        let hides = paint.mode == 1 || paint.mode == 3 && paint.color >> 24 == 255;
+        if matches!(self.target, Target::Tape) && whole && hides && self.state.alpha >= 1. {
+            let all = self.ops.iter().all(|op| !matches!(op, Op::Layer(..)));
+            if all {
+                Arc::make_mut(&mut self.ops)
+                    .retain(|op| !matches!(op, Op::Draw(_) | Op::Play(_) | Op::Node(_)));
+            }
+        }
+    }
+
+    /// Begins a layer, which lasts until this is restored.
+    pub fn save_layer(&mut self, area: Option<[f32; 4]>, paint: &Arc<Paint>) {
+        if self.remembers() {
+            self.keep_state();
+            self.record(|| Op::Layer(area, paint.clone()));
+            if let Some(area) = area {
+                self.narrow(self.state.m.bounds(area));
+            }
+            return;
+        }
+        let back = self.state.m.inverse().unwrap_or(Matrix::ONE);
+        let reach = self.reach();
+        let area = area.map_or(reach, |area| {
+            let on = self.state.m.bounds(area);
+            [0, 1, 2, 3].map(|i| {
+                if i < 2 {
+                    on[i].max(reach[i])
+                } else {
+                    on[i].min(reach[i])
+                }
+            })
+        });
+        self.keep_state();
+        self.layer = Some(Box::new(Layer {
+            ops: vec![],
+            paint: paint.clone(),
+            area,
+            depth: self.stack.len(),
+            back,
+        }));
+    }
+
+    /// The layer that ends when this is restored now.
+    pub fn end_layer(&mut self) -> Option<Box<Layer>> {
+        if self.layer.as_ref()?.depth != self.stack.len() {
+            return None;
+        }
+        let layer = self.layer.take();
+        self.state = self.stack.pop()?;
+        layer
+    }
+
+    /// What can be drawn on, in pixels.
+    pub fn reach(&self) -> [f32; 4] {
+        self.state.clip.map(|v| v as f32)
+    }
+
+    fn narrow(&mut self, area: [f32; 4]) {
+        let [l, t, r, b] = area.map(|v| v.clamp(-1e6, 1e6).round() as i32);
+        self.state.clip = cut(self.state.clip, [l, t, r, b]);
+    }
+
+    fn keep_state(&mut self) {
+        if self.stack.len() < DEEP {
+            self.stack.push(self.state.clone());
+        }
     }
 
     pub fn bitmap(&self) -> i64 {
         match self.target {
             Target::Bitmap(id) => id,
-            Target::List => 0,
+            Target::List | Target::Tape => 0,
         }
     }
 
     pub fn save(&mut self) -> i64 {
-        if self.stack.len() < 4096 {
-            self.stack.push(self.state.clone());
-        }
+        self.record(|| Op::Save);
+        self.keep_state();
         self.stack.len() as i64
     }
 
@@ -117,6 +230,7 @@ impl Canvas {
         let was = old.is_some();
         if let Some(old) = old {
             self.state = old;
+            self.record(|| Op::Restore);
         }
         was
     }
@@ -127,10 +241,13 @@ impl Canvas {
     }
 
     pub fn concat(&mut self, m: &Matrix) {
+        self.record(|| Op::Concat(*m));
         self.state.m = self.state.m.with(m);
     }
 
     pub fn set_matrix(&mut self, m: Matrix) {
+        let back = self.layer.as_ref().map_or(Matrix::ONE, |layer| layer.back);
+        self.record(|| Op::Matrix(back.with(&m)));
         self.state.m = m;
     }
 
@@ -139,25 +256,42 @@ impl Canvas {
     }
 
     pub fn fade(&mut self, alpha: f32) {
+        self.record(|| Op::Fade(alpha));
         self.state.alpha *= alpha.clamp(0., 1.);
     }
 
     /// Cuts what follows to a box. False if nothing is left.
     pub fn clip(&mut self, area: [f32; 4]) -> bool {
         let m = self.state.m;
+        if self.remembers() {
+            self.record(|| Op::Clip(area));
+            self.narrow(m.bounds(area));
+            return self.has_room();
+        }
         if m.0[1].abs() + m.0[3].abs() > 1e-4 {
             let mut path = Path::default();
             path.rect(area, false);
             return self.clip_path(&path, false);
         }
-        let [l, t, r, b] = m.bounds(area).map(|v| v.clamp(-1e6, 1e6).round() as i32);
-        self.state.clip = cut(self.state.clip, [l, t, r, b]);
+        self.narrow(m.bounds(area));
+        self.has_room()
+    }
+
+    fn has_room(&self) -> bool {
         let [l, t, r, b] = self.state.clip;
         r > l && b > t
     }
 
     /// Cuts what follows to a shape, or to everything else.
     pub fn clip_path(&mut self, path: &Path, outside: bool) -> bool {
+        if self.remembers() {
+            self.record(|| Op::ClipPath(Arc::new(path.clone()), outside));
+            if !outside {
+                let [l, t, r, b] = self.state.m.bounds(path.bounds());
+                self.narrow([l.floor(), t.floor(), r.ceil(), b.ceil()]);
+            }
+            return self.has_room();
+        }
         let shapes = closed(path, &self.state.m);
         let mut mask = Mask::of(&shapes, path.even, self.state.clip);
         if outside {
@@ -182,8 +316,7 @@ impl Canvas {
         self.state.clip = cut(self.state.clip, mask.area());
         // A box needs no mask.
         self.state.mask = mask.cover.iter().any(|&c| c != 255).then(|| Arc::new(mask));
-        let [l, t, r, b] = self.state.clip;
-        r > l && b > t
+        self.has_room()
     }
 
     /// The box that can be drawn on, in the coordinates of now.
@@ -266,7 +399,7 @@ impl Vm {
     }
 
     /// Reads a paint. `more` has what most paints do not: a shader, its picture, and a colour matrix.
-    fn paint(&self, spec: i64, more: i64) -> Out<Paint> {
+    pub(super) fn paint(&self, spec: i64, more: i64) -> Out<Paint> {
         let p = self.numbers(spec)?;
         if p.len() < 15 {
             return Err(BAD.into());
@@ -519,12 +652,11 @@ impl Vm {
         Ok(())
     }
 
-    pub(super) fn draw_path(&mut self, id: i64, path: &Path, spec: i64, more: i64) -> Out<()> {
-        let paint = self.paint(spec, more)?;
+    pub(super) fn draw_path(&mut self, id: i64, path: &Path, paint: &Paint) -> Out<()> {
         self.spent += path.parts.len() as u64 * 4;
         let m = self.canvas(id)?.matrix();
         if paint.style != 1 {
-            self.lay_shapes(id, &closed(path, &m), path.even, &paint, false)?;
+            self.lay_shapes(id, &closed(path, &m), path.even, paint, false)?;
         }
         if paint.style == 0 {
             return Ok(());
@@ -537,20 +669,20 @@ impl Vm {
             .parts
             .iter()
             .all(|p| matches!(p, Part::Move(_) | Part::Line(_) | Part::Close));
-        if straight && canvas.is_plain(&paint) && width < 2. * canvas.density && count <= 200 {
+        if straight && canvas.is_plain(paint) && width < 2. * canvas.density && count <= 200 {
             for (line, closed) in &lines {
                 let ends = line
                     .iter()
                     .zip(line[1..].iter().chain(closed.then_some(&line[0])));
                 for (a, b) in ends {
-                    self.list_line(id, *a, *b, width, &paint)?;
+                    self.list_line(id, *a, *b, width, paint)?;
                 }
             }
             return Ok(());
         }
         let pen = Pen { width, ..paint.pen };
         self.spent += count as u64 * 8;
-        self.lay_shapes(id, &stroke(&lines, &pen), false, &paint, false)
+        self.lay_shapes(id, &stroke(&lines, &pen), false, paint, false)
     }
 
     /// A line between two places on the screen.
@@ -569,14 +701,13 @@ impl Vm {
         Ok(())
     }
 
-    pub(super) fn draw_line(&mut self, id: i64, p: [f32; 4], spec: i64, more: i64) -> Out<()> {
-        let paint = self.paint(spec, more)?;
+    pub(super) fn draw_line(&mut self, id: i64, p: [f32; 4], paint: &Paint) -> Out<()> {
         let canvas = self.canvas(id)?;
         let m = canvas.matrix();
         let (a, b) = (m.map((p[0], p[1])), m.map((p[2], p[3])));
         let width = (paint.pen.width * m.scale()).max(1.);
         let upright = a.0 == b.0 || a.1 == b.1;
-        if canvas.is_plain(&paint) && upright && paint.pen.cap != 1 {
+        if canvas.is_plain(paint) && upright && paint.pen.cap != 1 {
             // A box has sharper ends than a line.
             let more = if paint.pen.cap == 2 { width / 2. } else { 0. };
             let (x, y) = (a.0.min(b.0), a.1.min(b.1));
@@ -587,16 +718,16 @@ impl Vm {
             } else {
                 [x - half, y - more, x2 + half, y2 + more]
             };
-            let color = filtered(faint(paint.color, canvas.state.alpha), &paint);
+            let color = filtered(faint(paint.color, canvas.state.alpha), paint);
             canvas.push_rect(area, 0., color);
             return Ok(());
         }
-        if canvas.is_plain(&paint) {
-            return self.list_line(id, a, b, width, &paint);
+        if canvas.is_plain(paint) {
+            return self.list_line(id, a, b, width, paint);
         }
         let pen = Pen { width, ..paint.pen };
         let shapes = stroke(&[(vec![a, b], false)], &pen);
-        self.lay_shapes(id, &shapes, false, &paint, false)
+        self.lay_shapes(id, &shapes, false, paint, false)
     }
 
     /// A box with round corners, or an ellipse if the radii are as large as that.
@@ -605,17 +736,15 @@ impl Vm {
         id: i64,
         area: [f32; 4],
         radii: (f32, f32),
-        spec: i64,
-        more: i64,
+        paint: &Paint,
     ) -> Out<()> {
-        let paint = self.paint(spec, more)?;
         let canvas = self.canvas(id)?;
         let m = canvas.matrix();
         let [l, t, r, b] = area;
         let (rx, ry) = (radii.0.min((r - l) / 2.), radii.1.min((b - t) / 2.));
         let even = (rx * m.0[0] - ry * m.0[4]).abs() < 0.6;
-        if canvas.is_plain(&paint) && even {
-            let color = filtered(faint(paint.color, canvas.state.alpha), &paint);
+        if canvas.is_plain(paint) && even {
+            let color = filtered(faint(paint.color, canvas.state.alpha), paint);
             let on = m.bounds(area);
             let radius = rx * m.0[0];
             if paint.style != 1 {
@@ -635,9 +764,9 @@ impl Vm {
         }
         if paint.style == 0 && paint.flags & 64 == 0 && rx <= 0. && m.is_straight() {
             let shapes = closed(&path, &m);
-            return self.lay_shapes(id, &shapes, false, &paint, true);
+            return self.lay_shapes(id, &shapes, false, paint, true);
         }
-        self.draw_path(id, &path, spec, more)
+        self.draw_path(id, &path, paint)
     }
 
     pub(super) fn draw_color(&mut self, id: i64, color: u32, mode: i32) -> Out<()> {
@@ -676,24 +805,21 @@ impl Vm {
     pub(super) fn draw_picture(
         &mut self,
         id: i64,
-        picture: i64,
+        picture: &Picture,
         from: [f32; 4],
         to: [f32; 4],
-        spec: i64,
-        more: i64,
+        paint: &Paint,
     ) -> Out<()> {
-        let mut paint = match spec {
-            0 => Paint::default(),
-            _ => self.paint(spec, more)?,
-        };
-        let picture = self.picture(picture)?.clone();
         let (pw, ph) = (picture.width as f32, picture.height as f32);
         let (fw, fh) = (from[2] - from[0], from[3] - from[1]);
         let (tw, th) = (to[2] - to[0], to[3] - to[1]);
         if fw <= 0. || fh <= 0. || tw <= 0. || th <= 0. {
             return Ok(());
         }
-        paint.ink = None;
+        let mut paint = Paint {
+            ink: None,
+            ..paint.clone()
+        };
         let alpha = (paint.color >> 24) as f32 / 255.;
         let canvas = self.canvas(id)?;
         if canvas.is_plain(&paint) {
@@ -702,7 +828,7 @@ impl Vm {
             if alpha < 0.002 {
                 return Ok(());
             }
-            let picture = self.host.tinted(&picture, paint.filter.as_ref());
+            let picture = self.host.tinted(picture, paint.filter.as_ref());
             // The whole picture is drawn, and cut to the part that is wanted.
             let (kx, ky) = (tw / fw, th / fh);
             let whole = [
@@ -719,6 +845,11 @@ impl Vm {
             }
             let [x, y, r, b] = m.bounds(whole).map(|v| v / density);
             let (w, h) = (r - x, b - y);
+            let [left, top, right, low] = canvas.reach().map(|v| v / density);
+            if x >= right || y >= low || r <= left || b <= top {
+                canvas.state.clip = before;
+                return Ok(());
+            }
             canvas.push(Draw::Picture {
                 x,
                 y,
@@ -736,7 +867,7 @@ impl Vm {
         // Pixels that stay as large as they are need no mixing.
         let same = (m.0[0] * kx - 1.).abs() < 1e-3 && (m.0[4] * ky - 1.).abs() < 1e-3;
         let smooth = paint.flags & SMOOTH != 0 && !(same && m.is_straight());
-        paint.ink = Some(Ink::Image(picture, place, [0, 0], smooth));
+        paint.ink = Some(Ink::Image(picture.clone(), place, [0, 0], smooth));
         let mut path = Path::default();
         path.rect(to, false);
         let shapes = closed(&path, &m);
@@ -758,35 +889,27 @@ impl Vm {
         plain * density * paint.stretch + spaces
     }
 
-    pub(super) fn draw_text(
-        &mut self,
-        id: i64,
-        text: &str,
-        at: Point,
-        spec: i64,
-        more: i64,
-    ) -> Out<()> {
-        let paint = self.paint(spec, more)?;
+    pub(super) fn draw_text(&mut self, id: i64, text: &str, at: Point, paint: &Paint) -> Out<()> {
         if text.is_empty() || paint.size < 0.5 {
             return Ok(());
         }
         self.spent += text.len() as u64 * 8;
-        let wide = self.wide(text, &paint);
+        let wide = self.wide(text, paint);
         let x = at.0 - wide * [0., 0.5, 1.][(paint.align.clamp(0, 2)) as usize];
         let y = at.1;
         for (flag, below) in [(UNDERLINE, 0.11), (STRIKE, -0.28)] {
             if paint.flags & flag != 0 {
                 let (top, high) = (y + below * paint.size, (paint.size / 18.).max(1.));
-                self.draw_box(id, [x, top, x + wide, top + high], (0., 0.), spec, more)?;
+                self.draw_box(id, [x, top, x + wide, top + high], (0., 0.), paint)?;
             }
         }
         let canvas = self.canvas(id)?;
         let m = canvas.matrix();
         let even = (m.0[0] - m.0[4]).abs() < 0.01 * m.0[0].abs();
         let plain = paint.flags & ITALIC == 0 && paint.style != 1 && paint.stretch == 1.;
-        if canvas.is_plain(&paint) && even && plain {
+        if canvas.is_plain(paint) && even && plain {
             let (k, (x, y)) = (1. / canvas.density, m.map((x, y)));
-            let color = filtered(faint(paint.color, canvas.state.alpha), &paint);
+            let color = filtered(faint(paint.color, canvas.state.alpha), paint);
             let size = paint.size * m.0[0] * k;
             let reach = (y - paint.size * m.0[4] * 1.3, y + paint.size * m.0[4] * 0.5);
             let clip = canvas.state.clip;
@@ -804,8 +927,8 @@ impl Vm {
             }
             return Ok(());
         }
-        let path = self.text_path(text, (x, y), &paint);
-        self.draw_path(id, &path, spec, more)
+        let path = self.text_path(text, (x, y), paint);
+        self.draw_path(id, &path, paint)
     }
 
     /// The outlines of letters.
@@ -845,85 +968,6 @@ impl Vm {
         let paint = self.paint(spec, 0)?;
         Ok(self.text_path(text, at, &paint))
     }
-
-    /// Puts what one canvas has collected on another one. False if that is turned, scaled, faint or has
-    /// a shape cut out of it: the list cannot say that, and nothing is drawn.
-    pub(super) fn play(&mut self, id: i64, list: &[Draw]) -> Out<bool> {
-        let canvas = self.canvas(id)?;
-        let [a, b, left, c, d, top] = canvas.state.m.0;
-        let plain = [a, b, c, d] == [1., 0., 0., 1.]
-            && matches!(canvas.target, Target::List)
-            && canvas.state.mask.is_none()
-            && canvas.state.alpha >= 1.;
-        if !plain {
-            return Ok(false);
-        }
-        let (dx, dy) = (left / canvas.density, top / canvas.density);
-        let clip = canvas.state.clip;
-        if list.is_empty() || clip[2] <= clip[0] || clip[3] <= clip[1] {
-            return Ok(true);
-        }
-        let seen = clip.map(|v| v as f32 / canvas.density);
-        let [x, y, r, b] = seen;
-        if canvas.cut != Some(clip) {
-            canvas.end_cut();
-            if clip != [0, 0, canvas.size.0, canvas.size.1] {
-                let (w, h) = (r - x, b - y);
-                canvas.list.push(Draw::Clip { x, y, w, h });
-                canvas.cut = Some(clip);
-            }
-        }
-        // How deep we are in a cut that is out of sight as a whole.
-        let mut hidden = 0;
-        for draw in list {
-            match draw {
-                Draw::Clip { .. } if hidden > 0 => hidden += 1,
-                Draw::Pop if hidden > 0 => hidden -= 1,
-                Draw::Pop => canvas.list.push(Draw::Pop),
-                _ if hidden > 0 => (),
-                _ if !is_seen(draw, dx, dy, seen) => {
-                    hidden += usize::from(matches!(draw, Draw::Clip { .. }));
-                }
-                _ => {
-                    canvas.bytes += 128;
-                    // A cut stays, so that its end still has one.
-                    if canvas.bytes < MOST || matches!(draw, Draw::Clip { .. }) {
-                        canvas.list.push(shifted(draw.clone(), dx, dy));
-                    }
-                }
-            }
-        }
-        Ok(true)
-    }
-}
-
-/// Whether a thing that is moved by `dx` and `dy` touches a box. Of a text only the height is known.
-fn is_seen(draw: &Draw, dx: f32, dy: f32, [l, t, r, b]: [f32; 4]) -> bool {
-    let (x, y, right, bottom) = match *draw {
-        Draw::Rect { x, y, w, h, .. }
-        | Draw::Outline { x, y, w, h, .. }
-        | Draw::Picture { x, y, w, h, .. }
-        | Draw::Clip { x, y, w, h } => (x, y, x + w, y + h),
-        Draw::Circle { x, y, radius, .. } => (x - radius, y - radius, x + radius, y + radius),
-        Draw::Line {
-            x,
-            y,
-            x2,
-            y2,
-            width,
-            ..
-        } => (
-            x.min(x2) - width,
-            y.min(y2) - width,
-            x.max(x2) + width,
-            y.max(y2) + width,
-        ),
-        Draw::Text {
-            x, baseline, size, ..
-        } => (x - size, baseline - 2. * size, f32::MAX, baseline + size),
-        Draw::Pop => return true,
-    };
-    right + dx > l && x + dx < r && bottom + dy > t && y + dy < b
 }
 
 /// An ink whose place is counted from another corner.
@@ -999,28 +1043,6 @@ fn filtered(color: u32, paint: &Paint) -> u32 {
     u32::from_be_bytes([a, r, g, b])
 }
 
-fn shifted(mut draw: Draw, dx: f32, dy: f32) -> Draw {
-    match &mut draw {
-        Draw::Rect { x, y, .. }
-        | Draw::Outline { x, y, .. }
-        | Draw::Picture { x, y, .. }
-        | Draw::Clip { x, y, .. }
-        | Draw::Circle { x, y, .. }
-        | Draw::Text { x, baseline: y, .. } => {
-            *x += dx;
-            *y += dy;
-        }
-        Draw::Line { x, y, x2, y2, .. } => {
-            *x += dx;
-            *y += dy;
-            *x2 += dx;
-            *y2 += dy;
-        }
-        Draw::Pop => (),
-    }
-    draw
-}
-
 impl Canvas {
     fn push_rect(&mut self, [l, t, r, b]: [f32; 4], radius: f32, color: u32) {
         let clip = self.state.clip;
@@ -1084,14 +1106,14 @@ impl Default for Paint {
 
 impl Host {
     /// A shape that was drawn in this or in the last frame.
-    fn kept(&mut self, key: u64) -> Option<Picture> {
+    pub(super) fn kept(&mut self, key: u64) -> Option<Picture> {
         let frame = self.frames;
         let kept = self.shapes.get_mut(&key)?;
         kept.used = frame;
         Some(kept.picture.clone())
     }
 
-    fn keep(&mut self, key: u64, picture: &Picture) {
+    pub(super) fn keep(&mut self, key: u64, picture: &Picture) {
         self.shape_bytes += picture.rgba.len();
         if self.shape_bytes > KEPT {
             let now = self.frames;

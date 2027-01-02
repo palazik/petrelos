@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package android.view;
 
+import android.graphics.Bitmap;
+import petrel.Draw;
 import android.graphics.Canvas;
 import android.graphics.Rect;
 import android.os.Parcel;
@@ -44,7 +46,14 @@ public class Surface implements Parcelable {
         if (dirty != null) {
             dirty.set(0, 0, width, height);
             // What was there stays, as far as it is not drawn over.
-            if (shown != null) shown.petrelPlay(open);
+            if (shown != null && Draw.levels(shown.petrel) > 24) {
+                // Each frame is drawn on all before it. That becomes one picture now and then.
+                Bitmap flat = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+                shown.petrelPlay(new Canvas(flat));
+                open.petrelDraw(flat, 0, 0, width, height, 0, 0, width, height, null);
+            } else if (shown != null) {
+                shown.petrelPlay(open);
+            }
         }
         return open;
     }

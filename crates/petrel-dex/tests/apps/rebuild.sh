@@ -25,7 +25,7 @@ build() {
         "$work/ours/test/$1.class" $(find "$work/ours/test" -name "$1\$*.class") "$work"/ours/test/Column*.class
     python3 "$pack" "$1"
 }
-for name in Check Library Web Scripts Codes Times Mirrors Gather Together Words Bytes Films Fetch Shapes Calculator Countdown Counter Files Pressure Rows Stopwatch Surface Talks Target Todo Workers; do
+for name in Check Library Web Scripts Codes Times Mirrors Gather Together Words Bytes Layers Films Fetch Shapes Calculator Countdown Counter Files Pressure Rows Stopwatch Surface Talks Target Todo Workers; do
     build "$name" &
 done
 wait

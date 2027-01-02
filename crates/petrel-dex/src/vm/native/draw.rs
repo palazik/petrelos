@@ -2,8 +2,9 @@
 //! Canvases, paths and pictures.
 use super::*;
 use crate::picture_id;
-use canvas::{Canvas, Target};
+use canvas::{Canvas, Paint, Target};
 use path::{Matrix, Part, Path};
+use tape::{Effect, Op, Room, Shared, Thing, What, look};
 
 /// The largest picture that an app may make, in pixels.
 const MOST: i64 = 8 << 20;
@@ -59,7 +60,17 @@ fn canvas_native(name: &str) -> Option<Native> {
             vm.peer(Own::Canvas(Box::new(canvas)))
         },
         "save" => |vm, a| Ok(vm.canvas(a[0])?.save()),
-        "restore" => |vm, a| Ok(vm.canvas(a[0])?.restore().into()),
+        "restore" => |vm, a| Ok(vm.restore(a[0], &mut Room::new())?.into()),
+        "layer" => |vm, a| {
+            let paint = paint(vm, a[2], a[3])?;
+            let area = if a[1] == 0 {
+                None
+            } else {
+                Some(numbers::<4>(vm, a[1])?)
+            };
+            vm.canvas(a[0])?.save_layer(area, &Arc::new(paint));
+            Ok(0)
+        },
         // A canvas on which nothing was saved has one already.
         "depth" => |vm, a| Ok(vm.canvas(a[0])?.depth() as i64 + 1),
         "fade" => |vm, a| {
@@ -95,23 +106,31 @@ fn canvas_native(name: &str) -> Option<Native> {
             floats(vm, a[1], &bounds)
         },
         "box" => |vm, a| {
-            vm.draw_box(a[0], four(a, 1), (f(a, 5), f(a, 6)), a[7], a[8])?;
-            Ok(0)
+            let what = What::Box(four(a, 1), (f(a, 5), f(a, 6)));
+            put(vm, a[0], what, a[7], a[8])
         },
-        "line" => |vm, a| vm.draw_line(a[0], four(a, 1), a[5], a[6]).map(|()| 0),
+        "line" => |vm, a| put(vm, a[0], What::Line(four(a, 1)), a[5], a[6]),
         "path" => |vm, a| {
             let path = vm.path(a[1])?.clone();
-            vm.draw_path(a[0], &path, a[2], a[3]).map(|()| 0)
+            put(vm, a[0], What::Path(path), a[2], a[3])
         },
-        "color" => |vm, a| vm.draw_color(a[0], a[1] as u32, a[2] as i32).map(|()| 0),
+        "color" => |vm, a| {
+            let paint = Paint {
+                color: a[1] as u32,
+                mode: a[2] as i32,
+                ..Paint::default()
+            };
+            let what = What::Color;
+            vm.put(a[0], Thing { what, paint }).map(|()| 0)
+        },
         "picture" => |vm, a| {
-            vm.draw_picture(a[0], a[1], four(a, 2), four(a, 6), a[10], a[11])?;
-            Ok(0)
+            let picture = vm.picture(a[1])?.clone();
+            let what = What::Picture(picture, four(a, 2), four(a, 6));
+            put(vm, a[0], what, a[10], a[11])
         },
         "text" => |vm, a| {
             let text = part(vm, a[1], a[2], a[3])?;
-            vm.draw_text(a[0], &text, (f(a, 4), f(a, 5)), a[6], a[7])?;
-            Ok(0)
+            put(vm, a[0], What::Text(text, (f(a, 4), f(a, 5))), a[6], a[7])
         },
         "textWidth" => |vm, a| {
             let text = part(vm, a[0], a[1], a[2])?;
@@ -122,14 +141,98 @@ fn canvas_native(name: &str) -> Option<Native> {
             let path = vm.outline_of(&text, (f(a, 3), f(a, 4)), a[5])?;
             vm.peer(Own::Path(path))
         },
-        // Puts the things that one canvas has collected on another one.
+        "tape" => |vm, a| {
+            let density = vm.host.screen.density;
+            let canvas = Canvas::new(Target::Tape, (a[0] as i32, a[1] as i32), density);
+            vm.peer(Own::Canvas(Box::new(canvas)))
+        },
+        // Draws what a tape has collected on another canvas.
         "play" => |vm, a| {
-            let canvas = vm.canvas(a[1])?;
-            canvas.end_cut();
-            let list = std::mem::take(&mut canvas.list);
-            let played = vm.play(a[0], &list);
-            vm.canvas(a[1])?.list = list;
-            played.map(i64::from)
+            let ops = tape(vm, a[1])?;
+            vm.play(a[0], &ops, &mut Room::new()).map(|()| 0)
+        },
+        "levels" => |vm, a| Ok(tape::levels(&vm.canvas(a[0])?.ops, 32) as i64),
+        "newNode" => |vm, _| vm.peer(Own::Node(Shared::default())),
+        "fillNode" => |vm, a| {
+            let ops = match a[1] {
+                0 => Arc::default(),
+                tape => self::tape(vm, tape)?,
+            };
+            let node = node(vm, a[0])?;
+            let mut node = look(&node);
+            node.ops = ops;
+            node.stamp = picture_id();
+            Ok(0)
+        },
+        // How a node is put down: its matrix, size, opacity, and the box it is cut to.
+        "placeNode" => |vm, a| {
+            let m = matrix(vm, a[1])?;
+            let [w, h, alpha, clip, l, t, r, b] = numbers::<8>(vm, a[2])?;
+            let shape = match a[3] {
+                0 => None,
+                path => Some(Arc::new(vm.path(path)?.clone())),
+            };
+            let node = node(vm, a[0])?;
+            let mut node = look(&node);
+            node.m = m;
+            node.size = [w, h];
+            node.alpha = alpha.clamp(0., 1.);
+            node.clip = (clip != 0.).then_some([l, t, r, b]);
+            node.shape = shape;
+            node.stamp = picture_id();
+            Ok(0)
+        },
+        // The paint of a node's layer, and its effects: three numbers for each, and colour filters.
+        "mixNode" => |vm, a| {
+            let layer = match a[1] {
+                0 => None,
+                spec => Some(Arc::new(paint(vm, spec, a[2])?)),
+            };
+            let mut effects = vec![];
+            if a[3] != 0 {
+                let steps = vm.numbers(a[3])?.to_vec();
+                let Body::Refs(filters) = &vm.obj(a[4])?.body else {
+                    return Err(BAD.into());
+                };
+                let filters = filters.clone();
+                for step in steps.chunks_exact(3) {
+                    let [x, y] = [step[1], step[2]].map(|v| f32::from_bits(v as u32));
+                    effects.push(match step[0] {
+                        0 => Effect::Blur(x.clamp(0., 1000.), y.clamp(0., 1000.)),
+                        1 => Effect::Move(x, y),
+                        _ => {
+                            let pair = filters.get(step[1] as usize..step[1] as usize + 2);
+                            let Some(&[spec, more]) = pair else {
+                                return Err(BAD.into());
+                            };
+                            match paint(vm, spec.into(), more.into())?.filter {
+                                Some(filter) => Effect::Colors(filter),
+                                None => continue,
+                            }
+                        }
+                    });
+                }
+            }
+            let node = node(vm, a[0])?;
+            let mut node = look(&node);
+            node.layer = layer;
+            node.effects = effects.into();
+            node.stamp = picture_id();
+            Ok(0)
+        },
+        "playNode" => |vm, a| {
+            let node = node(vm, a[1])?;
+            vm.play_node(a[0], &node, &mut Room::new()).map(|()| 0)
+        },
+        "blur" => |vm, a| {
+            let Own::Picture(picture) = vm.own_mut(a[0])? else {
+                return Err(BAD.into());
+            };
+            let side = picture.width as usize;
+            tape::blur(Arc::make_mut(&mut picture.rgba), side, [f(a, 1), f(a, 2)]);
+            picture.identity = picture_id();
+            vm.spent += a[3] as u64;
+            Ok(0)
         },
         // Shows what a canvas has collected.
         "show" => |vm, a| {
@@ -141,6 +244,38 @@ fn canvas_native(name: &str) -> Option<Native> {
         },
         _ => return None,
     })
+}
+
+/// What a canvas has remembered.
+fn tape(vm: &mut Vm, id: i64) -> Out<Arc<Vec<Op>>> {
+    Ok(vm.canvas(id)?.ops.clone())
+}
+
+fn node(vm: &Vm, id: i64) -> Out<Shared> {
+    match vm.own(id)? {
+        Own::Node(node) => Ok(node.clone()),
+        _ => Err(BAD.into()),
+    }
+}
+
+fn paint(vm: &Vm, spec: i64, more: i64) -> Out<Paint> {
+    match spec {
+        0 => Ok(Paint::default()),
+        _ => vm.paint(spec, more),
+    }
+}
+
+fn put(vm: &mut Vm, id: i64, what: What, spec: i64, more: i64) -> Out {
+    let paint = paint(vm, spec, more)?;
+    vm.put(id, Thing { what, paint }).map(|()| 0)
+}
+
+fn numbers<const N: usize>(vm: &Vm, id: i64) -> Out<[f32; N]> {
+    let v = vm.numbers(id)?;
+    if v.len() < N {
+        return Err(BAD.into());
+    }
+    Ok(std::array::from_fn(|i| f32::from_bits(v[i] as u32)))
 }
 
 /// A part of a text, without what nobody can see.

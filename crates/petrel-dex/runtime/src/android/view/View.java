@@ -1468,8 +1468,7 @@ public class View implements Drawable.Callback, KeyEvent.Callback, Accessibility
             if (more.clipToOutline) clipOutline(canvas);
         }
         if (up.getClipChildren()) canvas.clipRect(0, 0, width, height);
-        // Only what stays as it is and only moves can be drawn from memory.
-        if (step == null && !turned && alpha >= 1 && up.getClipChildren() && petrelKeeps()) {
+        if (petrelKeeps()) {
             // An app may take itself off the screen while it draws.
             Canvas record = this.record;
             if (!recorded || record == null) {
@@ -1479,11 +1478,7 @@ public class View implements Drawable.Callback, KeyEvent.Callback, Accessibility
                 if (scrollX != 0 || scrollY != 0) record.translate(-scrollX, -scrollY);
                 draw(record);
             }
-            // Below something that is turned or faint it has to be drawn for its place.
-            if (!record.petrelPlay(canvas)) {
-                if (scrollX != 0 || scrollY != 0) canvas.translate(-scrollX, -scrollY);
-                draw(canvas);
-            }
+            record.petrelPlay(canvas);
         } else {
             recorded = true;
             if (scrollX != 0 || scrollY != 0) canvas.translate(-scrollX, -scrollY);

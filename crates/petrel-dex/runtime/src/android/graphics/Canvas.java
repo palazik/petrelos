@@ -35,15 +35,28 @@ public class Canvas {
         return out;
     }
 
-    /** Begins to remember something of this size. */
-    public void petrelStart(int width, int height) {
+    /** Begins a list for the screen. */
+    public void petrelShow(int width, int height) {
         petrel = Draw.onScreen(width, height);
         this.width = width;
         this.height = height;
     }
 
-    /** Draws what was remembered on another canvas. False if that is turned or faint, and nothing was drawn. */
-    public boolean petrelPlay(Canvas on) { return Draw.play(on.petrel, petrel); }
+    /** Begins to remember something of this size. */
+    public void petrelStart(int width, int height) {
+        petrel = Draw.tape(width, height);
+        this.width = width;
+        this.height = height;
+    }
+
+    /** Draws what was remembered on another canvas. */
+    public void petrelPlay(Canvas on) {
+        RenderNode.petrelSettle();
+        Draw.play(on.petrel, petrel);
+    }
+
+
+    public void petrelFade(float alpha) { if (alpha < 1) Draw.fade(petrel, alpha); }
 
     public void setBitmap(Bitmap bitmap) {
         if (bitmap == null) {
@@ -77,22 +90,28 @@ public class Canvas {
     public void restore() { if (!Draw.restore(petrel)) throw new IllegalStateException("Underflow in restore - more restores than saves"); }
     public void restoreToCount(int count) { while (getSaveCount() > Math.max(1, count)) Draw.restore(petrel); }
 
-    /** What is drawn on a layer goes straight to what is below it. Only how faint it is counts. */
-    private int layer(float alpha) {
-        int count = save();
-        if (alpha < 1) Draw.fade(petrel, alpha);
+    private int layer(float[] box, Paint paint) {
+        int count = getSaveCount();
+        Draw.layer(petrel, box, paint == null ? null : paint.petrel, paint == null ? null : paint.petrelMore());
         return count;
     }
 
-    private static float alpha(Paint paint) { return paint == null ? 1 : paint.getAlpha() / 255f; }
-    public int saveLayer(RectF box, Paint paint) { return layer(alpha(paint)); }
-    public int saveLayer(RectF box, Paint paint, int flags) { return layer(alpha(paint)); }
-    public int saveLayer(float l, float t, float r, float b, Paint paint) { return layer(alpha(paint)); }
-    public int saveLayer(float l, float t, float r, float b, Paint paint, int flags) { return layer(alpha(paint)); }
-    public int saveLayerAlpha(RectF box, int alpha) { return layer(alpha / 255f); }
-    public int saveLayerAlpha(RectF box, int alpha, int flags) { return layer(alpha / 255f); }
-    public int saveLayerAlpha(float l, float t, float r, float b, int alpha) { return layer(alpha / 255f); }
-    public int saveLayerAlpha(float l, float t, float r, float b, int alpha, int flags) { return layer(alpha / 255f); }
+    private int layer(float[] box, int alpha) {
+        if (alpha >= 255) return layer(box, null);
+        Paint paint = new Paint();
+        paint.setAlpha(Math.max(0, alpha));
+        return layer(box, paint);
+    }
+
+    private static float[] numbers(RectF box) { return box == null ? null : new float[] {box.left, box.top, box.right, box.bottom}; }
+    public int saveLayer(RectF box, Paint paint) { return layer(numbers(box), paint); }
+    public int saveLayer(RectF box, Paint paint, int flags) { return layer(numbers(box), paint); }
+    public int saveLayer(float l, float t, float r, float b, Paint paint) { return layer(new float[] {l, t, r, b}, paint); }
+    public int saveLayer(float l, float t, float r, float b, Paint paint, int flags) { return saveLayer(l, t, r, b, paint); }
+    public int saveLayerAlpha(RectF box, int alpha) { return layer(numbers(box), alpha); }
+    public int saveLayerAlpha(RectF box, int alpha, int flags) { return layer(numbers(box), alpha); }
+    public int saveLayerAlpha(float l, float t, float r, float b, int alpha) { return layer(new float[] {l, t, r, b}, alpha); }
+    public int saveLayerAlpha(float l, float t, float r, float b, int alpha, int flags) { return saveLayerAlpha(l, t, r, b, alpha); }
 
     public void translate(float x, float y) { if (x != 0 || y != 0) Draw.translate(petrel, x, y); }
     public void concat(Matrix matrix) { if (matrix != null && !matrix.isIdentity()) Draw.concat(petrel, matrix.petrel); }
@@ -343,6 +362,11 @@ public class Canvas {
 
     public void drawBitmapMesh(Bitmap source, int w, int h, float[] vertices, int offset, int[] colors, int colorOffset, Paint paint) {
         throw new Missing("Canvas.drawBitmapMesh");
+    }
+
+    public void drawRenderNode(RenderNode node) {
+        RenderNode.petrelSettle();
+        Draw.playNode(petrel, node.peer);
     }
 
     public void drawPicture(Picture picture) {

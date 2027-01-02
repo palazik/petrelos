@@ -14,6 +14,8 @@ public final class Draw {
     public static native boolean restore(Peer canvas);
     public static native int depth(Peer canvas);
     public static native void fade(Peer canvas, float alpha);
+    /** Saves, and puts what follows on a layer of its own until that is restored. */
+    public static native void layer(Peer canvas, float[] box, int[] paint, Object[] more);
     public static native void translate(Peer canvas, float x, float y);
     public static native void concat(Peer canvas, float[] matrix);
     public static native void setMatrix(Peer canvas, float[] matrix);
@@ -30,8 +32,18 @@ public final class Draw {
     public static native void text(Peer canvas, Object text, int from, int to, float x, float y, int[] paint, Object[] more);
     public static native float textWidth(Object text, int from, int to, int[] paint);
     public static native Peer textPath(Object text, int from, int to, float x, float y, int[] paint);
-    /** Puts what one canvas has collected on another one. False if that is turned or faint. */
-    public static native boolean play(Peer canvas, Peer from);
+    /** A canvas that only remembers. */
+    public static native Peer tape(int width, int height);
+    public static native void play(Peer canvas, Peer tape);
+    /** How many tapes play each other here. */
+    public static native int levels(Peer tape);
+    public static native Peer newNode();
+    public static native void fillNode(Peer node, Peer tape);
+    /** Its size, opacity, whether it is cut to a box, and that box; then a shape to cut it to, or null. */
+    public static native void placeNode(Peer node, float[] matrix, float[] about, Peer shape);
+    /** Each effect is three numbers: its kind (0 blurs, 1 moves, 2 changes colours) and what it needs. */
+    public static native void mixNode(Peer node, int[] paint, Object[] more, int[] effects, Object[] filters);
+    public static native void playNode(Peer canvas, Peer node);
     public static native void show(Peer canvas);
 
     public static native Peer newPath();

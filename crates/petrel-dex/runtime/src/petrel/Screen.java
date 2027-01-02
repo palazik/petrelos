@@ -127,7 +127,7 @@ public final class Screen {
         int width = Host.width(), height = Host.height(), first = 0;
         for (int i = ROOTS.size() - 1; i > 0 && first == 0; i--) if (ROOTS.get(i).covers(width, height)) first = i;
         Canvas canvas = new Canvas();
-        canvas.petrelStart(width, height);
+        canvas.petrelShow(width, height);
         boolean moves = false;
         for (int i = first; i < ROOTS.size(); i++) moves |= ROOTS.get(i).draw(canvas, now);
         for (int i = LEAVING.size() - 1; i >= 0; i--) {
