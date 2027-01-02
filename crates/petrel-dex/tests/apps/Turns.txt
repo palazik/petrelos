@@ -1,0 +1,82 @@
+rw: test.Turns@[Write locks = 0, Read locks = 0] false null
+test.Turns@[Write locks = 2, Read locks = 1] java.util.concurrent.locks.ReentrantReadWriteLock$ReadLock@[Read locks = 1] java.util.concurrent.locks.ReentrantReadWriteLock$WriteLock@[Locked by thread main] 211truetrue
+true2truefalse[reader, writer][reader][writer]main
+test.Turns@[Write locks = 0, Read locks = 1]false0
+test.Turns@[Write locks = 0, Read locks = 0]false
+rw upgrade: false falsetrue2
+rw unlock w: java.lang.IllegalMonitorStateException: null
+rw unlock r: java.lang.IllegalMonitorStateException: attempt to unlock read lock, not locked by current thread
+rw condition r: java.lang.UnsupportedOperationException: null
+rw condition: true 1[waits]truefalse
+rw not mine: java.lang.IllegalArgumentException: Not owner
+rw not held: java.lang.IllegalMonitorStateException: null
+readers together: 0
+interrupted: java.lang.InterruptedExceptionfalse 0
+blocker: why WAITINGnullnull
+pool: java.util.concurrent.ThreadPoolExecutor@[Running, pool size = 0, active threads = 0, queued tasks = 0, completed tasks = 0] 5000
+java.util.concurrent.ThreadPoolExecutor@[Running, pool size = 2, active threads = 2, queued tasks = 1, completed tasks = 0]23022
+Task fourth rejected from java.util.concurrent.ThreadPoolExecutor@[Running, pool size = 2, active threads = 2, queued tasks = 1, completed tasks = 0]
+java.util.concurrent.ThreadPoolExecutor@[Shutting down, pool size = 2, active threads = 2, queued tasks = 1, completed tasks = 0]truetruefalse
+truelatejava.util.concurrent.ThreadPoolExecutor@[Terminated, pool size = 0, active threads = 0, queued tasks = 0, completed tasks = 3]falsetrue2
+prestart: true 2false3falsetrue0
+no rest: java.lang.IllegalArgumentException: Core threads must have nonzero keep alive times
+bad rest: java.lang.IllegalArgumentException: null
+bad core: java.lang.IllegalArgumentException: null
+bad most: java.lang.IllegalArgumentException: null
+bad pool: java.lang.IllegalArgumentException: null
+shrinks: 0 5 25
+grows: 1 3 1true
+goes on after a failure: before; after java.lang.IllegalStateException: bad; caught bad; before; second; after null; terminated false
+shutdown leaves the busy alone: true false
+now: java.util.concurrent.RejectedExecutionException: Task test.Turns@ rejected from java.util.concurrent.ThreadPoolExecutor@[Terminated, pool size = 0, active threads = 0, queued tasks = 0, completed tasks = 1]
+purge: 2 1true0
+one: false
+cached: t0t1t2t34 4
+stealing: true 3
+callable: java.util.concurrent.Executors$RunnableAdapter@[Wrapped task = me]
+timer: falsetruefalse-1103abctruefalse
+timer again: java.lang.IllegalStateException: third3truetruetruefalsetrue
+timer cancels: 1 2truetrue0
+timer dresses: callable runnable runnable runnable 1false
+timer over: false
+timer never: java.lang.IllegalArgumentException: null
+waits: RUNNING java.util.concurrent.FutureTask@[Not completed, task = test.Turns@]
+waits result: java.lang.IllegalStateException: Task has not completed
+waits error: java.lang.IllegalStateException: Task has not completed
+has: SUCCESSvjava.util.concurrent.FutureTask@[Completed normally]false
+has error: java.lang.IllegalStateException: Task completed with a result
+fails: FAILED java.io.IOException: xjava.util.concurrent.FutureTask@[Completed exceptionally: java.io.IOException: x]
+fails result: java.lang.IllegalStateException: Task completed with exception
+gone: true CANCELLEDjava.util.concurrent.FutureTask@[Cancelled]true
+gone result: java.lang.IllegalStateException: Task was cancelled
+gone error: java.lang.IllegalStateException: Task was cancelled
+completable: RUNNINGFAILEDjava.lang.IllegalStateException: xSUCCESS1
+fork: RUNNINGtrueSUCCESS5
+fork late: false falseRUNNING
+fork size: 12 1223
+nobody: false null0true0nullfalse[]falsenullfalse
+full: java.lang.IllegalStateException: Queue full
+hands: [0, 1, 2]
+takes: true 9
+stops: java.lang.InterruptedException false
+group: java.lang.ThreadGroup[name=mine,maxpri=10] java.lang.ThreadGroup[name=inner,maxpri=3]Thread[in,3,inner]mainsystemnulltruefalseNEWfalseTIMED_WAITING111in0TERMINATEDnullThread[in,3,]0
+states: BLOCKED0truetruetrue1
+priority: java.lang.IllegalArgumentException: null
+name: java.lang.NullPointerException: name cannot be null
+twice: java.lang.IllegalThreadStateException: null
+daemon: true true
+handler: tx
+seeded: 40 -1 40 489488926986 0.83123547022241 0.33109790358914726 1.8067445 5.451257 1583910553
+seeded many: [0, 3, 8, 4][5694868678511409995, 5111195811822994797][1.6655489517945736, 1.9033722646721782]9
+split: -1540993733 -2430762948046562554 77 790 0.06353435774103111 false0.5897841 1 [82, -97, 15, 19, 87, 103, 82, 71, -108, -29, 74][19, 28, 6]
+mine: true truetruetruetruetruetrue
+mine seed: java.lang.UnsupportedOperationException: null
+bad int: java.lang.IllegalArgumentException: bound must be positive
+bad int range: java.lang.IllegalArgumentException: bound must be greater than origin
+bad long: java.lang.IllegalArgumentException: bound must be positive
+bad double: java.lang.IllegalArgumentException: bound must be finite and positive
+bad double range: java.lang.IllegalArgumentException: bound must be greater than origin
+bad float: java.lang.IllegalArgumentException: bound must be finite and positive
+bad many: java.lang.IllegalArgumentException: size must be non-negative
+bad many range: java.lang.IllegalArgumentException: bound must be greater than origin
+bad spread: java.lang.IllegalArgumentException: standard deviation must be non-negative

@@ -152,8 +152,7 @@ public abstract class ForkJoinTask<V> implements Future<V>, java.io.Serializable
     public final V get() throws InterruptedException, ExecutionException { await(0, true); return answer(); }
 
     public final V get(long time, TimeUnit unit) throws InterruptedException, ExecutionException, TimeoutException {
-        long end = System.nanoTime() + unit.toNanos(time);
-        if (!await(end == 0 ? 1 : end, true)) throw new TimeoutException();
+        if (!await(until(time, unit), true)) throw new TimeoutException();
         return answer();
     }
 
@@ -211,4 +210,25 @@ public abstract class ForkJoinTask<V> implements Future<V>, java.io.Serializable
     public static ForkJoinTask<?> adapt(Runnable task) { return new Plain<Void>(task, null, false); }
     public static <T> ForkJoinTask<T> adapt(Runnable task, T result) { return new Plain<>(task, result, false); }
     public static <T> ForkJoinTask<T> adapt(Callable<? extends T> task) { return new Plain<>(task); }
+    public final boolean quietlyJoin(long time, TimeUnit unit) throws InterruptedException { return await(until(time, unit), true); }
+
+    public final boolean quietlyJoinUninterruptibly(long time, TimeUnit unit) {
+        try {
+            return await(until(time, unit), false);
+        } catch (InterruptedException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    private static long until(long time, TimeUnit unit) {
+        long end = System.nanoTime() + Math.min(Math.max(0, unit.toNanos(time)), Long.MAX_VALUE / 2);
+        return end == 0 ? 1 : end;
+    }
+
+    public State state() { return state == 0 ? State.RUNNING : state == NORMAL ? State.SUCCESS : state == BROKEN ? State.FAILED : State.CANCELLED; }
+    protected static ForkJoinTask<?> pollNextLocalTask() { ForkJoinPool pool = here(); return pool == null ? null : pool.take(!pool.getAsyncMode()); }
+    protected static ForkJoinTask<?> pollTask() { return pollNextLocalTask(); }
+    protected static ForkJoinTask<?> pollSubmission() { ForkJoinPool pool = here(); return pool == null ? null : pool.take(false); }
+    protected static ForkJoinTask<?> peekNextLocalTask() { ForkJoinPool pool = here(); return pool == null ? null : pool.look(); }
+    public static <T> ForkJoinTask<T> adaptInterruptible(Callable<? extends T> task) { return new Plain<>(task); }
 }

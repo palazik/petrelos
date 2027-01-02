@@ -21,36 +21,50 @@ public class Executors {
         return new ThreadPoolExecutor(count, count, 0, TimeUnit.MILLISECONDS, new LinkedBlockingQueue<>(), factory);
     }
 
-    public static ExecutorService newSingleThreadExecutor() { return newFixedThreadPool(1); }
-    public static ExecutorService newSingleThreadExecutor(ThreadFactory factory) { return newFixedThreadPool(1, factory); }
+    public static ExecutorService newSingleThreadExecutor() { return newSingleThreadExecutor(defaultThreadFactory()); }
+    public static ExecutorService newSingleThreadExecutor(ThreadFactory factory) { return new Plain(newFixedThreadPool(1, factory)); }
     public static ExecutorService newCachedThreadPool() { return newCachedThreadPool(defaultThreadFactory()); }
 
     public static ExecutorService newCachedThreadPool(ThreadFactory factory) {
         return new ThreadPoolExecutor(0, Integer.MAX_VALUE, 60, TimeUnit.SECONDS, new SynchronousQueue<>(), factory);
     }
 
-    public static ExecutorService newWorkStealingPool() { return newFixedThreadPool(4); }
+    public static ExecutorService newWorkStealingPool() { return newWorkStealingPool(Runtime.getRuntime().availableProcessors()); }
     public static ScheduledExecutorService newScheduledThreadPool(int count) { return new ScheduledThreadPoolExecutor(count); }
 
     public static ScheduledExecutorService newScheduledThreadPool(int count, ThreadFactory factory) {
         return new ScheduledThreadPoolExecutor(count, factory);
     }
 
-    public static ScheduledExecutorService newSingleThreadScheduledExecutor() { return newScheduledThreadPool(1); }
+    public static ScheduledExecutorService newSingleThreadScheduledExecutor() { return new PlainScheduled(newScheduledThreadPool(1)); }
 
     public static ScheduledExecutorService newSingleThreadScheduledExecutor(ThreadFactory factory) {
-        return newScheduledThreadPool(1, factory);
+        return new PlainScheduled(newScheduledThreadPool(1, factory));
     }
 
     public static <T> Callable<T> callable(Runnable task, T result) {
-        return () -> {
-            task.run();
-            return result;
-        };
+        java.util.Objects.requireNonNull(task);
+        return new RunnableAdapter<>(task, result);
+    }
+
+    private static final class RunnableAdapter<T> implements Callable<T> {
+        private final Runnable task;
+        private final T result;
+
+        RunnableAdapter(Runnable task, T result) {
+            this.task = task;
+            this.result = result;
+        }
+
+        public T call() { task.run(); return result; }
+        public String toString() { return super.toString() + "[Wrapped task = " + task + "]"; }
     }
 
     public static Callable<Object> callable(Runnable task) { return callable(task, null); }
-    public static ExecutorService newWorkStealingPool(int count) { return newFixedThreadPool(count); }
+    public static ExecutorService newWorkStealingPool(int count) { return new ForkJoinPool(count, ForkJoinPool.defaultForkJoinWorkerThreadFactory, null, true); }
+    public static Callable<Object> callable(java.security.PrivilegedAction<?> act) { java.util.Objects.requireNonNull(act); return () -> act.run(); }
+    public static Callable<Object> callable(java.security.PrivilegedExceptionAction<?> act) { java.util.Objects.requireNonNull(act); return () -> act.run(); }
+    public static <T> Callable<T> privilegedCallableUsingCurrentClassLoader(Callable<T> task) { return privilegedCallable(task); }
     public static ThreadFactory privilegedThreadFactory() { return defaultThreadFactory(); }
     public static <T> Callable<T> privilegedCallable(Callable<T> task) { return java.util.Objects.requireNonNull(task); }
 

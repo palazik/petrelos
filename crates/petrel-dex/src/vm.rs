@@ -372,8 +372,18 @@ impl Vm {
 
     /// The methods that are running, as pairs of a method and a place in it, the last one first.
     fn trace(&mut self) -> Out {
-        let frames = self.frames.iter().rev().take(48);
+        let frames = std::mem::take(&mut self.frames);
+        let out = self.trace_of(&frames);
+        self.frames = frames;
+        out
+    }
+
+    /// The methods in these frames, as pairs of a method and a place in it.
+    fn trace_of(&mut self, frames: &[Frame]) -> Out {
         let places = frames
+            .iter()
+            .rev()
+            .take(48)
             .flat_map(|f| [f.method as i32, f.pc as i32])
             .collect();
         self.ints(places)

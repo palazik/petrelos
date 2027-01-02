@@ -60,6 +60,8 @@ programs! {
     words_is_as_in_java "Words"
     bytes_is_as_in_java "Bytes"
     papers_is_as_in_java "Papers"
+    turns_is_as_in_java "Turns"
+    finds_is_as_in_java "Finds"
 }
 
 #[test]
