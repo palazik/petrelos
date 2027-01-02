@@ -76,7 +76,7 @@ fn put(vm: &mut Vm, id: i64, at: usize, data: &[u8]) -> Out<()> {
     Ok(())
 }
 
-fn give(vm: &mut Vm, data: Vec<u8>) -> Out {
+pub(super) fn give(vm: &mut Vm, data: Vec<u8>) -> Out {
     vm.charge(data.len())?;
     vm.heap.used -= data.len();
     let class = vm.class("[B")?;
