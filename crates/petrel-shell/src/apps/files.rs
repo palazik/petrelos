@@ -9,9 +9,9 @@ use std::path::{Path, PathBuf};
 use petrel_motion::Spring;
 use petrel_render::{Align, Color, Icon, Look, Rect, rgb};
 
-use crate::android::AndroidCommand;
+use crate::android::{AndroidCommand, AndroidFile, Picking};
 use crate::apps::viewer::Viewer;
-use crate::apps::{App, FILES};
+use crate::apps::{APPS, App, FILES};
 use crate::files::{
     DOWNLOADS, Details, FileAnswer, FileCommand, FileEntry, FileKind, HOME, Listing, PICTURES,
     Sort, VIDEOS, Verb, Work, Zone, bytes, count, example, label, last,
@@ -104,6 +104,7 @@ struct Message {
 struct Last {
     work: Option<Work>,
     carried: Option<(Verb, Vec<PathBuf>)>,
+    picking: Option<Picking>,
     can: [bool; 5],
 }
 
@@ -132,6 +133,8 @@ pub(crate) struct Files {
     /// Somebody outside wants to see this file.
     wanted: Option<PathBuf>,
     wants_folder: bool,
+    /// An app for Android waits for a file, and the home folder was shown for that.
+    picks: bool,
 }
 
 /// Where to go after a frame.
@@ -303,6 +306,7 @@ impl Files {
             step: None,
             wanted: None,
             wants_folder: false,
+            picks: false,
         }
     }
 
@@ -494,6 +498,15 @@ impl Files {
     /// Opens what was tapped in a folder.
     fn enter(&mut self, ui: &mut Ui, folder: PathBuf, zone: Zone, entry: &FileEntry) {
         let path = folder.join(&entry.name);
+        if let Some(picking) = &ui.system.android.picking
+            && !entry.kind.is_folder()
+        {
+            if picking.takes(entry.kind) {
+                let (slot, writes) = (picking.slot, zone == Zone::Home);
+                self.give(ui, slot, Some(AndroidFile::There { path, writes }));
+            }
+            return;
+        }
         match entry.kind {
             kind if kind.is_folder() => self.go_to(path),
             FileKind::Package => self.open_apk(ui, &path),
@@ -501,6 +514,12 @@ impl Files {
             FileKind::Special => self.about(ui, path),
             _ => self.open_file(ui, path),
         }
+    }
+
+    /// Gives an app the file that was chosen, and goes back to it.
+    fn give(&mut self, ui: &mut Ui, slot: usize, file: Option<AndroidFile>) {
+        ui.system.android.give(slot, file);
+        ui.system.visit = Some((APPS.len() + slot, None));
     }
 
     // Pages
@@ -767,7 +786,9 @@ impl Files {
                 continue;
             };
             // Something can only be put into a folder.
-            let dim = self.carried.is_some() && !entry.kind.is_folder();
+            let picking = ui.system.android.picking.as_ref();
+            let unfit = picking.is_some_and(|picking| !picking.takes(entry.kind));
+            let dim = (self.carried.is_some() || unfit) && !entry.kind.is_folder();
             let row = Row {
                 name,
                 detail,
@@ -784,7 +805,7 @@ impl Files {
             if tap && !dim {
                 tapped = Some(i);
             }
-            if long && self.carried.is_none() && !names_only && self.work.is_none() {
+            if long && self.carried.is_none() && !self.picks && !names_only && self.work.is_none() {
                 held = Some(i);
             }
         }
@@ -942,6 +963,7 @@ impl Files {
     fn bar_is_up(&self, ui: &Ui) -> bool {
         self.is_busy(ui)
             || self.carried.is_some()
+            || self.picks
             || self.message.as_ref().is_some_and(|message| message.open)
     }
 
@@ -968,10 +990,12 @@ impl Files {
             ui.keep_moving();
         }
         let says = !busy && self.message.as_ref().is_some_and(|message| message.open);
-        let carries = !busy && !says && in_folder && self.carried.is_some();
-        let chooses = !busy && !says && !carries && in_folder && self.chosen.is_some();
+        let picks = !busy && !says && in_folder && self.picks;
+        let carries = !busy && !says && !picks && in_folder && self.carried.is_some();
+        let chooses = !busy && !says && !picks && !carries && in_folder && self.chosen.is_some();
         self.work_bar(ui, busy);
         self.message_bar(ui, says);
+        self.pick_bar(ui, picks);
         self.carry_bar(ui, carries);
         self.choice_bar(ui, chooses);
     }
@@ -1087,6 +1111,57 @@ impl Files {
         }
         if cancel || put {
             self.carried = None;
+        }
+    }
+
+    /// What an app wants, and a way out. For a new file it also has the way to put it here.
+    fn pick_bar(&mut self, ui: &mut Ui, open: bool) {
+        let Some(picking) = self.last.picking.clone() else {
+            return;
+        };
+        let folder = self.here().map(|folder| {
+            let ready = folder.zone() == Zone::Home && folder.listing.is_some();
+            (folder.path.clone(), ready)
+        });
+        let (mut cancel, mut put) = (false, false);
+        bar(ui, id("pick"), 112.0, open, |ui, r| {
+            let t = ui.theme;
+            let text = match &picking.saves {
+                Some(name) => format!("{} saves {name}", picking.app),
+                None => format!("Choose a file for {}", picking.app),
+            };
+            let text = fit(ui.p, &text, 16.0, BOLD, r.w - 40.0);
+            let x = r.x + 20.0;
+            ui.p.text(x, r.y + 33.0, &text, 16.0, BOLD, t.ink, Align::Left);
+            let wide = r.w - 28.0;
+            let (half, y) = ((wide - 10.0) / 2.0, r.y + 50.0);
+            let left = match picking.saves {
+                Some(_) => half,
+                None => wide,
+            };
+            let left = Rect::new(r.x + 14.0, y, left, 48.0);
+            cancel = ui.button(id("pick cancel"), left, "Cancel", Style::Quiet);
+            if picking.saves.is_none() {
+                return;
+            }
+            let ready = folder.as_ref().is_some_and(|folder| folder.1);
+            let right = Rect::new(left.x + half + 10.0, y, half, 48.0);
+            let deaf = ui.deaf;
+            ui.deaf |= !ready;
+            let lit = ui.to(id("pick ready"), f32::from(u8::from(ready)), 0.24, 1.0);
+            let lit = lerp(0.42, 1.0, lit);
+            ui.group((0.0, 0.0), 1.0, right.center(), lit, |ui| {
+                put = ui.button(id("pick put"), right, "Save here", Style::Accent);
+            });
+            ui.deaf = deaf;
+        });
+        if ui.system.android.picking.is_none() {
+            return;
+        }
+        if cancel {
+            self.give(ui, picking.slot, None);
+        } else if put && let Some(((folder, _), name)) = folder.zip(picking.saves) {
+            self.give(ui, picking.slot, Some(AndroidFile::New { folder, name }));
         }
     }
 
@@ -1521,6 +1596,12 @@ impl App for Files {
                 self.open_file(ui, path);
             }
         }
+        let picks = ui.system.android.picking.clone();
+        if picks.is_some() && !self.picks {
+            self.closed();
+        }
+        self.picks = picks.is_some();
+        self.last.picking = picks.or(self.last.picking.take());
         // Whatever happened while it was not in front.
         let ready = !ui.deaf;
         if ready && !self.ready {

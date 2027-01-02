@@ -4,7 +4,7 @@ use super::host::{Event, Host};
 use super::*;
 use crate::Store;
 use crate::net::{NetAsk, NetNews};
-use crate::wish::Wish;
+use crate::wish::{Document, Wish};
 
 /// Sizes in points, and how many pixels a point has.
 #[derive(Clone, Copy, Debug, Default)]
@@ -175,6 +175,11 @@ impl App {
         &self.vm.host.title
     }
 
+    /// What the app has written for those who made it since the last time. Kept from the first call on.
+    pub fn log(&mut self) -> Vec<String> {
+        self.vm.host.log.replace(vec![]).unwrap_or_default()
+    }
+
     pub fn problems(&self) -> &[String] {
         &self.vm.apk.problems
     }
@@ -322,6 +327,27 @@ impl App {
         if self.vm.host.clip_until.is_some() {
             self.vm.host.clip = Some(text);
             self.vm.unpark(self.vm.host.clip_for);
+            self.run(false);
+        }
+    }
+
+    /// The answer to `Wish::Pick`, or `None` if nothing was chosen.
+    pub fn give(&mut self, file: Option<Document>) {
+        let id = file.as_ref().map(|file| file.id);
+        if let Some(file) = file {
+            self.vm.host.names.insert(file.id, file.name);
+        }
+        self.tell(Event::Given(id));
+    }
+
+    /// The answer to `Wish::Read` and `Wish::Write`: the name of the file and what is in it, or why it
+    /// did not work.
+    pub fn answer_document(&mut self, ask: u64, answer: Result<(String, Vec<u8>), String>) {
+        let waiting = self.vm.host.waiting.iter_mut().find(|one| one.ask == ask);
+        if let Some(waiting) = waiting {
+            waiting.answer = Some(answer);
+            let thread = waiting.thread;
+            self.vm.unpark(thread);
             self.run(false);
         }
     }

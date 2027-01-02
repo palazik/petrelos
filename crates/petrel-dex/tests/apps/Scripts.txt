@@ -1,0 +1,50 @@
+0 -2 0 right
+0 -1 1 left
+0 0 0 right
+0 1 1 left
+5 -2 0 right 0-5:0
+5 -1 0 right 0-5:0
+5 0 0 right 0-5:0
+5 1 1 mixed 0-5:2
+4 -2 1 left 0-4:1
+4 -1 1 left 0-4:1
+4 0 0 mixed 0-4:1
+4 1 1 left 0-4:1
+16 -2 0 mixed 0-4:0 4-9:1 9-11:2 11-16:0
+16 -1 0 mixed 0-4:0 4-9:1 9-11:2 11-16:0
+16 0 0 mixed 0-4:0 4-9:1 9-11:2 11-16:0
+16 1 1 mixed 0-3:2 3-9:1 9-11:2 11-14:1 14-15:2 15-16:1
+15 -2 1 mixed 0-6:1 6-11:2 11-12:1 12-15:2
+15 -1 1 mixed 0-6:1 6-11:2 11-12:1 12-15:2
+15 0 0 mixed 0-6:1 6-11:2 11-15:0
+15 1 1 mixed 0-6:1 6-11:2 11-12:1 12-15:2
+7 -2 0 mixed 0-2:2 2-7:0
+7 -1 1 mixed 0-2:2 2-5:1 5-7:2
+7 0 0 mixed 0-2:2 2-7:0
+7 1 1 mixed 0-2:2 2-5:1 5-7:2
+5 -2 0 mixed 0-2:0 2-4:1 4-5:2
+5 -1 0 mixed 0-2:0 2-4:1 4-5:2
+5 0 0 mixed 0-2:0 2-3:1 3-5:0
+5 1 1 mixed 0-1:2 1-4:1 4-5:2
+7 -2 1 mixed 0-1:1 1-4:4 4-7:1
+7 -1 1 mixed 0-1:1 1-4:4 4-7:1
+7 0 0 mixed 0-1:0 1-4:2 4-6:0 6-7:1
+7 1 1 mixed 0-1:1 1-4:4 4-7:1
+0 mixed 0-2:0 2-6:1 6-7:0
+false true
+[a, e, c, d, b]
+182770569
+5284557
+true
+true true true
+INFO test.logs.deep.one first null
+FINE test.logs.deep.one seen now null
+WARNING test.logs.deep.one this and 5 null
+SEVERE test.logs.deep.one bad {0} java.lang.IllegalStateException: why
+WARNING test.logs.deep.one yes null
+true false null
+INFO CONFIG 12
+Bad level "loud"
+false
+falls thrown
+any again

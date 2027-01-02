@@ -190,7 +190,7 @@ public final class ViewRoot implements ViewParent {
         canvas.restoreToCount(count);
         if (!goes) observer.dispatchOnDraw();
         if (drag != null) drag.draw(canvas);
-        return t < 1;
+        return goes || t < 1;
     }
 
     // ---- What people do

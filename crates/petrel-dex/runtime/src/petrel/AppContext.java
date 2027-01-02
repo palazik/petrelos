@@ -290,7 +290,7 @@ public final class AppContext extends Context {
     public void revokeUriPermission(Uri uri, int flags) {}
 
     public int checkUriPermission(Uri uri, int pid, int uid, int flags) {
-        return uri != null && Manifest.get().provider(uri.getAuthority()) != null ? PackageManager.PERMISSION_GRANTED : PackageManager.PERMISSION_DENIED;
+        return uri != null && (Documents.AUTHORITY.equals(uri.getAuthority()) || Manifest.get().provider(uri.getAuthority()) != null) ? PackageManager.PERMISSION_GRANTED : PackageManager.PERMISSION_DENIED;
     }
 
     public int checkUriPermission(Uri uri, String read, String write, int pid, int uid, int flags) { return checkUriPermission(uri, pid, uid, flags); }

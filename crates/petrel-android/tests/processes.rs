@@ -8,7 +8,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use petrel_android::{Android, Lines, NetAsk, NetFailure, NetNews, Tell};
-use petrel_shell::{AndroidCommand, AndroidDraw, AndroidLooks, AndroidNews, Phase, Shell};
+use petrel_shell::{
+    AndroidCommand, AndroidDraw, AndroidFile, AndroidLooks, AndroidNews, Phase, Shell,
+};
 
 const PROGRAM: &str = env!("CARGO_BIN_EXE_petrel-android-check");
 /// Where the button of `Counter.apk` is, a little lower and left.
@@ -373,4 +375,54 @@ fn a_service_goes_on_while_nobody_sees_it() {
         None
     });
     assert_eq!(beats, ["1", "2", "3"]);
+}
+
+#[test]
+fn it_reads_and_writes_only_what_was_chosen() {
+    let place = Place::new("chosen");
+    place.put("Talks.apk");
+    let home = place.0.join("root/home");
+    std::fs::write(home.join("a.txt"), "old").unwrap();
+    let mut android = place.android();
+    android.pass(start("Talks.apk"));
+    let open = text(&mut android, "Open");
+    // The buttons stand below each other.
+    let create = (open.0, open.1 + 48.0);
+    let choose = |android: &mut Android, at: (f32, f32), file: AndroidFile| {
+        android.pass(tap(at));
+        wait(android, |news| {
+            matches!(news, AndroidNews::Picks { .. }).then_some(())
+        });
+        android.pass(vec![AndroidCommand::Give {
+            slot: 2,
+            package: "test".to_owned(),
+            file: Some(file),
+        }]);
+    };
+    let old = |writes| AndroidFile::There {
+        path: "/home/a.txt".into(),
+        writes,
+    };
+    let holds = |android: &mut Android, name: &str, wanted: &str| {
+        let until = Instant::now() + Duration::from_secs(10);
+        loop {
+            let text = std::fs::read_to_string(home.join(name)).unwrap_or_default();
+            if text == wanted {
+                return;
+            }
+            assert!(Instant::now() < until, "{name}: {text:?}");
+            android.pass(Vec::new());
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    };
+    choose(&mut android, open, old(true));
+    holds(&mut android, "a.txt", "old+ours");
+    // There is one with that name, and it stays as it is.
+    let new = AndroidFile::New {
+        folder: "/home".into(),
+        name: "a.txt".to_owned(),
+    };
+    choose(&mut android, create, new);
+    holds(&mut android, "a (2).txt", "+ours");
+    holds(&mut android, "a.txt", "old+ours");
 }

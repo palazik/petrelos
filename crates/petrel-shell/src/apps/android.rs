@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use petrel_render::{Align, Look, Rect};
 
-use super::{APPS, App, WEB};
+use super::{APPS, App, FILES, WEB};
 use crate::android::{
     ANDROID_SIZE, AndroidCommand, AndroidDraw, AndroidFrame, AndroidLooks, AndroidNews, HEAD,
 };
@@ -21,6 +21,15 @@ const FIELD: Id = id("android text");
 const SAID: f64 = 3.0;
 /// Said whenever an app reads the clipboard.
 const PASTED: &str = "It has read the clipboard";
+
+/// What a new file is called, if an app wants it to be called like this.
+fn file_name(wanted: &str) -> String {
+    let name = readable(&wanted.replace(['/', '\\'], " "), 100);
+    match name.trim_start_matches(['.', ' ']) {
+        "" => "Untitled".to_owned(),
+        name => name.to_owned(),
+    }
+}
 
 enum State {
     /// It does not run.
@@ -53,6 +62,8 @@ pub(super) struct Android {
     notice: Option<String>,
     /// Whether there is something in the clipboard.
     clip: bool,
+    /// Somebody has come back to it.
+    returned: bool,
 }
 
 impl Android {
@@ -71,6 +82,7 @@ impl Android {
             says: None,
             notice: None,
             clip: false,
+            returned: false,
         }
     }
 
@@ -106,6 +118,14 @@ impl Android {
                 }
                 AndroidNews::Browses { url, .. } if crate::apps::is_web(&url) => {
                     ui.system.visit = Some((WEB, Some(url)));
+                }
+                AndroidNews::Picks { slot, types, saves } => {
+                    let app = ui.system.guest(slot).map(|guest| guest.info.name.clone());
+                    let saves = saves.as_deref().map(file_name);
+                    ui.system
+                        .android
+                        .ask_for_file(slot, app.unwrap_or_default(), types, saves);
+                    ui.system.visit = Some((FILES, None));
                 }
                 AndroidNews::Browses { .. }
                 | AndroidNews::Notice { .. }
@@ -392,6 +412,11 @@ impl App for Android {
         let name = guest.info.name.clone();
         self.drawn = true;
         self.clip = !ui.memory.marking.clip.is_empty();
+        let picking = ui.system.android.picking.as_ref();
+        if std::mem::take(&mut self.returned) && picking.is_some_and(|own| own.slot == self.slot) {
+            // Without a file.
+            ui.system.android.give(self.slot, None);
+        }
         if self.wanted {
             self.start(ui);
         } else if matches!(self.state, State::Runs)
@@ -446,6 +471,7 @@ impl App for Android {
 
     fn opened(&mut self) {
         self.wanted |= matches!(self.state, State::Off);
+        self.returned = true;
     }
 
     fn closed(&mut self) {

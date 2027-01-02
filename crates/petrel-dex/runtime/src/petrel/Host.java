@@ -5,7 +5,7 @@ package petrel;
 public final class Host {
     /** What `event` gives. */
     public static final int NONE = 0, DOWN = 1, UP = 2, MOVE = 3, CANCEL = 4, TEXT = 5, BACKSPACE = 6, BACK = 7,
-        PAUSE = 8, RESUME = 9, ONLINE = 10, NOTICE = 11;
+        PAUSE = 8, RESUME = 9, ONLINE = 10, NOTICE = 11, GIVEN = 12;
     /** What `info` is asked for. */
     public static final int PACKAGE = 0, LABEL = 1, ACTIVITY = 2;
 
@@ -45,12 +45,19 @@ public final class Host {
     /** What is in the clipboard, or null if there is nothing or the app may not know. */
     public static native String paste();
     public static native void browse(String url);
+    /** Lets the user choose a file: one of these types, or a place for a new one with this name. */
+    public static native void pick(String types, String name);
+    /** What a file that was chosen is called, if that is known already. */
+    public static native String documentName(long number);
+    public static native byte[] documentRead(long number) throws java.io.IOException;
+    public static native void documentWrite(long number, byte[] bytes) throws java.io.IOException;
     /** Whether the app wants to go on while nobody sees it. */
     public static native void busy(boolean on);
     public static native void vibrate(long millis);
     public static native void keyboard(boolean on);
     public static native void finish();
     public static native void problem(String text);
+    public static native void log(int level, String tag, String text);
     public static native String describe(Throwable error);
     /** For `info`: "1" if there is a way to the internet. */
     public static final int INFO_ONLINE = 3, INFO_HAS_CLIP = 4;

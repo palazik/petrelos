@@ -3,13 +3,48 @@
 use super::*;
 use crate::store::Stored;
 use crate::vm::host::Event;
-use crate::wish::{LONGEST_WISH, Wish};
+use crate::wish::{LONGEST_WISH, Waiting, Wish};
 use app::Touch;
 
 /// How long an app waits for the clipboard, in milliseconds.
 const PASTE_TIME: i64 = 500;
 
+/// How long it waits for a file.
+const FILE_TIME: i64 = 10_000;
+
 impl Vm {
+    /// Asks for something about a file, and rests until it is there.
+    fn document(&mut self, id: u64, wish: impl FnOnce(&Self, u64) -> Out<Wish>) -> Out<Vec<u8>> {
+        let (me, now) = (self.current, self.clock());
+        let Some(at) = (self.host.waiting.iter()).position(|one| one.thread == me) else {
+            self.host.asked += 1;
+            let (ask, until) = (self.host.asked, now + FILE_TIME);
+            let wish = wish(self, ask)?;
+            self.host.wish(wish);
+            self.host.waiting.push(Waiting {
+                ask,
+                thread: me,
+                until,
+                id,
+                answer: None,
+            });
+            return Err(Stop::Again(State::Park(until)));
+        };
+        let until = self.host.waiting[at].until;
+        if self.host.waiting[at].answer.is_none() && now < until {
+            return Err(Stop::Again(State::Park(until)));
+        }
+        let over = self.host.waiting.swap_remove(at);
+        match over.answer {
+            Some(Ok((name, bytes))) => {
+                self.host.names.insert(over.id, name);
+                Ok(bytes)
+            }
+            Some(Err(why)) => raise("java/io/IOException", why),
+            None => raise("java/io/IOException", "the phone does not answer"),
+        }
+    }
+
     /// A text for somebody to read, or something that stands for it.
     fn short(&self, id: i64) -> Out<String> {
         Ok(self.text(id)?.chars().take(2000).collect())
@@ -48,6 +83,10 @@ fn world(name: &str) -> Option<Native> {
                 Event::Notice(key) => {
                     vm.host.typed = key;
                     (11, 0., 0.)
+                }
+                Event::Given(id) => {
+                    vm.host.typed = id.map_or(String::new(), |id| id.to_string());
+                    (12, 0., 0.)
                 }
             };
             let Body::Ints(out) = vm.body(a[0])? else {
@@ -178,6 +217,37 @@ fn world(name: &str) -> Option<Native> {
             vm.host.wish(Wish::Browse { url });
             Ok(0)
         },
+        "pick" => |vm, a| {
+            let types = vm.short(a[0])?;
+            let name = if a[1] == 0 {
+                None
+            } else {
+                Some(vm.short(a[1])?)
+            };
+            vm.host.wish(Wish::Pick { types, name });
+            Ok(0)
+        },
+        "documentName" => |vm, a| match vm.host.names.get(&(a[0] as u64)).cloned() {
+            Some(name) => vm.string(&name),
+            None => Ok(0),
+        },
+        "documentRead" => |vm, a| {
+            let id = a[0] as u64;
+            let data = vm.document(id, |_, ask| Ok(Wish::Read { ask, id }))?;
+            vm.charge(data.len())?;
+            vm.heap.used -= data.len();
+            let class = vm.class("[B")?;
+            let data = data.into_iter().map(|b| b as i8).collect();
+            vm.add(class, Body::Bytes(data)).map(i64::from)
+        },
+        "documentWrite" => |vm, a| {
+            let (id, from) = (a[0] as u64, a[2]); // a long takes two places
+            vm.document(id, |vm, ask| {
+                let bytes = vm.bytes(from)?.iter().map(|&b| b as u8).collect();
+                Ok(Wish::Write { ask, id, bytes })
+            })?;
+            Ok(0)
+        },
         "busy" => |vm, a| {
             vm.host.busy = a[0] != 0;
             Ok(0)
@@ -186,6 +256,18 @@ fn world(name: &str) -> Option<Native> {
         "problem" => |vm, a| {
             let text = vm.text(a[0])?.chars().take(4000).collect();
             vm.problem(text);
+            Ok(0)
+        },
+        "log" => |vm, a| {
+            let Some(mut log) = vm.host.log.take() else {
+                return Ok(0);
+            };
+            let level = "??VDIWEA".chars().nth(a[0] as usize).unwrap_or('?');
+            let [name, text] = [a[1], a[2]].map(|at| vm.text(at).unwrap_or_default());
+            if log.len() < 10_000 {
+                log.push(format!("{level} {name}: {text}"));
+            }
+            vm.host.log = Some(log);
             Ok(0)
         },
         // What an exception says, in the words that the host knows.

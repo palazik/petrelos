@@ -76,6 +76,7 @@ public final class Main {
             case Host.PAUSE: Activities.pause(); break;
             case Host.RESUME: Activities.resume(); break;
             case Host.NOTICE: android.app.NotificationManager.petrelGet().petrelTapped(Host.typed()); break;
+            case Host.GIVEN: Activities.given(Host.typed()); break;
             case Host.ONLINE: android.net.ConnectivityManager.petrelChanged(); break;
         }
         return true;

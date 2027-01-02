@@ -30,8 +30,14 @@ public final class Character implements java.io.Serializable, Comparable<Charact
     public static final byte CONTROL = 15;
     public static final byte OTHER_PUNCTUATION = 24;
     public static final byte OTHER_SYMBOL = 28;
-    public static final byte DIRECTIONALITY_LEFT_TO_RIGHT = 0;
-    public static final byte DIRECTIONALITY_RIGHT_TO_LEFT = 1;
+    public static final byte DIRECTIONALITY_UNDEFINED = -1, DIRECTIONALITY_LEFT_TO_RIGHT = 0, DIRECTIONALITY_RIGHT_TO_LEFT = 1, DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC = 2,
+        DIRECTIONALITY_EUROPEAN_NUMBER = 3, DIRECTIONALITY_EUROPEAN_NUMBER_SEPARATOR = 4, DIRECTIONALITY_EUROPEAN_NUMBER_TERMINATOR = 5,
+        DIRECTIONALITY_ARABIC_NUMBER = 6, DIRECTIONALITY_COMMON_NUMBER_SEPARATOR = 7, DIRECTIONALITY_NONSPACING_MARK = 8,
+        DIRECTIONALITY_BOUNDARY_NEUTRAL = 9, DIRECTIONALITY_PARAGRAPH_SEPARATOR = 10, DIRECTIONALITY_SEGMENT_SEPARATOR = 11,
+        DIRECTIONALITY_WHITESPACE = 12, DIRECTIONALITY_OTHER_NEUTRALS = 13, DIRECTIONALITY_LEFT_TO_RIGHT_EMBEDDING = 14,
+        DIRECTIONALITY_LEFT_TO_RIGHT_OVERRIDE = 15, DIRECTIONALITY_RIGHT_TO_LEFT_EMBEDDING = 16, DIRECTIONALITY_RIGHT_TO_LEFT_OVERRIDE = 17,
+        DIRECTIONALITY_POP_DIRECTIONAL_FORMAT = 18, DIRECTIONALITY_LEFT_TO_RIGHT_ISOLATE = 19, DIRECTIONALITY_RIGHT_TO_LEFT_ISOLATE = 20,
+        DIRECTIONALITY_FIRST_STRONG_ISOLATE = 21, DIRECTIONALITY_POP_DIRECTIONAL_ISOLATE = 22;
 
     private static final int LETTER = 1, DIGIT = 2, UPPER = 4, LOWER = 8, SPACE = 16, WHITE = 32, STEERS = 64;
     /** What the first letters are, so that they need not be asked for. */
@@ -95,9 +101,7 @@ public final class Character implements java.io.Serializable, Comparable<Charact
     public static boolean isIdeographic(int point) { return point >= 0x3400 && point < 0xa000; }
     public static byte getDirectionality(char letter) { return getDirectionality((int) letter); }
 
-    public static byte getDirectionality(int point) {
-        return point >= 0x590 && point < 0x900 ? DIRECTIONALITY_RIGHT_TO_LEFT : DIRECTIONALITY_LEFT_TO_RIGHT;
-    }
+    public static byte getDirectionality(int point) { return petrel.Directions.of(point); }
 
     public static int getType(char letter) {
         return getType((int) letter);

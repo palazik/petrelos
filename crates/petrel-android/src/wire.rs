@@ -31,6 +31,10 @@ pub mod to {
     pub const NOTICE: u8 = 12;
     /// What is in the clipboard, if it may know.
     pub const CLIP: u8 = 13;
+    /// The file that was chosen, if one was.
+    pub const GIVEN: u8 = 14;
+    /// What became of reading or writing a file.
+    pub const DOCUMENT: u8 = 15;
 }
 
 /// From an app's process.
@@ -55,6 +59,10 @@ pub mod from {
     pub const PASTE: u8 = 13;
     /// Opens an address of the web.
     pub const BROWSE: u8 = 14;
+    /// Lets the user choose a file, and reads and writes such a file.
+    pub const PICK: u8 = 15;
+    pub const READ: u8 = 16;
+    pub const WRITE: u8 = 17;
 }
 
 /// What a frame consists of.

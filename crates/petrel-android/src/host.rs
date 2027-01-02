@@ -12,8 +12,8 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use petrel_shell::{
-    ANDROID_SIZE, AndroidCommand, AndroidDraw, AndroidFrame, AndroidInfo, AndroidLooks,
-    AndroidNews, Phase, Shell, Stamp,
+    ANDROID_SIZE, AndroidCommand, AndroidDraw, AndroidFile, AndroidFrame, AndroidInfo,
+    AndroidLooks, AndroidNews, Phase, Shell, Stamp,
 };
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use rustix::fs::{CWD, Mode, OFlags, ResolveFlags, openat, openat2};
@@ -33,6 +33,9 @@ const ENDS: Duration = Duration::from_secs(2);
 const PICTURES: usize = 64 << 20;
 const MOST_DRAWN: u32 = 6000;
 const MOST_CLIPS: usize = 64;
+/// How large a file may be that an app reads, in bytes, and how many one can have.
+const DOCUMENT: u64 = 16 << 20;
+const DOCUMENTS: usize = 1000;
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
@@ -60,6 +63,8 @@ struct Shared {
     /// What is new, and which process it comes from.
     news: Mutex<Vec<(u64, AndroidNews)>>,
     saved: Mutex<Saved>,
+    /// The files that apps may use, by their package names.
+    chosen: Mutex<HashMap<String, Vec<Chosen>>>,
     /// A process is not among the writers any more.
     written: Condvar,
     wake: Box<dyn Fn() + Send + Sync>,
@@ -68,6 +73,12 @@ struct Shared {
     program: PathBuf,
     /// Who makes connections, if anybody does.
     connect: Mutex<Option<Connect>>,
+}
+
+/// A file that the user has chosen for an app. Its number is its place among those of the app.
+struct Chosen {
+    path: PathBuf,
+    writes: bool,
 }
 
 /// An app's process, as long as anybody is interested in it.
@@ -132,6 +143,7 @@ impl Android {
             shared: Arc::new(Shared {
                 news: Mutex::new(Vec::new()),
                 saved: Mutex::default(),
+                chosen: Mutex::default(),
                 written: Condvar::new(),
                 wake: Box::new(wake),
                 root,
@@ -206,6 +218,7 @@ impl Android {
             }
             AndroidCommand::Uninstall { slot, package } => {
                 let running = self.running.remove(&slot);
+                lock(&self.shared.chosen).remove(&package);
                 let mut saved = lock(&self.shared.saved);
                 if let Some(running) = &running {
                     running.state.gone.store(true, Relaxed);
@@ -260,6 +273,27 @@ impl Android {
             AndroidCommand::Clip { slot, text } => {
                 let message = Message::new(to::CLIP).byte(u8::from(text.is_some()));
                 self.say(slot, message.bytes(text.unwrap_or_default().as_bytes()));
+            }
+            AndroidCommand::Give {
+                slot,
+                package,
+                file,
+            } => {
+                let Some(say) = self.running.get(&slot).map(|own| own.say.clone()) else {
+                    return;
+                };
+                let shared = Arc::clone(&self.shared);
+                let give = move || {
+                    let given = file.and_then(|file| shared.choose(package, file));
+                    let message = Message::new(to::GIVEN);
+                    let message = match given {
+                        Some((id, name)) => message.long(id).bytes(name.as_bytes()),
+                        None => message,
+                    };
+                    // If its process is gone, nobody has to know.
+                    let _ = say.send(message);
+                };
+                thread::spawn(give);
             }
             AndroidCommand::Online { slot, on } => self.online(slot, on),
             AndroidCommand::Stop(slot) => drop(self.running.remove(&slot)),
@@ -318,6 +352,43 @@ impl Android {
     }
 }
 
+impl Shared {
+    /// Lets an app use a file, and makes it if it is a new one. Returns its number and its name.
+    fn choose(&self, package: String, file: AndroidFile) -> Option<(u64, String)> {
+        let (path, writes) = match file {
+            AndroidFile::There { path, writes } => (path, writes),
+            AndroidFile::New { folder, name } => {
+                let made = petrel_files::make_document(&self.root, &folder, &name);
+                (made.ok()?, true)
+            }
+        };
+        let name = path.file_name()?.to_string_lossy().into_owned();
+        let mut all = lock(&self.chosen);
+        let all = all.entry(package).or_default();
+        let at = match all.iter().position(|one| one.path == path) {
+            Some(at) => at,
+            None if all.len() >= DOCUMENTS => return None,
+            None => {
+                all.push(Chosen { path, writes });
+                all.len() - 1
+            }
+        };
+        Some((at as u64 + 1, name))
+    }
+
+    /// Where the file with this number is, if the app may use it.
+    fn document(&self, package: &str, id: u64, writes: bool) -> Result<PathBuf, String> {
+        let all = lock(&self.chosen);
+        let at = usize::try_from(id).ok().and_then(|id| id.checked_sub(1));
+        let one = all.get(package).zip(at).and_then(|(all, at)| all.get(at));
+        let one = one.ok_or("No such file was chosen")?;
+        if writes && !one.writes {
+            return Err("This file can only be read".to_owned());
+        }
+        Ok(one.path.clone())
+    }
+}
+
 /// Speaks for one process.
 struct Teller {
     number: u64,
@@ -337,6 +408,16 @@ struct Teller {
 struct Nonsense;
 
 impl Teller {
+    fn answer_document(&self, ask: u64, answer: Result<(String, Vec<u8>), String>) {
+        let message = Message::new(to::DOCUMENT).long(ask);
+        let message = match answer {
+            Ok((name, bytes)) => message.byte(1).bytes(name.as_bytes()).bytes(&bytes),
+            Err(why) => message.byte(0).bytes(why.as_bytes()).bytes(&[]),
+        };
+        // If nobody writes to its process any more, it is over.
+        let _ = self.say.send(message);
+    }
+
     /// Starts the process and passes on what is said to it. Returns why that did not work.
     fn run(self, said: Receiver<Message>) -> Option<(Self, String)> {
         let bytes = match read(&self.shared.root, &self.path) {
@@ -535,6 +616,38 @@ impl Teller {
                 slot,
                 text: parts.text()?,
             }),
+            from::PICK => {
+                let saves = parts.byte()? != 0;
+                let (types, name) = (parts.text()?, clean(&parts.text()?));
+                self.tell(AndroidNews::Picks {
+                    slot,
+                    types,
+                    saves: saves.then_some(name),
+                });
+            }
+            // The app waits for this, so nothing else does.
+            from::READ => {
+                let (ask, id) = (parts.long()?, parts.long()?);
+                let path = self.shared.document(&self.package, id, false);
+                let read = path.and_then(|path| {
+                    let name = path.file_name().unwrap_or_default();
+                    let name = name.to_string_lossy().into_owned();
+                    let bytes = petrel_files::read_document(&self.shared.root, &path, DOCUMENT);
+                    bytes.map(|bytes| (name, bytes))
+                });
+                self.answer_document(ask, read);
+            }
+            from::WRITE => {
+                let (ask, id) = (parts.long()?, parts.long()?);
+                let path = self.shared.document(&self.package, id, true);
+                let bytes = parts.bytes()?;
+                let written = path.and_then(|path| {
+                    petrel_files::write_document(&self.shared.root, &path, bytes)?;
+                    let name = path.file_name().unwrap_or_default();
+                    Ok((name.to_string_lossy().into_owned(), Vec::new()))
+                });
+                self.answer_document(ask, written);
+            }
             from::PASTE => self.tell(AndroidNews::Pastes { slot }),
             from::BROWSE => self.tell(AndroidNews::Browses {
                 slot,

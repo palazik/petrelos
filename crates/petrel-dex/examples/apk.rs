@@ -243,7 +243,7 @@ impl Painter {
 }
 fn main() -> Result<()> {
     let mut args = std::env::args().skip(1);
-    let usage = "apk info FILE | apk run FILE [X Y ...] [--out FILE.png]";
+    let usage = "apk info FILE | apk run FILE [X Y | text=WORDS | give=FILE | wait=MS | back | swipe X Y X Y ...] [--out FILE.png]";
     let command = args.next().ok_or(usage)?;
     let path = args.next().ok_or(usage)?;
     let apk = Apk::read(std::fs::read(path)?)?;
@@ -280,6 +280,7 @@ fn main() -> Result<()> {
         Store::default(),
         Box::new(Font),
     )?;
+    app.log();
     let mut output = "frame.png".to_string();
     let mut now = 0;
     // How long the frames took that changed something, in milliseconds.
@@ -323,6 +324,36 @@ fn main() -> Result<()> {
             until = go(&mut app, until + 400);
             continue;
         }
+        // Chooses a file for an app that wants one, and answers it from then on.
+        if let Some(file) = arg.strip_prefix("give=") {
+            eprintln!("it wants {:?}", app.wishes());
+            let name = file.rsplit('/').next().unwrap_or(file).to_owned();
+            app.give(Some(Document {
+                id: 1,
+                name: name.clone(),
+            }));
+            for _ in 0..20 {
+                until = go(&mut app, until + 50);
+                for wish in app.wishes() {
+                    match wish {
+                        Wish::Read { ask, .. } => {
+                            eprintln!("it reads");
+                            app.answer_document(ask, Ok((name.clone(), std::fs::read(file)?)));
+                        }
+                        Wish::Write { ask, bytes, .. } => {
+                            eprintln!("it writes {} bytes", bytes.len());
+                            app.answer_document(ask, Ok((name.clone(), Vec::new())));
+                        }
+                        other => eprintln!("it wants {other:?}"),
+                    }
+                }
+            }
+            continue;
+        }
+        if let Some(time) = arg.strip_prefix("wait=") {
+            until = go(&mut app, until + time.parse::<u64>()?);
+            continue;
+        }
         if arg == "back" {
             app.back();
             until = go(&mut app, until + 600);
@@ -364,6 +395,11 @@ fn main() -> Result<()> {
             at(0.5),
             at(0.95),
         );
+    }
+    if std::env::var_os("LOG").is_some() {
+        for line in app.log() {
+            eprintln!("log {line}");
+        }
     }
     for problem in app.problems() {
         eprintln!("{problem}")

@@ -5,7 +5,9 @@ use std::sync::Arc;
 
 use petrel_render::Stamp;
 
-use crate::android::{AndroidCommand, AndroidDraw, AndroidFrame, AndroidInfo, AndroidNews, GUESTS};
+use crate::android::{
+    AndroidCommand, AndroidDraw, AndroidFile, AndroidFrame, AndroidInfo, AndroidNews, GUESTS,
+};
 use crate::apps::{APPS, FILES};
 use crate::tests::Phone;
 use crate::{HEIGHT, Phase, Shell, WIDTH, keyboard, rgb};
@@ -141,6 +143,7 @@ impl Runner {
                 | AndroidCommand::Show { .. }
                 | AndroidCommand::OpenNotice { .. }
                 | AndroidCommand::Clip { .. }
+                | AndroidCommand::Give { .. }
                 | AndroidCommand::Online { .. } => {}
             }
             self.news
@@ -350,6 +353,94 @@ fn it_talks_to_the_phone() {
         tell(&mut phone, AndroidNews::Browses { slot: 0, url });
         assert_eq!(phone.showing(), showing);
     }
+}
+
+#[test]
+fn a_file_is_chosen_for_it() {
+    let mut phone = visited();
+    phone.disk = Some(crate::filing::Disk::new());
+    log(&mut phone);
+    let picks = |saves: Option<&str>| AndroidNews::Picks {
+        slot: 0,
+        types: "text/*".to_owned(),
+        saves: saves.map(str::to_owned),
+    };
+    let tell = |phone: &mut Phone, news| {
+        phone.android.as_mut().unwrap().news.push(news);
+        phone.frames(2);
+        phone.rest();
+    };
+    let given = |phone: &mut Phone| {
+        let give = |command| match command {
+            AndroidCommand::Give { file, .. } => Some(file),
+            _ => None,
+        };
+        log(phone).into_iter().filter_map(give).collect::<Vec<_>>()
+    };
+    let cancel = (WIDTH / 2.0, HEIGHT - 70.0);
+    tell(&mut phone, picks(None));
+    assert_eq!(phone.showing(), "Files");
+    assert_eq!(given(&mut phone), []);
+    phone.tap(cancel);
+    phone.rest();
+    assert_eq!(phone.showing(), "Android");
+    assert_eq!(given(&mut phone), [None]);
+
+    // Whoever comes back by another way has chosen nothing either.
+    tell(&mut phone, picks(None));
+    phone.close();
+    phone.rest();
+    assert_eq!(given(&mut phone), []);
+    phone.open(FIRST);
+    phone.rest();
+    assert_eq!(given(&mut phone), [None]);
+    assert!(phone.shell.system.android.picking.is_none());
+
+    // Downloads, and the only file in it, which is no text.
+    tell(&mut phone, picks(None));
+    for at in [(200.0, 348.0), (200.0, 208.0)] {
+        phone.tap(at);
+        phone.frames(4);
+        phone.rest();
+    }
+    assert_eq!(phone.showing(), "Files");
+    let any = AndroidNews::Picks {
+        slot: 0,
+        types: "*/*".to_owned(),
+        saves: None,
+    };
+    phone.tap(cancel);
+    phone.rest();
+    given(&mut phone);
+    tell(&mut phone, any);
+    for at in [(200.0, 348.0), (200.0, 208.0)] {
+        phone.tap(at);
+        phone.frames(4);
+        phone.rest();
+    }
+    assert_eq!(phone.showing(), "Android");
+    let all = given(&mut phone);
+    let [Some(AndroidFile::There { path, writes: true })] = &all[..] else {
+        panic!("{all:?}");
+    };
+    assert!(path.starts_with("/home/Downloads"), "{path:?}");
+
+    tell(&mut phone, picks(Some("../a/b.txt")));
+    phone.tap((WIDTH * 0.75, HEIGHT - 70.0));
+    phone.rest();
+    assert_eq!(phone.showing(), "Android");
+    let file = AndroidFile::New {
+        folder: "/home".into(),
+        name: "a b.txt".to_owned(),
+    };
+    assert_eq!(given(&mut phone), [Some(file)]);
+
+    // Behind the user's back nothing opens.
+    phone.close();
+    phone.rest();
+    tell(&mut phone, picks(None));
+    assert_eq!(phone.showing(), "home");
+    assert_eq!(given(&mut phone), [None]);
 }
 
 #[test]

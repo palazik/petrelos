@@ -12,13 +12,53 @@ pub enum Wish {
         quiet: bool,
     },
     /// Takes it back.
-    Withdraw { key: String },
+    Withdraw {
+        key: String,
+    },
     /// Puts a text into the clipboard.
-    Copy { text: String },
+    Copy {
+        text: String,
+    },
     /// Wants to read the clipboard, and waits for `App::set_clip`.
     Paste,
+    /// Lets the user choose a file, and waits for `App::give`. `types` are those that it can use, with
+    /// spaces between them. With a `name` it is a new file for which a place is chosen.
+    Pick {
+        types: String,
+        name: Option<String>,
+    },
+    /// Reads or writes a whole file that it was given, and waits for `App::answer_document`.
+    Read {
+        ask: u64,
+        id: u64,
+    },
+    Write {
+        ask: u64,
+        id: u64,
+        bytes: Vec<u8>,
+    },
     /// Opens an address of the web.
-    Browse { url: String },
+    Browse {
+        url: String,
+    },
+}
+
+/// A file that was chosen for an app. The number means it from then on.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Document {
+    pub id: u64,
+    pub name: String,
+}
+
+/// A thread that waits for something about a file.
+pub(crate) struct Waiting {
+    pub ask: u64,
+    pub thread: usize,
+    /// When it gives up, in milliseconds.
+    pub until: i64,
+    pub id: u64,
+    /// The name and the contents, or why there are none.
+    pub answer: Option<Result<(String, Vec<u8>), String>>,
 }
 
 /// So many can wait. An app that wants more than that gets nothing.

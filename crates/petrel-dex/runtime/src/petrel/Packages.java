@@ -139,8 +139,33 @@ public final class Packages extends PackageManager {
 
     private static String type(Intent intent) { return intent.resolveTypeIfNeeded(Resolver.get()); }
 
-    /** The phone's own browser, as apps see it. */
-    static final ComponentName WEB = new ComponentName("org.petrelos.web", "org.petrelos.web.Web");
+    /** The phone's own browser and its files, as apps see them. */
+    static final String PHONE = "org.petrelos.";
+    static final ComponentName WEB = new ComponentName(PHONE + "web", PHONE + "web.Web");
+    static final ComponentName FILES = new ComponentName(PHONE + "files", PHONE + "files.Files");
+
+    /** What kind of file is wanted, or null if it is none. */
+    static String pickType(Intent intent) {
+        String type = intent.getType();
+        if (type != null) return type;
+        String data = String.valueOf(intent.getData());
+        for (String kind : new String[] {"images", "video", "audio"}) {
+            if (data.startsWith("content://media/") && data.contains("/" + kind)) return kind.replace("images", "image") + "/*";
+        }
+        return Intent.ACTION_PICK.equals(intent.getAction()) ? null : "*/*";
+    }
+
+    static boolean isPick(Intent intent) {
+        String action = String.valueOf(intent.getAction());
+        switch (action) {
+            case Intent.ACTION_GET_CONTENT: case Intent.ACTION_OPEN_DOCUMENT: case Intent.ACTION_CREATE_DOCUMENT: return true;
+            case Intent.ACTION_PICK: {
+                String type = pickType(intent);
+                return type != null && !type.startsWith("vnd.");
+            }
+            default: return false;
+        }
+    }
 
     static boolean isWeb(Intent intent) {
         String scheme = intent.getScheme();
@@ -149,17 +174,19 @@ public final class Packages extends PackageManager {
 
     public List<ResolveInfo> queryIntentActivities(Intent intent, int flags) {
         List<ResolveInfo> all = own.query(own.activities, intent, type(intent), (flags & MATCH_DEFAULT_ONLY) != 0);
-        if (!all.isEmpty() || !isWeb(intent) || intent.getPackage() != null && !intent.getPackage().equals(WEB.getPackageName())) return all;
-        ResolveInfo web = new ResolveInfo();
-        web.activityInfo = new ActivityInfo();
-        web.activityInfo.packageName = WEB.getPackageName();
-        web.activityInfo.name = WEB.getClassName();
-        web.activityInfo.nonLocalizedLabel = web.nonLocalizedLabel = "Web";
-        web.activityInfo.exported = web.activityInfo.enabled = true;
-        web.activityInfo.applicationInfo = new ApplicationInfo();
-        web.activityInfo.applicationInfo.packageName = WEB.getPackageName();
-        web.isDefault = true;
-        return java.util.Collections.singletonList(web);
+        if (!all.isEmpty()) return all;
+        ComponentName who = isWeb(intent) ? WEB : isPick(intent) ? FILES : null;
+        if (who == null || intent.getPackage() != null && !intent.getPackage().equals(who.getPackageName())) return all;
+        ResolveInfo phone = new ResolveInfo();
+        phone.activityInfo = new ActivityInfo();
+        phone.activityInfo.packageName = who.getPackageName();
+        phone.activityInfo.name = who.getClassName();
+        phone.activityInfo.nonLocalizedLabel = phone.nonLocalizedLabel = who == WEB ? "Web" : "Files";
+        phone.activityInfo.exported = phone.activityInfo.enabled = true;
+        phone.activityInfo.applicationInfo = new ApplicationInfo();
+        phone.activityInfo.applicationInfo.packageName = who.getPackageName();
+        phone.isDefault = true;
+        return java.util.Collections.singletonList(phone);
     }
 
     private static ResolveInfo first(List<ResolveInfo> all) { return all.isEmpty() ? null : all.get(0); }

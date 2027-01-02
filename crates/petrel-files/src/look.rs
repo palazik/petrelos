@@ -368,15 +368,18 @@ pub fn settle(folder: BorrowedFd, draft: &CString, new: &OsStr) -> Result<OsStri
 }
 
 pub fn write(disk: &Disk, path: &Path, contents: Contents) -> Result<PathBuf> {
+    write_bytes(disk, path, &bytes(contents)?)
+}
+
+pub fn write_bytes(disk: &Disk, path: &Path, bytes: &[u8]) -> Result<PathBuf> {
     let (folder, name) = disk.own(path)?;
     if let Ok(stat) = statat(&folder, &name, AtFlags::SYMLINK_NOFOLLOW)
         && file_type(&stat) != FileType::RegularFile
     {
         return Err(Trouble::NotAFile);
     }
-    let bytes = bytes(contents)?;
     enough(disk, bytes.len() as u64)?;
-    let draft = draft(folder.as_fd(), &bytes)?;
+    let draft = draft(folder.as_fd(), bytes)?;
     // All of it is there, or the old file still is.
     if let Err(error) = renameat(&folder, &draft, &folder, &name) {
         let _ = unlinkat(&folder, &draft, AtFlags::empty());

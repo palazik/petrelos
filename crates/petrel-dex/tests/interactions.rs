@@ -529,3 +529,75 @@ fn an_app_talks_to_the_phone_around_it() {
     assert!(!phone.app.goes_on());
     assert_eq!(phone.app.next_wake(), None);
 }
+
+#[test]
+fn a_dialog_that_closes_in_a_frame_is_gone() {
+    let mut phone = open!("Talks");
+    phone.press("Ask");
+    phone.has("Really?");
+    phone.rest(1000);
+    assert!(phone.texts().iter().all(|text| text.2 != "Really?"));
+}
+
+#[test]
+fn a_file_is_chosen_read_and_written() {
+    let mut phone = open!("Talks");
+    let pick = |types: &str, name: Option<&str>| Wish::Pick {
+        types: types.to_owned(),
+        name: name.map(str::to_owned),
+    };
+    let file = |id| Document {
+        id,
+        name: "a.txt".to_owned(),
+    };
+    phone.press("Open");
+    assert_eq!(phone.app.wishes(), [pick("text/*", None)]);
+    phone.app.pause();
+    phone.app.give(None);
+    phone.app.resume();
+    phone.rest(8);
+    phone.has("Nothing for 1");
+
+    phone.press("Open");
+    phone.app.wishes();
+    phone.app.pause();
+    phone.app.give(Some(file(7)));
+    assert_eq!(phone.app.wishes(), [], "it hears that when it is back");
+    phone.app.resume();
+    let good = |text: &str| Ok(("a.txt".to_owned(), text.as_bytes().to_vec()));
+    let mut wrote = None;
+    for _ in 0..8 {
+        for wish in phone.app.wishes() {
+            match wish {
+                Wish::Read { ask, id: 7 } => phone.app.answer_document(ask, good("old")),
+                Wish::Write { ask, id: 7, bytes } => {
+                    wrote = Some(String::from_utf8(bytes).unwrap());
+                    phone.app.answer_document(ask, good(""));
+                }
+                other => panic!("{other:?}"),
+            }
+        }
+    }
+    assert_eq!(wrote.as_deref(), Some("old+ours"));
+    phone.rest(8);
+    phone.has("a.txt text/plain: old");
+
+    phone.press("Create");
+    assert_eq!(phone.app.wishes(), [pick("text/plain", Some("new.txt"))]);
+    phone.app.give(Some(file(8)));
+    // First how large it is.
+    let [Wish::Read { ask, id: 8 }] = phone.app.wishes()[..] else {
+        panic!("it reads");
+    };
+    phone.app.answer_document(ask, good(""));
+    let [Wish::Write { ask, id: 8, .. }] = phone.app.wishes()[..] else {
+        panic!("it writes");
+    };
+    phone
+        .app
+        .answer_document(ask, Err("The phone is full".to_owned()));
+    phone.rest(8);
+    phone.has("a.txt text/plain:  but The phone is full");
+    // An answer that nobody waits for.
+    phone.app.answer_document(ask, good(""));
+}

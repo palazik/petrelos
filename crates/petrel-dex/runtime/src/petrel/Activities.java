@@ -132,6 +132,7 @@ public final class Activities {
 
     public static void pause() {
         shown = false;
+        Documents.closeAll();
         if (resumed != null) resumed.activity.petrelLeaves();
         settle();
         if (application != null) application.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN);
@@ -165,6 +166,10 @@ public final class Activities {
     private static boolean around(Activity from, String who, Intent intent, int request) {
         boolean web = Packages.isWeb(intent) && (intent.getComponent() == null || intent.getComponent().equals(Packages.WEB));
         String text = Intent.ACTION_SEND.equals(intent.getAction()) ? intent.getStringExtra(Intent.EXTRA_TEXT) : null;
+        if (Packages.isPick(intent) && (Packages.FILES.equals(intent.getComponent()) || intent.getComponent() == null && !own(intent))) {
+            pick(from, who, intent, request);
+            return true;
+        }
         if (!web && text == null || intent.getComponent() == null && own(intent)) return false;
         if (web) {
             Host.browse(intent.getDataString());
@@ -180,9 +185,39 @@ public final class Activities {
         return true;
     }
 
+    /** Who waits for a file that the user chooses. */
+    private static Runnable refused;
+    private static java.util.function.Consumer<Intent> taken;
+
+    private static void pick(Activity from, String who, Intent intent, int request) {
+        if (refused != null) refused.run();
+        taken = data -> {
+            refused = null;
+            taken = null;
+            Entry asks = of(from);
+            if (asks != null && request >= 0) answer(asks, who, request, data == null ? Activity.RESULT_CANCELED : Activity.RESULT_OK, data);
+            later();
+        };
+        refused = () -> taken.accept(null);
+        String name = null;
+        if (Intent.ACTION_CREATE_DOCUMENT.equals(intent.getAction())) {
+            name = intent.getStringExtra(Intent.EXTRA_TITLE);
+            if (name == null) name = "";
+        }
+        String[] types = intent.getStringArrayExtra(Intent.EXTRA_MIME_TYPES);
+        Host.pick(types != null && types.length > 0 ? String.join(" ", types) : Packages.pickType(intent), name);
+    }
+
+    /** The user has chosen a file, or none. */
+    static void given(String number) {
+        if (taken == null) return;
+        int all = Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION;
+        taken.accept(number.isEmpty() ? null : new Intent().setData(Documents.uri(number)).addFlags(all));
+    }
+
     private static boolean own(Intent intent) {
         ResolveInfo found = Packages.get().resolveActivity(intent, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY);
-        return found != null && !found.activityInfo.packageName.equals(Packages.WEB.getPackageName());
+        return found != null && !found.activityInfo.packageName.startsWith(Packages.PHONE);
     }
 
     public static void startActivity(Activity from, Intent intent, int request, Bundle options) { startActivity(from, null, intent, request, options); }

@@ -34,6 +34,37 @@ public class Talks extends Column {
 
     protected void onNewIntent(Intent intent) { output.setText("From " + intent.getStringExtra("from")); }
 
+    /** Shows what is in the file, and writes something into it. */
+    protected void onActivityResult(int request, int code, Intent data) {
+        if (code != RESULT_OK) {
+            output.setText("Nothing for " + request);
+            return;
+        }
+        Uri uri = data.getData();
+        if (checkCallingOrSelfUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            output.setText("Not allowed");
+            return;
+        }
+        String name = "?";
+        try (android.database.Cursor cursor = getContentResolver().query(uri, null, null, null, null)) {
+            if (cursor.moveToFirst()) name = cursor.getString(cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME));
+        }
+        StringBuilder text = new StringBuilder();
+        try {
+            if (request == 1) {
+                try (java.io.InputStream in = getContentResolver().openInputStream(uri)) {
+                    for (int c; (c = in.read()) >= 0; ) text.append((char) c);
+                }
+            }
+            try (java.io.Writer out = new java.io.OutputStreamWriter(getContentResolver().openOutputStream(uri, "wt"))) {
+                out.write(text + "+ours");
+            }
+        } catch (java.io.IOException e) {
+            text.append(" but ").append(e.getMessage());
+        }
+        output.setText(name + " " + getContentResolver().getType(uri) + ": " + text);
+    }
+
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         NotificationManager notices = getSystemService(NotificationManager.class);
@@ -51,6 +82,13 @@ public class Talks extends Column {
             startActivity(link);
         });
         button("Share", view -> startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "shared"), "To")));
+        button("Open", view -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("text/*"), 1));
+        button("Create", view -> startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("text/plain").putExtra(Intent.EXTRA_TITLE, "new.txt"), 2));
+        button("Ask", view -> {
+            Dialog dialog = new AlertDialog.Builder(this).setMessage("Really?").show();
+            // Some go away while a frame is made, and not between two of them.
+            view.postDelayed(() -> android.view.Choreographer.getInstance().postFrameCallback(time -> dialog.dismiss()), 500);
+        });
         button("Serve", view -> startService(new Intent(this, Beat.class)));
     }
 }

@@ -8,6 +8,7 @@ use std::sync::Arc;
 use petrel_render::{Color, Face, Stamp};
 
 use crate::apps::APPS;
+use crate::files::FileKind;
 use crate::system::System;
 use crate::{BOLD, HEIGHT, Phase, REGULAR, WIDTH};
 
@@ -105,6 +106,40 @@ pub struct AndroidFrame {
     pub turned: bool,
 }
 
+/// A file for an app.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum AndroidFile {
+    There { path: PathBuf, writes: bool },
+    New { folder: PathBuf, name: String },
+}
+
+/// What an app wants from the files.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Picking {
+    pub slot: usize,
+    /// The name of the app.
+    pub app: String,
+    types: String,
+    /// What a new file shall be called, for which it wants a place.
+    pub saves: Option<String>,
+}
+
+impl Picking {
+    /// Whether the app can use such a file. What nobody here knows better is up to the app.
+    pub fn takes(&self, kind: FileKind) -> bool {
+        let of = |start: &str| self.types.split(' ').any(|own| own.starts_with(start));
+        self.saves.is_none()
+            && match kind {
+                FileKind::Folder | FileKind::Link { .. } | FileKind::Special => false,
+                FileKind::Picture => of("image/") || of("*"),
+                FileKind::Film => of("video/") || of("*"),
+                FileKind::Text => of("text/") || of("application/") || of("*"),
+                FileKind::Package => of("application/") || of("*"),
+                FileKind::Other => !self.types.split(' ').all(|own| own.starts_with("image/")),
+            }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum AndroidCommand {
     /// Reads what an .apk file says about itself.
@@ -151,6 +186,12 @@ pub enum AndroidCommand {
     OpenNotice {
         slot: usize,
         key: String,
+    },
+    /// The file that was chosen for an app, or `None` if there is none.
+    Give {
+        slot: usize,
+        package: String,
+        file: Option<AndroidFile>,
     },
     /// What is in the clipboard, as an answer. `None` if it may not know.
     Clip {
@@ -206,6 +247,12 @@ pub enum AndroidNews {
     Pastes {
         slot: usize,
     },
+    /// Wants a file to be chosen, of one of these types. With a name it is a place for a new one.
+    Picks {
+        slot: usize,
+        types: String,
+        saves: Option<String>,
+    },
     /// Opens an address of the web.
     Browses {
         slot: usize,
@@ -230,6 +277,7 @@ impl AndroidNews {
             | Self::Copies { slot, .. }
             | Self::Pastes { slot }
             | Self::Browses { slot, .. }
+            | Self::Picks { slot, .. }
             | Self::Over { slot, .. } => Some(*slot),
         }
     }
@@ -270,6 +318,8 @@ pub(crate) struct Guests {
     pub kept_off: [bool; GUESTS],
     /// Those whose notifications the user does not want to see.
     pub muted: [bool; GUESTS],
+    /// An app waits until somebody chooses a file for it.
+    pub picking: Option<Picking>,
     online: [bool; GUESTS],
     /// What an earlier shell had installed: places and files.
     pub returns: Vec<(usize, PathBuf)>,
@@ -312,6 +362,38 @@ impl Guests {
             }
         }
         new
+    }
+
+    /// An app waits for a file from now on.
+    pub(crate) fn ask_for_file(
+        &mut self,
+        slot: usize,
+        app: String,
+        types: String,
+        saves: Option<String>,
+    ) {
+        if let Some(old) = self.picking.take() {
+            self.give(old.slot, None);
+        }
+        self.picking = Some(Picking {
+            slot,
+            app,
+            types,
+            saves,
+        });
+    }
+
+    /// Gives an app the file that it waits for, or tells it that there is none.
+    pub(crate) fn give(&mut self, slot: usize, file: Option<AndroidFile>) {
+        self.picking.take_if(|picking| picking.slot == slot);
+        if let Some(guest) = &self.all[slot] {
+            let package = guest.info.package.clone();
+            self.commands.push(AndroidCommand::Give {
+                slot,
+                package,
+                file,
+            });
+        }
     }
 
     /// What shall be done since the last call. Apps hear in time whether they may use the internet.

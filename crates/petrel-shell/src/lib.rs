@@ -50,8 +50,8 @@ use system::{Bell, LANDS, System, Timer};
 use ui::{Memory, Ui, id};
 
 pub use android::{
-    ANDROID_SIZE, AndroidCommand, AndroidDraw, AndroidFrame, AndroidInfo, AndroidLooks,
-    AndroidNews, android_face,
+    ANDROID_SIZE, AndroidCommand, AndroidDraw, AndroidFile, AndroidFrame, AndroidInfo,
+    AndroidLooks, AndroidNews, android_face,
 };
 pub use battery::Cell;
 pub use bluetooth::{
@@ -562,6 +562,14 @@ impl Shell {
             AndroidNews::Withdrawn { slot, key } => {
                 self.notices.withdraw(&about(*slot, key));
                 true
+            }
+            // It waits for an answer, so it gets one.
+            AndroidNews::Picks { slot, .. } => {
+                let behind = front != Some(apps::APPS.len() + *slot);
+                if behind {
+                    self.system.android.give(*slot, None);
+                }
+                behind
             }
             // Nobody may read the clipboard or open pages behind the user's back.
             AndroidNews::Pastes { slot }

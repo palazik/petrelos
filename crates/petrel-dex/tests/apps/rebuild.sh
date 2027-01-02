@@ -8,8 +8,8 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 cd "$work"
 mkdir real build
-javac --release 11 -Xlint:-options -encoding UTF-8 -d real "$here/test/Check.java" "$here/test/Library.java" "$here/test/Web.java"
-for name in Check Library Web; do
+javac --release 11 -Xlint:-options -encoding UTF-8 -d real "$here/test/Check.java" "$here/test/Library.java" "$here/test/Web.java" "$here/test/Scripts.java"
+for name in Check Library Web Scripts; do
     java -Duser.timezone=UTC -Duser.language=en -Duser.country=US -Dstdout.encoding=UTF-8 -cp real "test.$name" > "$here/$name.txt"
 done
 # The programs that go into the packages are compiled against our own classes only.
@@ -22,7 +22,7 @@ build() {
         "$work/ours/test/$1.class" $(find "$work/ours/test" -name "$1\$*.class") "$work"/ours/test/Column*.class
     python3 "$pack" "$1"
 }
-for name in Check Library Web Fetch Shapes Calculator Countdown Counter Files Pressure Rows Stopwatch Surface Talks Target Todo Workers; do
+for name in Check Library Web Scripts Fetch Shapes Calculator Countdown Counter Files Pressure Rows Stopwatch Surface Talks Target Todo Workers; do
     build "$name" &
 done
 wait

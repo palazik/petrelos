@@ -74,6 +74,7 @@ public final class Files {
     }
 
     public static long length(String path) {
+        if (path.startsWith(Documents.PLACE)) return Documents.length(path);
         if (path.startsWith(PACKED)) {
             byte[] bytes = packed(path);
             return bytes == null ? -1 : bytes.length;
@@ -103,6 +104,7 @@ public final class Files {
 
     /** Checks that a file can be read. */
     public static void open(String path) throws FileNotFoundException {
+        if (path.startsWith(Documents.PLACE)) Documents.open(path);
         if (length(path) >= 0) return;
         String why = isFolder(path) ? "EISDIR (Is a directory)" : "ENOENT (No such file or directory)";
         throw new FileNotFoundException(path + ": open failed: " + why);
@@ -110,6 +112,10 @@ public final class Files {
 
     /** Makes a file if there is none, and empties it if it is not kept. */
     public static void create(String path, boolean keep) throws FileNotFoundException {
+        if (path.startsWith(Documents.PLACE)) {
+            Documents.create(path, keep);
+            return;
+        }
         String why = null;
         String parent = new java.io.File(plain(path)).getParent();
         if (isFolder(path)) why = "EISDIR (Is a directory)";
@@ -127,6 +133,7 @@ public final class Files {
     public static int read(String path, long at, byte[] out, int start, int count) throws IOException {
         check(out.length, start, count);
         if (count == 0) return 0;
+        if (path.startsWith(Documents.PLACE)) return Documents.read(path, at, out, start, count);
         if (path.startsWith(PACKED)) {
             byte[] bytes = packed(path);
             int n = bytes == null ? 0 : (int) Math.min(count, bytes.length - at);
@@ -139,6 +146,10 @@ public final class Files {
 
     public static void write(String path, long at, byte[] bytes, int start, int count) throws IOException {
         check(bytes.length, start, count);
+        if (path.startsWith(Documents.PLACE)) {
+            Documents.write(path, at, bytes, start, count);
+            return;
+        }
         // A file that was deleted while it was open stays deleted.
         if (length(path) < 0) return;
         Host.fileWrite(name(path), at, bytes, start, count);
@@ -146,8 +157,12 @@ public final class Files {
 
     public static void cut(String path, long length) throws IOException {
         if (length(path) < length) write(path, length, new byte[0], 0, 0);
-        Host.fileCut(name(path), length);
+        if (path.startsWith(Documents.PLACE)) Documents.cut(path, length);
+        else Host.fileCut(name(path), length);
     }
+
+    /** Somebody is done with a file. */
+    public static void close(String path) throws IOException { if (path != null && path.startsWith(Documents.PLACE)) Documents.close(path); }
 
     public static byte[] all(String path) throws IOException {
         open(path);

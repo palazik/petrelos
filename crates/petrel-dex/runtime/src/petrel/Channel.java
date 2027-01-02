@@ -76,5 +76,5 @@ public final class Channel extends FileChannel {
 
     public FileLock lock() { return new FileLock(this); }
     public FileLock tryLock() { return new FileLock(this); }
-    protected void implCloseChannel() {}
+    protected void implCloseChannel() throws IOException { if (writable) Files.close(path); }
 }

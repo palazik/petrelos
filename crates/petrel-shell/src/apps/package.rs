@@ -151,7 +151,7 @@ fn app(ui: &mut Ui, path: &Path, info: &AndroidInfo) {
         let net = if online { "use the internet, " } else { "" };
         ui.note(&format!(
             "It asks for: {wants}. It can {net}vibrate, show notices, and copy and paste while it is \
-             in front. It gets nothing else, and no access to your files."
+             in front. Of your files it sees only those that you choose for it."
         ));
     }
     ui.space(12.0);

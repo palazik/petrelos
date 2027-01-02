@@ -32,7 +32,7 @@ Apps with native code (`.so` files), Google services, accounts, video, a camera 
 - **Java** (`runtime/src/java` and others): language, collections, streams, threads and pools, texts and regular expressions, numbers of any size, dates, files, buffers, packing, JSON and XML.
 - **Android** (`runtime/src/android`): activities, fragments, views, layouts, lists, texts with styles and selection, menus, dialogs, preferences, animations, drawables, services inside the app, databases, and a `WebView` that shows simple pages. It says that it is Android 6 (`SDK_INT` 23).
 - **The internet** (`src/vm/native/net.rs`, `runtime/src/java/net`, `javax/net`): sockets, `HttpURLConnection` with and without TLS, cookies and certificates, in HTTP/1.1. Encryption is done outside, so an app cannot leave out the check of certificates; what it checks itself comes on top. Apps cannot be servers, and there is no UDP.
-- **The phone around it** (`App::wishes`): notifications, the clipboard, and links that open in the browser of PetrelOS. A text that an app shares goes to the clipboard. A service with a notification goes on while nobody sees the app.
+- **The phone around it** (`App::wishes`): notifications, the clipboard, links that open in the browser of PetrelOS, and files that the user chooses (`App::give`). A text that an app shares goes to the clipboard. A service with a notification goes on while nobody sees the app.
 - **Looks** (`src/system.rs`): the styles and themes of Android, with PetrelOS's own look.
 - **Drawing** (`src/vm/canvas.rs`, `raster.rs`): plain shapes, text and pictures go to the GPU as they are. Everything else is drawn here once and kept for as long as it stays the same, wherever it is on the screen and however faint.
 - **Landscape**: an app that wants it gets a wide screen, and the frame says that it is turned (`App::frame_turned`).
@@ -45,7 +45,7 @@ An app has 8.3 ms for a frame at 120 Hz. Scrolling and playing in nine of the ap
 
 An app gets 64 MiB of memory, 64 threads, and a number of steps for each event that the host sets (`App::set_step_budget`). Signatures of `.apk` files are not checked.
 
-Known differences: the last digit of `Random.nextGaussian`, no time zones with summer time, no sockets, a clipboard for the app alone, and notifications that are kept but not shown.
+Known differences: the last digit of `Random.nextGaussian`, no time zones with summer time, no sockets, and a file that the user has chosen has to be chosen again after the app was closed.
 
 ## Use
 
@@ -76,4 +76,4 @@ cargo test --offline -p petrel-dex
 cargo run --offline --release -p petrel-dex --example apk -- run some.apk 120 72 --out frame.png
 ```
 
-`tests/interactions.rs` uses small apps as a person does. `tests/programs.rs` runs programs: `Check` and `Library` use a bit of everything from `java.*`, and their text has to be the one that a real JDK gives for the same code. `Shapes` draws and keeps a file. One more test looks for an implementation of every native method. `tests/apps/rebuild.sh` builds the small apps, and needs a JDK, `d8` and Python 3.
+`tests/interactions.rs` uses small apps as a person does. `tests/programs.rs` runs programs: `Check`, `Library`, `Web` and `Scripts` use a bit of everything from `java.*`, and their text has to be the one that a real JDK gives for the same code. `Shapes` draws and keeps a file. One more test looks for an implementation of every native method. `tests/apps/rebuild.sh` builds the small apps, and needs a JDK, `d8` and Python 3.

@@ -49,7 +49,7 @@ public class ParcelFileDescriptor implements Parcelable, java.io.Closeable {
     public long getStatSize() { return file.length(); }
     public int getFd() { return 100; }
     public int detachFd() { return 100; }
-    public void close() throws IOException {}
+    public void close() throws IOException { petrel.Files.close(file.getPath()); }
     public int describeContents() { return CONTENTS_FILE_DESCRIPTOR; }
     public void writeToParcel(Parcel out, int flags) { out.writeParcelable(this, flags); }
 }

@@ -2,7 +2,7 @@
 //! The world around an app: its screen, what it has saved, and what it was told and has said.
 use super::app::{Clock, Draw, Measure, Screen, Touch};
 use super::*;
-use crate::wish::{MOST_WISHES, Wish};
+use crate::wish::{MOST_WISHES, Waiting, Wish};
 use crate::{Store, res::Device, res::Resources, system};
 use std::collections::VecDeque;
 
@@ -21,6 +21,8 @@ pub(super) enum Event {
     Online,
     /// Somebody tapped a notification.
     Notice(String),
+    /// A file was chosen, or none.
+    Given(Option<u64>),
 }
 
 pub(super) struct Host {
@@ -50,6 +52,10 @@ pub(super) struct Host {
     pub clip_until: Option<i64>,
     pub clip: Option<Option<String>>,
     pub clip_for: usize,
+    /// Who waits for files, how often somebody did, and the names of those that are known.
+    pub waiting: Vec<Waiting>,
+    pub asked: u64,
+    pub names: HashMap<u64, String>,
     /// A service wants to go on while nobody sees the app.
     pub busy: bool,
     pub vibrator: Option<Box<dyn FnMut(u64) + Send>>,
@@ -58,6 +64,8 @@ pub(super) struct Host {
     pub online: bool,
     pub lines: native::net::Lines,
     pub finished: bool,
+    /// What the app writes for those who made it, if somebody looks for a fault.
+    pub log: Option<Vec<String>>,
     /// The last time that was given out in nanoseconds. Each one is later than that before.
     pub nanos: i64,
 }
@@ -107,12 +115,16 @@ impl Host {
             clip_until: None,
             clip: None,
             clip_for: 0,
+            waiting: Vec::new(),
+            asked: 0,
+            names: HashMap::new(),
             busy: false,
             vibrator: None,
             keyboard: false,
             online: false,
             lines: native::net::Lines::default(),
             finished: false,
+            log: None,
             nanos: 0,
         })
     }

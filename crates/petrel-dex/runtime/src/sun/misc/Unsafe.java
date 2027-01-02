@@ -8,13 +8,13 @@ import petrel.Members;
 /**
  * Libraries reach for this when they share something between threads. An "offset" is the number of a field that was
  * asked for, or a place in an array: nothing here can get at memory. Threads never run at the same moment, so a lock
- * is enough.
+ * is enough. The numbers are small, because there are libraries that keep only 20 bits of them.
  */
 public final class Unsafe {
     private static final Unsafe theUnsafe = new Unsafe();
     private static final ArrayList<Field> FIELDS = new ArrayList<>();
     private static final ArrayList<int[]> NUMBERS = new ArrayList<>();
-    private static final long FIRST = 1L << 40;
+    private static final int FIRST = 16;
     public static final int INVALID_FIELD_OFFSET = -1;
 
     private Unsafe() {}
@@ -29,10 +29,15 @@ public final class Unsafe {
                 FIELDS.add(field);
                 NUMBERS.add(new int[] {field.petrelNumber()});
             }
-            return FIRST + at;
+            return FIRST + at * 8L;
         }
     }
 
+    /** Which field it is, or -1 for a place in an array. */
+    private static int field(Object of, long offset) { return of.getClass().isArray() ? -1 : (int) (offset - FIRST) / 8; }
+
+    public long staticFieldOffset(Field field) { return objectFieldOffset(field); }
+    public Object staticFieldBase(Field field) { return field.getDeclaringClass(); }
     public int arrayBaseOffset(Class<?> type) { return 16; }
 
     public int arrayIndexScale(Class<?> type) {
@@ -43,10 +48,8 @@ public final class Unsafe {
     private static int index(Object array, long offset) { return (int) ((offset - 16) / theUnsafe.arrayIndexScale(array.getClass())); }
 
     private static long raw(Object from, long offset) {
-        if (offset >= FIRST) {
-            int at = (int) (offset - FIRST);
-            return Members.getRaw(FIELDS.get(at).getDeclaringClass(), NUMBERS.get(at)[0], from);
-        }
+        int at = field(from, offset);
+        if (at >= 0) return Members.getRaw(FIELDS.get(at).getDeclaringClass(), NUMBERS.get(at)[0], from);
         int i = index(from, offset);
         if (from instanceof int[]) return ((int[]) from)[i];
         if (from instanceof long[]) return ((long[]) from)[i];
@@ -59,8 +62,8 @@ public final class Unsafe {
     }
 
     private static void raw(Object to, long offset, long value) {
-        if (offset >= FIRST) {
-            int at = (int) (offset - FIRST);
+        int at = field(to, offset);
+        if (at >= 0) {
             Members.setRaw(FIELDS.get(at).getDeclaringClass(), NUMBERS.get(at)[0], to, value);
             return;
         }
@@ -76,17 +79,17 @@ public final class Unsafe {
     }
 
     public Object getObject(Object from, long offset) {
-        if (offset < FIRST) return ((Object[]) from)[index(from, offset)];
-        int at = (int) (offset - FIRST);
+        int at = field(from, offset);
+        if (at < 0) return ((Object[]) from)[index(from, offset)];
         return Members.getObject(FIELDS.get(at).getDeclaringClass(), NUMBERS.get(at)[0], from);
     }
 
     public void putObject(Object to, long offset, Object value) {
-        if (offset < FIRST) {
+        int at = field(to, offset);
+        if (at < 0) {
             ((Object[]) to)[index(to, offset)] = value;
             return;
         }
-        int at = (int) (offset - FIRST);
         Members.setObject(FIELDS.get(at).getDeclaringClass(), NUMBERS.get(at)[0], to, value);
     }
 

@@ -76,9 +76,7 @@ public class Thread implements Runnable {
         try {
             run();
         } catch (Throwable error) {
-            if (handler != null) handler.uncaughtException(this, error);
-            else if (anyHandler != null) anyHandler.uncaughtException(this, error);
-            else petrel.Main.failed(error, false);
+            getUncaughtExceptionHandler().uncaughtException(this, error);
         }
         synchronized (this) {
             over = true;
@@ -179,7 +177,7 @@ public class Thread implements Runnable {
     public void setContextClassLoader(ClassLoader loader) {}
     public StackTraceElement[] getStackTrace() { return new Throwable().getStackTrace(); }
     public void setUncaughtExceptionHandler(UncaughtExceptionHandler handler) { this.handler = handler; }
-    public UncaughtExceptionHandler getUncaughtExceptionHandler() { return handler; }
+    public UncaughtExceptionHandler getUncaughtExceptionHandler() { return handler == null ? getThreadGroup() : handler; }
     public static void setDefaultUncaughtExceptionHandler(UncaughtExceptionHandler handler) { anyHandler = handler; }
     public static UncaughtExceptionHandler getDefaultUncaughtExceptionHandler() { return anyHandler; }
     public static void dumpStack() { new Throwable().printStackTrace(); }

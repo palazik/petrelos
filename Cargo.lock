@@ -1433,6 +1433,7 @@ version = "0.0.1"
 dependencies = [
  "libc",
  "petrel-dex",
+ "petrel-files",
  "petrel-render",
  "petrel-shell",
  "rustix 1.1.7",

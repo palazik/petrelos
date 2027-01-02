@@ -6,7 +6,9 @@ use std::collections::HashSet;
 use std::io::{self, Read, Stdin, Stdout, stdin, stdout};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
-use petrel_dex::{Apk, App, Clock, Draw, Measure, Outline, Picture, Screen, Store, Touch, Wish};
+use petrel_dex::{
+    Apk, App, Clock, Document, Draw, Measure, Outline, Picture, Screen, Store, Touch, Wish,
+};
 use petrel_render::{Stamp, Text};
 use petrel_shell::android_face;
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
@@ -194,7 +196,8 @@ fn plain(text: &str) -> String {
             format!("It needs a part of Android that PetrelOS does not have yet: {part}.")
         }
     } else {
-        text.to_owned()
+        // The rest says where it was, which is only of use to whoever made the app.
+        text.lines().next().unwrap_or_default().to_owned()
     };
     words.chars().take(LONGEST).collect()
 }
@@ -227,6 +230,14 @@ fn write_wish(wish: &Wish) -> Message {
         Wish::Withdraw { key } => Message::new(from::WITHDRAW).bytes(key.as_bytes()),
         Wish::Copy { text } => Message::new(from::COPY).bytes(text.as_bytes()),
         Wish::Paste => Message::new(from::PASTE),
+        Wish::Pick { types, name } => Message::new(from::PICK)
+            .byte(u8::from(name.is_some()))
+            .bytes(types.as_bytes())
+            .bytes(name.as_deref().unwrap_or_default().as_bytes()),
+        Wish::Read { ask, id } => Message::new(from::READ).long(*ask).long(*id),
+        Wish::Write { ask, id, bytes } => {
+            Message::new(from::WRITE).long(*ask).long(*id).bytes(bytes)
+        }
         Wish::Browse { url } => Message::new(from::BROWSE).bytes(url.as_bytes()),
     }
 }
@@ -338,6 +349,24 @@ impl Running {
             to::NOTICE => {
                 if let Some(key) = parts.text() {
                     self.app.open_notice(&key);
+                }
+            }
+            to::GIVEN => {
+                let id = parts.long();
+                let name = parts.text();
+                let file = id.zip(name).map(|(id, name)| Document { id, name });
+                self.app.give(file);
+            }
+            to::DOCUMENT => {
+                let (ask, good) = (parts.long(), parts.byte() == Some(1));
+                let (words, bytes) = (parts.text(), parts.bytes());
+                if let (Some(ask), Some(words), Some(bytes)) = (ask, words, bytes) {
+                    let answer = if good {
+                        Ok((words, bytes.to_vec()))
+                    } else {
+                        Err(words)
+                    };
+                    self.app.answer_document(ask, answer);
                 }
             }
             to::CLIP => {

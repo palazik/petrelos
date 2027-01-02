@@ -22,6 +22,7 @@ public final class Resolver extends ContentResolver {
     }
 
     protected ContentProvider petrelProvider(String authority) {
+        if (Documents.AUTHORITY.equals(authority)) return Documents.get();
         ProviderInfo info = authority == null ? null : Manifest.get().provider(authority);
         return info == null || !Manifest.get().enabled(info) ? null : start(info);
     }

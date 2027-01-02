@@ -36,7 +36,12 @@ public class FileOutputStream extends OutputStream {
     }
 
     public void write(int value) throws IOException { write(new byte[] {(byte) value}, 0, 1); }
-    public void close() throws IOException { closed = true; }
+    public void close() throws IOException {
+        if (closed) return;
+        closed = true;
+        petrel.Files.close(path);
+    }
+
     public final FileDescriptor getFD() { return new FileDescriptor(path, true); }
     public java.nio.channels.FileChannel getChannel() { return petrel.Channel.of(path, at, false, true); }
 }
