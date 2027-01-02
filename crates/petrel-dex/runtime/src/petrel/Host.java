@@ -57,10 +57,12 @@ public final class Host {
     public static native void keyboard(boolean on);
     public static native void finish();
     public static native void problem(String text);
+    /** Shows the icon of the app to somebody else. */
+    public static native void icon(Peer picture, boolean whole);
     public static native void log(int level, String tag, String text);
     public static native String describe(Throwable error);
     /** For `info`: "1" if there is a way to the internet. */
-    public static final int INFO_ONLINE = 3, INFO_HAS_CLIP = 4, INFO_OPENS = 5;
+    public static final int INFO_ONLINE = 3, INFO_HAS_CLIP = 4, INFO_OPENS = 5, INFO_SDK = 6, INFO_ICON = 7;
     public static native String info(int what);
 
     /** Settings: `kind` is -1 for none, 0 for an old number, 1 text, 2 many texts, 3 to 6 typed numbers. */

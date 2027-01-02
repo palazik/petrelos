@@ -358,6 +358,7 @@ impl Android {
             pictures: HashMap::new(),
             bytes: 0,
             package: String::new(),
+            looked: None,
             told: false,
         };
         thread::spawn(move || {
@@ -450,6 +451,8 @@ struct Teller {
     pictures: HashMap<u64, Arc<Stamp>>,
     bytes: usize,
     package: String,
+    /// What it says about itself, until its icon is there as well.
+    looked: Option<AndroidInfo>,
     /// The shell has heard how it ended.
     told: bool,
 }
@@ -514,13 +517,17 @@ impl Teller {
             return;
         }
         let why = why.map(str::to_owned);
-        self.tell(match self.aim {
+        let news = match self.aim {
             Aim::Look => AndroidNews::Looked {
                 path: self.path.clone(),
-                info: Err(why.unwrap_or_else(|| "it says nothing about itself".to_owned())),
+                // An app without an icon is one all the same.
+                info: self.looked.take().ok_or_else(|| {
+                    why.unwrap_or_else(|| "it says nothing about itself".to_owned())
+                }),
             },
             Aim::Run { slot, .. } => AndroidNews::Over { slot, why },
-        });
+        };
+        self.tell(news);
     }
 
     /// Hears what the process says until it is gone, and ends it if it does not answer.
@@ -620,11 +627,8 @@ impl Teller {
                 self.package.clone_from(&info.package);
                 match &mut self.aim {
                     Aim::Look => {
-                        self.told = true;
-                        let path = self.path.clone();
-                        let info = Ok(info);
-                        self.tell(AndroidNews::Looked { path, info });
-                        let _ = self.say.send(Message::new(to::QUIT));
+                        self.looked = Some(info);
+                        let _ = self.say.send(Message::new(to::LOOK));
                     }
                     Aim::Run { looks, opens, .. } => {
                         let (looks, opens) = (*looks, opens.take());
@@ -645,6 +649,15 @@ impl Teller {
                         let _ = self.say.send(message);
                     }
                 }
+            }
+            from::ICON if matches!(self.aim, Aim::Look) => {
+                let whole = color(parts)?;
+                let icon = picture(parts)?;
+                let info = self.looked.as_mut()?;
+                info.whole = icon.as_ref().and((whole[3] > 0.0).then_some(whole));
+                info.icon = icon;
+                self.end(None);
+                let _ = self.say.send(Message::new(to::QUIT));
             }
             from::NET => {
                 let ask: NetAsk = read_ask(parts)?;
@@ -873,7 +886,7 @@ fn pass_on(said: &Receiver<Message>, line: &mut impl Write) -> io::Result<()> {
     let mut early = Vec::new();
     for message in said {
         let kind = message.kind();
-        if kind != to::START && kind != to::QUIT {
+        if !matches!(kind, to::START | to::LOOK | to::QUIT) {
             early.push(message);
             continue;
         }
@@ -927,7 +940,8 @@ fn information(parts: &mut Parts) -> Option<AndroidInfo> {
         package,
         name,
         version,
-        icon: picture(parts)?,
+        icon: None,
+        whole: None,
         wants,
         opens,
         takes,

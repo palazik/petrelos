@@ -241,9 +241,17 @@ impl Painter {
         Ok(())
     }
 }
+fn save(picture: &petrel_dex::Picture, output: &str) -> Result<()> {
+    let file = File::create(output)?;
+    let mut encoder = png::Encoder::new(file, picture.width, picture.height);
+    encoder.set_color(png::ColorType::Rgba);
+    encoder.write_header()?.write_image_data(&picture.rgba)?;
+    Ok(())
+}
+
 fn main() -> Result<()> {
     let mut args = std::env::args().skip(1);
-    let usage = "apk info FILE | apk run FILE [X Y | text=WORDS | give=FILE | opens=TYPE:FILE | sends=TYPE:FILE | wait=MS | back | swipe X Y X Y ...] [--out FILE.png]";
+    let usage = "apk info FILE [ICON.png] | apk run FILE [X Y | text=WORDS | give=FILE | opens=TYPE:FILE | sends=TYPE:FILE | wait=MS | back | swipe X Y X Y ...] [--out FILE.png]";
     let command = args.next().ok_or(usage)?;
     let path = args.next().ok_or(usage)?;
     let apk = Apk::read(std::fs::read(path)?)?;
@@ -265,6 +273,16 @@ fn main() -> Result<()> {
         }
         for p in apk.problems() {
             eprintln!("{p}")
+        }
+        // With a third word, a picture of the icon goes into that file.
+        if let Some(file) = args.next() {
+            match petrel_dex::draw_icon(apk) {
+                Some((icon, whole)) => {
+                    println!("Drawn {}x{} {whole}", icon.width, icon.height);
+                    save(&icon, &file)?;
+                }
+                None => println!("Nothing to draw"),
+            }
         }
         return Ok(());
     }

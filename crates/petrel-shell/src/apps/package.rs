@@ -48,6 +48,7 @@ fn app(ui: &mut Ui, path: &Path, info: &AndroidInfo) {
         icon: icons::PACKAGE,
         color: 0x3B7350,
         stamp: info.icon.clone(),
+        whole: info.whole,
     };
     let icon = Rect::new(r.x + 18.0, top + 18.0, 64.0, 64.0);
     let skin = skin(ui.system, &face, icon.w, false);

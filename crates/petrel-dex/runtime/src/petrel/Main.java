@@ -16,6 +16,10 @@ public final class Main {
         thread = Thread.currentThread();
         try {
             Looper.prepareMainLooper();
+            if (Host.info(Host.INFO_ICON).equals("1")) {
+                icon();
+                for (;;) Host.park(-1);
+            }
             Object program = program();
             if (program != null) {
                 ((Runnable) program).run();
@@ -57,6 +61,24 @@ public final class Main {
                 failed(error, Activities.top() == null);
             }
         }
+    }
+
+    private static final int ICON = 240;
+
+    /** Draws the icon of the app for the home screen. One that is only a picture stays as it is. */
+    private static void icon() {
+        AppContext base = new AppContext();
+        android.content.pm.ApplicationInfo app = Manifest.get().application;
+        base.setTheme(app.theme);
+        android.graphics.drawable.Drawable icon = base.getDrawable(app.icon);
+        if (icon == null || icon instanceof android.graphics.drawable.BitmapDrawable) return;
+        android.graphics.Bitmap out = android.graphics.Bitmap.createBitmap(ICON, ICON, android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas canvas = new android.graphics.Canvas(out);
+        icon.setBounds(0, 0, ICON, ICON);
+        boolean whole = icon instanceof android.graphics.drawable.AdaptiveIconDrawable;
+        if (whole) ((android.graphics.drawable.AdaptiveIconDrawable) icon).petrelDraw(canvas);
+        else icon.draw(canvas);
+        Host.icon(out.petrel, whole);
     }
 
     /** Tests are classes that run, and not activities. */

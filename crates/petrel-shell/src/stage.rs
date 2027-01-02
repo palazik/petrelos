@@ -1842,12 +1842,13 @@ impl Stage {
             } else {
                 1.0 - part(a, 0.02, 0.26)
             },
-            |ui| match &info.stamp {
-                Some(stamp) => {
+            |ui| {
+                if info.stamp.is_some() {
                     let r = Rect::new(x - wide / 2.0, y - wide / 2.0, wide, wide);
-                    ui.p.stamped(r.grow(-wide * 0.13), wide * 0.1, stamp);
+                    info.picture(ui.p, r, radius * wide / frame.w);
+                } else {
+                    ui.p.icon(x, y, info.icon, wide / 2.0, FOAM);
                 }
-                None => ui.p.icon(x, y, info.icon, wide / 2.0, FOAM),
             },
         );
         ui.scope = scope(i);

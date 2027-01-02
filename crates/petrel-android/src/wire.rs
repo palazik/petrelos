@@ -37,6 +37,8 @@ pub mod to {
     pub const DOCUMENT: u8 = 15;
     /// A file that is opened with it, or sent to it.
     pub const OPENS: u8 = 16;
+    /// Only its icon is wanted.
+    pub const LOOK: u8 = 17;
 }
 
 /// From an app's process.
@@ -65,6 +67,8 @@ pub mod from {
     pub const PICK: u8 = 15;
     pub const READ: u8 = 16;
     pub const WRITE: u8 = 17;
+    /// Its icon, and the colour around it if it covers the whole tile.
+    pub const ICON: u8 = 18;
 }
 
 /// What a frame consists of.

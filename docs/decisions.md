@@ -167,6 +167,8 @@ An app says what it wants, and the shell decides.
 - **Links** open in Web, also only for the app in front, and only `http` and `https`.
 - **Files** are chosen by the user in Files, which opens for that. The app gets a number for each, and asks for the contents by it; where a file is, it does not learn. It can write only what was opened for that or made by "Save here". The numbers are forgotten when its process ends. A file may have 16 MB.
 - **Open with.** The details of a file list the apps whose manifest says that they can show its type, and those that take it from others. Nobody is asked before, and the app gets this one file. The type comes from the end of the name.
+- **Icons.** The process that looks at a package also draws its icon, since many are drawings and not pictures. An icon with a front and a back covers the whole tile and gets its corners. Code of the app does not run for that.
+- **No Android app comes with the system.** An image holds none that the person who built it did not put into `apps`. People install their own: a link in Web saves an `.apk` to Downloads, and its notice leads to Install.
 - **In the background** an app rests, as before. Only one whose service shows a notification goes on, at most ten times a second, until the service ends or its card is thrown away.
 
 Tested on the PC with an app of our own. Not tested on the phone.

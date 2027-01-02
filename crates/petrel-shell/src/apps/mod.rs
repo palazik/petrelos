@@ -123,6 +123,21 @@ pub(crate) struct Face {
     pub color: u32,
     /// Its own coloured picture, instead of the icon.
     pub stamp: Option<Arc<Stamp>>,
+    /// That picture covers the whole tile, and this is the colour around it.
+    pub whole: Option<Color>,
+}
+
+impl Face {
+    /// Draws its picture, if it has one, on a tile with these corners.
+    pub fn picture(&self, p: &mut Painter, r: Rect, radius: f32) {
+        if let Some(stamp) = &self.stamp {
+            if self.whole.is_some() {
+                p.stamped(r, radius, stamp);
+            } else {
+                p.stamped(r.grow(-r.w * 0.13), r.w * 0.1, stamp);
+            }
+        }
+    }
 }
 
 pub(crate) fn face(system: &System, app: usize) -> Option<Face> {
@@ -132,6 +147,7 @@ pub(crate) fn face(system: &System, app: usize) -> Option<Face> {
             icon: info.icon,
             color: info.color,
             stamp: None,
+            whole: None,
         });
     }
     system.guest(slot(app)?).map(|guest| Face {
@@ -139,6 +155,7 @@ pub(crate) fn face(system: &System, app: usize) -> Option<Face> {
         icon: icons::PACKAGE,
         color: 0x3B7350,
         stamp: guest.info.icon.clone(),
+        whole: guest.info.whole,
     })
 }
 
@@ -146,7 +163,7 @@ pub(crate) fn face(system: &System, app: usize) -> Option<Face> {
 pub(crate) fn color(system: &System, face: &Face) -> Color {
     if face.stamp.is_some() {
         // Android's icons bring their own shape. A light tile makes them all alike.
-        return FOAM;
+        return face.whole.unwrap_or(FOAM);
     }
     match system.taste.paint() {
         Paint::Own => rgb(face.color, 1.0),
@@ -171,10 +188,10 @@ pub(crate) fn tile(p: &mut Painter, face: &Face, r: Rect, skin: Look, opacity: f
         fill: faded(skin.fill, opacity),
         ..skin
     };
-    if let Some(stamp) = &face.stamp {
+    if face.stamp.is_some() {
         p.shape(r, skin);
         let before = p.enter((0.0, 0.0), 1.0, (0.0, 0.0), opacity);
-        p.stamped(r.grow(-r.w * 0.13), r.w * 0.1, stamp);
+        face.picture(p, r, skin.radius);
         p.leave(before);
         return;
     }

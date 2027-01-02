@@ -2,6 +2,7 @@
 //! A package, and what it says about itself.
 use crate::archive::Archive;
 use crate::res::{Attribute, Device, Node, Resources, Value, kind, xml};
+use crate::system::SDK;
 use crate::{Picture, Result, picture};
 
 #[derive(Clone, Debug, Default)]
@@ -22,10 +23,15 @@ pub struct Apk {
     pub(crate) files: Archive,
     pub(crate) info: Info,
     pub(crate) problems: Vec<String>,
+    /// The version of Android that it meets: the one that it needs, if that is newer than ours.
+    pub(crate) sdk: u32,
 }
 
 /// More permissions than this are not read.
 const MOST: usize = 1000;
+
+/// No app is told that this is a newer Android.
+const NEWEST: u32 = 34;
 
 /// More types of files than this are not read, and none that is longer.
 const MOST_TYPES: usize = 64;
@@ -33,10 +39,10 @@ const LONGEST_TYPE: usize = 120;
 
 /// The device that the package is read for when nothing is known about the real one.
 const SOME_DEVICE: Device = Device {
-    sdk: crate::system::SDK,
+    sdk: SDK,
     width: 360,
     height: 640,
-    density: 320,
+    density: 640, // icons are seen large
     dark: false,
 };
 
@@ -78,6 +84,7 @@ impl Apk {
         reader.read(&nodes)?;
         let (info, problems) = (reader.info, reader.problems);
         Ok(Self {
+            sdk: info.min_sdk.clamp(SDK, NEWEST),
             files,
             info,
             problems,

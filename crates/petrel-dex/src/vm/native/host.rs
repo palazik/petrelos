@@ -256,6 +256,11 @@ fn world(name: &str) -> Option<Native> {
             vm.host.busy = a[0] != 0;
             Ok(0)
         },
+        "icon" => |vm, a| {
+            let picture = vm.picture(a[0])?.clone();
+            vm.host.icon = Some((picture, a[1] != 0));
+            Ok(0)
+        },
         // Something did not work, and the app goes on.
         "problem" => |vm, a| {
             let text = vm.text(a[0])?.chars().take(4000).collect();
@@ -288,6 +293,8 @@ fn world(name: &str) -> Option<Native> {
                 3 => u8::from(vm.host.online).to_string(),
                 4 => u8::from(vm.host.has_clip).to_string(),
                 5 => vm.host.opens.clone(),
+                6 => vm.apk.sdk.to_string(),
+                7 => u8::from(vm.host.draws_icon).to_string(),
                 _ => info.main_activity.clone(),
             };
             vm.string(&text)

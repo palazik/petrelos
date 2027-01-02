@@ -37,6 +37,9 @@ impl Default for Clock {
 pub type Outline = Vec<(f32, f32)>;
 
 /// What the host knows about letters.
+/// Since this version icons can cover the whole tile.
+const ICONS: u32 = 26;
+
 pub trait Measure {
     fn width(&self, text: &str, size: f32, bold: bool) -> f32;
 
@@ -120,6 +123,34 @@ pub enum Draw {
 pub struct App {
     vm: Vm,
     paused: bool,
+}
+
+struct NoLetters;
+
+impl Measure for NoLetters {
+    fn width(&self, _: &str, _: f32, _: bool) -> f32 {
+        0.
+    }
+}
+
+/// Draws the icon of an app that has none which is simply a picture. Nothing of the app itself runs
+/// for that. True if it covers the whole tile, and is not made for a certain shape of it.
+pub fn draw_icon(mut apk: Apk) -> Option<(Picture, bool)> {
+    // Those that cover the tile are marked as meant for newer versions.
+    apk.sdk = apk.sdk.max(ICONS);
+    let screen = Screen {
+        width: 360.,
+        height: 640.,
+        density: 4.,
+        dark: false,
+    };
+    let clock = Clock::default();
+    let mut host = Host::new(&apk, screen, Store::default(), Box::new(NoLetters), clock).ok()?;
+    host.draws_icon = true;
+    let mut vm = Vm::new(apk, host).ok()?;
+    vm.begin().ok()?;
+    vm.pump(false).ok()?;
+    vm.host.icon.take()
 }
 
 impl App {

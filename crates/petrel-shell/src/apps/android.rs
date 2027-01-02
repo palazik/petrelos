@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use petrel_render::{Align, Look, Rect};
 
-use super::{APPS, App, FILES, WEB};
+use super::{APPS, App, FILES, WEB, face, skin, tile};
 use crate::android::{
     ANDROID_SIZE, AndroidCommand, AndroidDraw, AndroidFrame, AndroidLooks, AndroidNews, HEAD,
 };
@@ -434,14 +434,10 @@ impl App for Android {
             self.broke(ui, &name, &why);
             return;
         }
-        // It comes in slowly. Most apps are there before anybody could read it.
         let starts = matches!(self.state, State::Starts);
-        let slow = ui.to(id("android starts"), f32::from(u8::from(starts)), 1.2, 1.0);
-        if starts {
-            let (x, y) = area.center();
-            let soft = faded(ui.theme.ink, 0.5 * slow.clamp(0.0, 1.0));
-            ui.p.text(x, y, "Starting", 17.0, MEDIUM, soft, Align::Center);
-        }
+        // Its icon waits in the middle, and makes room for the first picture.
+        let waits = ui.to(id("android waits"), f32::from(u8::from(starts)), 0.26, 1.0);
+        let waits = waits.clamp(0.0, 1.0);
         // What is written in moves up, above the keyboard.
         let hidden = (HEAD + self.touched + 40.0 - ui.bottom()).max(0.0);
         let up = if ui.focused(FIELD) { hidden } else { 0.0 };
@@ -453,13 +449,30 @@ impl App for Android {
         }
         if let Some(frame) = &self.frame {
             ui.clipped(area, |ui| {
-                if frame.turned {
-                    let before = ui.p.enter_turned((area.x + area.w, area.y));
-                    draw(ui, frame);
-                    ui.p.leave(before);
-                    return;
-                }
-                ui.group((0.0, HEAD - up), 1.0, (0.0, 0.0), 1.0, |ui| draw(ui, frame));
+                ui.group((0.0, 0.0), 1.0, (0.0, 0.0), 1.0 - waits, |ui| {
+                    if frame.turned {
+                        let before = ui.p.enter_turned((area.x + area.w, area.y));
+                        draw(ui, frame);
+                        ui.p.leave(before);
+                        return;
+                    }
+                    ui.group((0.0, HEAD - up), 1.0, (0.0, 0.0), 1.0, |ui| draw(ui, frame));
+                });
+            });
+        }
+        if waits > 0.004
+            && let Some(face) = face(ui.system, APPS.len() + self.slot)
+        {
+            let middle = (WIDTH / 2.0, HEIGHT / 2.0);
+            let r = Rect::new(middle.0 - 48.0, middle.1 - 48.0, 96.0, 96.0);
+            let skin = skin(ui.system, &face, r.w, false);
+            let size = if starts {
+                1.0
+            } else {
+                1.0 + 0.12 * (1.0 - waits)
+            };
+            ui.group((0.0, 0.0), size, middle, waits, |ui| {
+                tile(ui.p, &face, r, skin, 1.0);
             });
         }
         self.message(ui);

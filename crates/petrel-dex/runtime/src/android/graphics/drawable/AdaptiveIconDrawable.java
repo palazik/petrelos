@@ -98,11 +98,16 @@ public class AdaptiveIconDrawable extends Drawable implements Drawable.Callback 
         mask.addRoundRect(new RectF(b), b.width() * ROUND, b.height() * ROUND, Path.Direction.CW);
     }
 
+    /** Without the shape, for somebody who cuts it out. */
+    public void petrelDraw(Canvas canvas) {
+        if (back != null) back.draw(canvas);
+        if (front != null) front.draw(canvas);
+    }
+
     public void draw(Canvas canvas) {
         canvas.save();
         canvas.clipPath(mask);
-        if (back != null) back.draw(canvas);
-        if (front != null) front.draw(canvas);
+        petrelDraw(canvas);
         canvas.restore();
     }
 

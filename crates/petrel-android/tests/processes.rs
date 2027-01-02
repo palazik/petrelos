@@ -133,6 +133,13 @@ fn an_app_runs_saves_and_goes_on() {
         _ => None,
     });
     assert!(!info.name.is_empty() && !info.package.is_empty());
+    // Its icon is drawn by its own process, and covers the tile.
+    assert!(info.icon.is_some());
+    let blue = [0x20, 0x40, 0x60, 0xff].map(|value: u8| f32::from(value) / 255.0);
+    let whole = info.whole.expect("the icon covers the tile");
+    for (is, expected) in whole.iter().zip(blue) {
+        assert!((is - expected).abs() < 0.01, "{whole:?}");
+    }
 
     android.pass(start("Counter.apk"));
     text(&mut android, "Count 0");

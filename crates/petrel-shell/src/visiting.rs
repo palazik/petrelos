@@ -98,6 +98,7 @@ impl Runner {
                         name: "Taps".to_owned(),
                         version: "1.0".to_owned(),
                         icon: Some(Arc::clone(&self.icon)),
+                        whole: None,
                         wants: vec!["internet".to_owned()],
                         opens: vec!["text/*".to_owned()],
                         takes: Vec::new(),

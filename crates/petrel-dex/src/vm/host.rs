@@ -3,7 +3,7 @@
 use super::app::{Clock, Draw, Measure, Screen, Touch};
 use super::*;
 use crate::wish::{Document, MOST_WISHES, Opened, Waiting, Wish};
-use crate::{Store, res::Device, res::Resources, system};
+use crate::{Store, res::Device, res::Resources};
 use std::collections::VecDeque;
 
 /// More events than this are not kept for an app that does not listen.
@@ -68,6 +68,9 @@ pub(super) struct Host {
     pub finished: bool,
     /// The file that it was started for, as in `Event::Opens`.
     pub opens: String,
+    /// Only the icon is wanted, and here it is. True if it covers the whole tile.
+    pub draws_icon: bool,
+    pub icon: Option<(Picture, bool)>,
     /// What the app writes for those who made it, if somebody looks for a fault.
     pub log: Option<Vec<String>>,
     /// The last time that was given out in nanoseconds. Each one is later than that before.
@@ -77,7 +80,7 @@ pub(super) struct Host {
 /// What the app brings for a screen like this.
 fn resources(apk: &Apk, screen: &Screen) -> Result<Resources, Error> {
     let device = Device {
-        sdk: system::SDK,
+        sdk: apk.sdk,
         width: screen.width as u32,
         height: screen.height as u32,
         density: (screen.density * 160.) as u32,
@@ -137,6 +140,8 @@ impl Host {
             lines: native::net::Lines::default(),
             finished: false,
             opens: String::new(),
+            draws_icon: false,
+            icon: None,
             log: None,
             nanos: 0,
         })

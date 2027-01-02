@@ -40,6 +40,8 @@ pub struct AndroidInfo {
     pub name: String,
     pub version: String,
     pub icon: Option<Arc<Stamp>>,
+    /// The colour around the icon, if it covers the whole tile and leaves the shape to us.
+    pub whole: Option<Color>,
     /// The names of what it wants to be allowed.
     pub wants: Vec<String>,
     /// The types of files that it can open, and of those that it takes from others, as "text/*".

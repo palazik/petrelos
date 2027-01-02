@@ -76,7 +76,6 @@ fn talk(input: &mut Input, line: &mut Stdout) -> io::Result<()> {
         Err(why) => return over(line, Some(&why)),
     };
     let info = apk.info();
-    let icon = info.icon.as_ref().map(fitting);
     let mut message = Message::new(from::INFO)
         .bytes(info.package.as_bytes())
         .bytes(info.label.as_bytes())
@@ -91,11 +90,12 @@ fn talk(input: &mut Input, line: &mut Stdout) -> io::Result<()> {
             message = message.bytes(kind.as_bytes());
         }
     }
-    let (w, h, pixels) = icon.unwrap_or_default();
-    message.number(w).number(h).bytes(&pixels).send(line)?;
+    message.send(line)?;
 
-    let Some((to::START, parts)) = receive(input, MOST_IN)? else {
-        return Ok(());
+    let parts = match receive(input, MOST_IN)? {
+        Some((to::START, parts)) => parts,
+        Some((to::LOOK, _)) => return icon(apk).send(line),
+        _ => return Ok(()),
     };
     let mut parts = Parts(&parts);
     let broken = || io::Error::from(io::ErrorKind::InvalidData);
@@ -185,6 +185,38 @@ fn talk(input: &mut Input, line: &mut Stdout) -> io::Result<()> {
         if !running.answer(line, kind, &mut Parts(&parts))? {
             return Ok(());
         }
+    }
+}
+
+fn icon(apk: Apk) -> Message {
+    let simple = apk.info().icon;
+    let drawn = petrel_dex::draw_icon(apk);
+    let whole = drawn.as_ref().filter(|drawn| drawn.1);
+    let edge = whole.map_or(0, |drawn| edge(&drawn.0));
+    let picture = drawn.map(|drawn| drawn.0).or(simple);
+    let (w, h, pixels) = picture.as_ref().map(fitting).unwrap_or_default();
+    let message = Message::new(from::ICON).number(edge);
+    message.number(w).number(h).bytes(&pixels)
+}
+
+/// What the edge of a picture looks like from far away, as Android writes colours.
+fn edge(picture: &Picture) -> u32 {
+    let (w, h) = (picture.width as usize, picture.height as usize);
+    let (mut sum, mut count) = ([0_u32; 3], 0);
+    for (at, pixel) in picture.rgba.chunks_exact(4).enumerate() {
+        let (x, y) = (at % w, at / w);
+        if (x == 0 || y == 0 || x + 1 == w || y + 1 == h) && pixel[3] == 255 {
+            for (sum, value) in sum.iter_mut().zip(pixel) {
+                *sum += u32::from(*value);
+            }
+            count += 1;
+        }
+    }
+    let [r, g, b] = sum.map(|sum| sum / u32::max(count, 1));
+    if count == 0 {
+        0
+    } else {
+        255 << 24 | r << 16 | g << 8 | b
     }
 }
 
