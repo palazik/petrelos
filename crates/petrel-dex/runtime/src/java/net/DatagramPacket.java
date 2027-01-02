@@ -31,4 +31,13 @@ public final class DatagramPacket {
     public void setLength(int length) { setData(data, at, length); }
     public void setAddress(InetAddress address) { this.address = address; }
     public void setPort(int port) { this.port = port; }
+    public DatagramPacket(byte[] data, int at, int length, SocketAddress to) { this(data, at, length); setSocketAddress(to); }
+
+    public void setSocketAddress(SocketAddress to) {
+        if (!(to instanceof InetSocketAddress)) throw new IllegalArgumentException("unsupported address type");
+        InetSocketAddress one = (InetSocketAddress) to;
+        if (one.isUnresolved()) throw new IllegalArgumentException("unresolved address");
+        address = one.getAddress();
+        port = one.getPort();
+    }
 }

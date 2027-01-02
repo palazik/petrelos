@@ -160,11 +160,22 @@ public class InetAddress implements java.io.Serializable {
     public boolean isLinkLocalAddress() { return old() ? first() == 169 && (bytes[1] & 255) == 254 : first() == 0xfe && (bytes[1] & 0xc0) == 0x80; }
     public boolean isSiteLocalAddress() { return old() ? first() == 10 || first() == 172 && (bytes[1] & 0xf0) == 16 || first() == 192 && (bytes[1] & 255) == 168 : first() == 0xfe && (bytes[1] & 0xc0) == 0xc0; }
     public boolean isMulticastAddress() { return old() ? (first() & 0xf0) == 0xe0 : first() == 0xff; }
-    public boolean isMCGlobal() { return false; }
-    public boolean isMCLinkLocal() { return false; }
-    public boolean isMCNodeLocal() { return false; }
-    public boolean isMCOrgLocal() { return false; }
-    public boolean isMCSiteLocal() { return false; }
+
+    /** How far a call to many goes: for a new address it is written inside. */
+    private boolean far(int reach) { return !old() && isMulticastAddress() && (bytes[1] & 15) == reach; }
+
+    private boolean many(int second, int from, int to) { return old() && first() == second && (bytes[1] & 255) >= from && (bytes[1] & 255) <= to; }
+    public boolean isMCGlobal() { return far(14) || old() && isMulticastAddress() && first() <= 238 && !(first() == 224 && bytes[1] == 0 && bytes[2] == 0); }
+    public boolean isMCNodeLocal() { return far(1); }
+    public boolean isMCLinkLocal() { return far(2) || many(224, 0, 0) && bytes[2] == 0; }
+    public boolean isMCSiteLocal() { return far(5) || many(239, 255, 255); }
+    public boolean isMCOrgLocal() { return far(8) || many(239, 192, 195); }
+
+    public boolean isReachable(NetworkInterface through, int hops, int timeout) throws java.io.IOException {
+        if (hops < 0) throw new IllegalArgumentException("ttl can't be negative");
+        if (timeout < 0) throw new IllegalArgumentException("timeout can't be negative");
+        return isReachable(timeout);
+    }
 
     /** There is no way to knock, so it knocks on a door that most have. */
     public boolean isReachable(int timeout) throws java.io.IOException {

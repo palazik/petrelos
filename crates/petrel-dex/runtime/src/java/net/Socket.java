@@ -16,15 +16,37 @@ public class Socket implements Closeable {
     private InputStream in;
     private OutputStream out;
 
-    public Socket() {}
+    private static SocketImplFactory factory;
+    /** What the app brought, or null for the usual one. */
+    private final SocketImpl real;
+
+    public Socket() {
+        SocketImplFactory by = factory;
+        real = by == null ? null : by.createSocketImpl();
+    }
+
     public Socket(Proxy proxy) {
         if (proxy == null || proxy.type() == Proxy.Type.HTTP) throw new IllegalArgumentException("Invalid Proxy");
+        real = null;
     }
-    protected Socket(SocketImpl impl) throws SocketException {}
+    protected Socket(SocketImpl impl) throws SocketException { real = impl; }
+
+    public static synchronized void setSocketImplFactory(SocketImplFactory other) throws IOException {
+        if (factory != null) throw new SocketException("factory already defined");
+        factory = other;
+    }
+
     public Socket(String host, int port) throws IOException { this(InetAddress.getByName(host), port); }
-    public Socket(InetAddress address, int port) throws IOException { connect(new InetSocketAddress(address, port)); }
+    public Socket(InetAddress address, int port) throws IOException { this(); connect(new InetSocketAddress(address, port)); }
     public Socket(String host, int port, InetAddress local, int localPort) throws IOException { this(host, port); }
     public Socket(InetAddress address, int port, InetAddress local, int localPort) throws IOException { this(address, port); }
+    @Deprecated public Socket(String host, int port, boolean stream) throws IOException { this(InetAddress.getByName(host), port, stream); }
+
+    @Deprecated public Socket(InetAddress address, int port, boolean stream) throws IOException {
+        this();
+        if (!stream) throw new SocketException("socket failed: EACCES (Permission denied): PetrelOS has no UDP for apps");
+        connect(new InetSocketAddress(address, port));
+    }
 
     public void connect(SocketAddress address) throws IOException { connect(address, 0); }
 
@@ -36,6 +58,13 @@ public class Socket implements Closeable {
         if (!(address instanceof InetSocketAddress)) throw new IllegalArgumentException("Unsupported address type");
         InetSocketAddress to = (InetSocketAddress) address;
         if (to.isUnresolved()) throw new UnknownHostException(to.getHostName());
+        if (real != null) {
+            real.create(true);
+            real.connect(address, timeout);
+            this.to = to;
+            localPort = Math.max(real.getLocalPort(), 1);
+            return;
+        }
         Net.notOnMain();
         // Without a limit a minute is what a system waits.
         int most = timeout == 0 ? 60000 : timeout;
@@ -60,7 +89,7 @@ public class Socket implements Closeable {
 
     private int line() throws SocketException {
         if (closed) throw new SocketException("Socket closed");
-        if (line == 0 || localPort == 0) throw new SocketException("Socket is not connected");
+        if (line == 0 && real == null || localPort == 0) throw new SocketException("Socket is not connected");
         return line;
     }
 
@@ -70,6 +99,7 @@ public class Socket implements Closeable {
     public InputStream getInputStream() throws IOException {
         line();
         if (inputDone) throw new SocketException("Socket input is shutdown");
+        if (real != null) return real.getInputStream();
         if (in == null) in = new InputStream() {
             public int read() throws IOException {
                 byte[] one = new byte[1];
@@ -92,6 +122,7 @@ public class Socket implements Closeable {
     public OutputStream getOutputStream() throws IOException {
         line();
         if (outputDone) throw new SocketException("Socket output is shutdown");
+        if (real != null) return real.getOutputStream();
         if (out == null) out = new OutputStream() {
             public void write(int b) throws IOException { write(new byte[] {(byte) b}, 0, 1); }
             public void write(byte[] from, int start, int count) throws IOException {
@@ -109,22 +140,55 @@ public class Socket implements Closeable {
         return out;
     }
 
-    public void shutdownInput() throws IOException { line(); inputDone = true; }
+    public void shutdownInput() throws IOException { line(); if (real != null) real.shutdownInput(); inputDone = true; }
     public void shutdownOutput() throws IOException {
         if (outputDone) return;
-        Net.done(line());
+        int line = line();
+        if (real != null) real.shutdownOutput();
+        else Net.done(line);
         outputDone = true;
     }
 
     public synchronized void close() throws IOException {
         if (closed) return;
         closed = true;
+        if (real != null) real.close();
         if (line != 0) Net.drop(line);
     }
 
     public boolean isConnected() { return localPort != 0; }
     public boolean isClosed() { return closed; }
     public boolean isBound() { return localPort != 0; }
+    public <T> Socket setOption(SocketOption<T> name, T value) throws IOException {
+        java.util.Objects.requireNonNull(name);
+        open();
+        if (real != null) real.setOption(name, value);
+        else if (name == StandardSocketOptions.SO_KEEPALIVE) keepAlive = (Boolean) value;
+        else if (name == StandardSocketOptions.SO_REUSEADDR) reuse = (Boolean) value;
+        else if (name == StandardSocketOptions.TCP_NODELAY) noDelay = (Boolean) value;
+        else if (name == StandardSocketOptions.SO_LINGER) linger = Math.max((Integer) value, -1);
+        else if (name == StandardSocketOptions.SO_RCVBUF) setReceiveBufferSize((Integer) value);
+        else if (name == StandardSocketOptions.SO_SNDBUF) setSendBufferSize((Integer) value);
+        else if (name == StandardSocketOptions.IP_TOS) setTrafficClass((Integer) value);
+        else throw new UnsupportedOperationException("'" + name + "' not supported");
+        return this;
+    }
+
+    @SuppressWarnings("unchecked") public <T> T getOption(SocketOption<T> name) throws IOException {
+        java.util.Objects.requireNonNull(name);
+        open();
+        if (real != null) return real.getOption(name);
+        Object value = name == StandardSocketOptions.SO_KEEPALIVE ? (Object) keepAlive : name == StandardSocketOptions.SO_REUSEADDR ? (Object) reuse : name == StandardSocketOptions.TCP_NODELAY ? (Object) noDelay
+            : name == StandardSocketOptions.SO_LINGER ? (Object) linger : name == StandardSocketOptions.SO_RCVBUF ? (Object) receives : name == StandardSocketOptions.SO_SNDBUF ? (Object) sends : name == StandardSocketOptions.IP_TOS ? (Object) traffic : null;
+        if (value == null) throw new UnsupportedOperationException("'" + name + "' not supported");
+        return (T) value;
+    }
+
+    public java.util.Set<SocketOption<?>> supportedOptions() {
+        if (real != null) return real.supportedOptions();
+        return java.util.Collections.unmodifiableSet(new java.util.HashSet<>(java.util.Arrays.asList(StandardSocketOptions.SO_KEEPALIVE, StandardSocketOptions.SO_REUSEADDR, StandardSocketOptions.TCP_NODELAY, StandardSocketOptions.SO_LINGER, StandardSocketOptions.SO_RCVBUF, StandardSocketOptions.SO_SNDBUF, StandardSocketOptions.IP_TOS)));
+    }
+
     public boolean isInputShutdown() { return inputDone; }
     public boolean isOutputShutdown() { return outputDone; }
     public InetAddress getInetAddress() { return isConnected() ? to.getAddress() : null; }
@@ -149,13 +213,13 @@ public class Socket implements Closeable {
     public void setOOBInline(boolean on) throws SocketException { open(); }
     public boolean getOOBInline() throws SocketException { open(); return false; }
     public void sendUrgentData(int data) throws IOException { throw new SocketException("Urgent data not supported"); }
-    public void setSoLinger(boolean on, int seconds) throws SocketException { open(); linger = on ? seconds : -1; }
+    public void setSoLinger(boolean on, int seconds) throws SocketException { open(); if (on && seconds < 0) throw new IllegalArgumentException("invalid value for SO_LINGER"); linger = on ? Math.min(seconds, 65535) : -1; }
     public int getSoLinger() throws SocketException { open(); return linger; }
-    public void setReceiveBufferSize(int size) throws SocketException { open(); receives = size; }
+    public void setReceiveBufferSize(int size) throws SocketException { if (size <= 0) throw new IllegalArgumentException("invalid receive size"); open(); receives = size; }
     public int getReceiveBufferSize() throws SocketException { open(); return receives; }
-    public void setSendBufferSize(int size) throws SocketException { open(); sends = size; }
+    public void setSendBufferSize(int size) throws SocketException { if (size <= 0) throw new IllegalArgumentException("negative send size"); open(); sends = size; }
     public int getSendBufferSize() throws SocketException { open(); return sends; }
-    public void setTrafficClass(int kind) throws SocketException { open(); traffic = kind; }
+    public void setTrafficClass(int kind) throws SocketException { if (kind < 0 || kind > 255) throw new IllegalArgumentException("tc is not in range 0 -- 255"); open(); traffic = kind; }
     public int getTrafficClass() throws SocketException { open(); return traffic; }
     public void setPerformancePreferences(int time, int latency, int bandwidth) {}
     public java.nio.channels.SocketChannel getChannel() { return null; }

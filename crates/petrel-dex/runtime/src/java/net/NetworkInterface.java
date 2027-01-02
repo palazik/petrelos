@@ -21,4 +21,12 @@ public final class NetworkInterface {
     public boolean isVirtual() { return false; }
     public int getIndex() { return 0; }
     public int getMTU() throws SocketException { return 1500; }
+    public static NetworkInterface getByIndex(int index) throws SocketException { if (index < 0) throw new IllegalArgumentException("Interface index can't be negative"); return null; }
+    public static java.util.stream.Stream<NetworkInterface> networkInterfaces() throws SocketException { return java.util.stream.Stream.empty(); }
+    public java.util.stream.Stream<InetAddress> inetAddresses() { return java.util.stream.Stream.empty(); }
+    public Enumeration<NetworkInterface> getSubInterfaces() { return Collections.emptyEnumeration(); }
+    public java.util.stream.Stream<NetworkInterface> subInterfaces() { return java.util.stream.Stream.empty(); }
+    public NetworkInterface getParent() { return null; }
+    public boolean isPointToPoint() throws SocketException { return false; }
+    public boolean supportsMulticast() throws SocketException { return false; }
 }

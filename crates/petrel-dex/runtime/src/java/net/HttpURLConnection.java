@@ -46,6 +46,9 @@ public class HttpURLConnection extends URLConnection {
     private final ArrayList<String> names = new ArrayList<>(), values = new ArrayList<>();
     private InputStream answer;
     private IOException failed;
+    private Authenticator keeper;
+    /** What a keeper of passwords said, for this server. */
+    private String login;
 
     protected HttpURLConnection(URL url) {
         super(url);
@@ -80,6 +83,23 @@ public class HttpURLConnection extends URLConnection {
         if (chunkLength > 0) throw new IllegalStateException("Already in chunked mode");
         if (size < 0) throw new IllegalArgumentException("contentLength < 0");
         fixedContentLengthLong = size;
+    }
+
+    public void setAuthenticator(Authenticator one) {
+        if (connected) throw new IllegalStateException("Already connected");
+        keeper = one;
+    }
+
+    /** The server wants to know who this is: asks the keeper of passwords once, and says whether to try again. */
+    private boolean knows() {
+        String want = field("WWW-Authenticate");
+        boolean streamed = kept == null && body != null;
+        if (responseCode != HTTP_UNAUTHORIZED || want == null || !want.regionMatches(true, 0, "Basic", 0, 5) || login != null || streamed || asked.containsKey("Authorization")) return false;
+        int at = want.toLowerCase(java.util.Locale.ROOT).indexOf("realm=\""), end = at < 0 ? -1 : want.indexOf('"', at + 7);
+        PasswordAuthentication said = Authenticator.requestPasswordAuthentication(keeper, url.getHost(), socket == null ? null : socket.getInetAddress(), port(url), url.getProtocol(), end < 0 ? "" : want.substring(at + 7, end), "Basic", url, Authenticator.RequestorType.SERVER);
+        if (said == null) return false;
+        login = "Basic " + java.util.Base64.getEncoder().encodeToString((said.getUserName() + ":" + new String(said.getPassword())).getBytes(StandardCharsets.UTF_8));
+        return true;
     }
 
     public boolean usingProxy() { return false; }
@@ -139,6 +159,7 @@ public class HttpURLConnection extends URLConnection {
             if (name.equalsIgnoreCase("Connection") || name.equalsIgnoreCase("Transfer-Encoding") || name.equalsIgnoreCase("Content-Length")) continue;
             for (String value : one.getValue()) head.append(name).append(": ").append(value).append("\r\n");
         }
+        if (login != null) head.append("Authorization: ").append(login).append("\r\n");
         CookieHandler cookies = CookieHandler.getDefault();
         if (cookies != null) {
             for (Map.Entry<String, List<String>> one : cookies.get(uri(), asked).entrySet()) {
@@ -275,6 +296,12 @@ public class HttpURLConnection extends URLConnection {
                 }
                 to.flush();
                 readHead();
+                if (knows()) {
+                    disconnect();
+                    body = null;
+                    connected = headSent = false;
+                    continue;
+                }
                 URL next = leads();
                 if (next == null) break;
                 if (turns >= TURNS) throw new ProtocolException("Too many redirects: " + (turns + 1));
@@ -283,7 +310,10 @@ public class HttpURLConnection extends URLConnection {
                 if (asGet) method = "GET";
                 if (asGet) kept = null;
                 // A password is not for somebody else.
-                if (!next.getHost().equalsIgnoreCase(url.getHost())) asked.remove("Authorization");
+                if (!next.getHost().equalsIgnoreCase(url.getHost())) {
+                    asked.remove("Authorization");
+                    login = null;
+                }
                 body = null;
                 url = next;
                 connected = headSent = false;

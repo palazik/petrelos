@@ -1,0 +1,210 @@
+uri : null||null|null|null|-1||null|null
+ as a server: good
+uri a: null|a|null|null|null|-1|a|null|null
+ as a server: good
+uri a:: java.net.URISyntaxException: Expected scheme-specific part at index 2: a:
+ as a server: java.net.URISyntaxException: Expected scheme-specific part at index 2: a:
+uri a:b: a|b|null|null|null|-1|null|null|null
+ as a server: good
+uri 1a:b: java.net.URISyntaxException: Illegal character in scheme name at index 0: 1a:b
+ as a server: java.net.URISyntaxException: Illegal character in scheme name at index 0: 1a:b
+uri a_b:c: java.net.URISyntaxException: Illegal character in scheme name at index 1: a_b:c
+ as a server: java.net.URISyntaxException: Illegal character in scheme name at index 1: a_b:c
+uri :b: java.net.URISyntaxException: Expected scheme name at index 0: :b
+ as a server: java.net.URISyntaxException: Expected scheme name at index 0: :b
+uri http://: java.net.URISyntaxException: Expected authority at index 7: http://
+ as a server: java.net.URISyntaxException: Expected authority at index 7: http://
+uri http:///p: http|///p|null|null|null|-1|/p|null|null
+ as a server: good
+uri //: java.net.URISyntaxException: Expected authority at index 2: //
+ as a server: java.net.URISyntaxException: Expected authority at index 2: //
+uri ///a: null|///a|null|null|null|-1|/a|null|null
+ as a server: good
+uri //h: null|//h|h|null|h|-1||null|null
+ as a server: good
+uri http://h:80/: http|//h:80/|h:80|null|h|80|/|null|null
+ as a server: good
+uri http://h:-1/: http|//h:-1/|h:-1|null|null|-1|/|null|null
+ as a server: java.net.URISyntaxException: Illegal character in port number at index 9: http://h:-1/
+uri http://u@h: http|//u@h|u@h|u|h|-1||null|null
+ as a server: good
+uri http://u:p@h:1/p?q#f: http|//u:p@h:1/p?q|u:p@h:1|u:p|h|1|/p|q|f
+ as a server: good
+uri http://[::1]:80/: http|//[::1]:80/|[::1]:80|null|[::1]|80|/|null|null
+ as a server: good
+uri http://[::1: java.net.URISyntaxException: Expected closing bracket for IPv6 address at index 11: http://[::1
+ as a server: java.net.URISyntaxException: Expected closing bracket for IPv6 address at index 11: http://[::1
+uri http://[zz]/: java.net.URISyntaxException: Malformed IPv6 address at index 8: http://[zz]/
+ as a server: java.net.URISyntaxException: Malformed IPv6 address at index 8: http://[zz]/
+uri http://[::1%eth0]/: http|//[::1%eth0]/|[::1%eth0]|null|[::1%eth0]|-1|/|null|null
+ as a server: good
+uri http://[::1]x/: java.net.URISyntaxException: Expected port number at index 12: http://[::1]x/
+ as a server: java.net.URISyntaxException: Expected port number at index 12: http://[::1]x/
+uri http://[1.2.3.4]/: java.net.URISyntaxException: Malformed IPv6 address at index 8: http://[1.2.3.4]/
+ as a server: java.net.URISyntaxException: Malformed IPv6 address at index 8: http://[1.2.3.4]/
+uri http://1.2.3/: http|//1.2.3/|1.2.3|null|null|-1|/|null|null
+ as a server: java.net.URISyntaxException: Illegal character in hostname at index 11: http://1.2.3/
+uri http://1.2.3.4/: http|//1.2.3.4/|1.2.3.4|null|1.2.3.4|-1|/|null|null
+ as a server: good
+uri http://1.2.3.256/: http|//1.2.3.256/|1.2.3.256|null|null|-1|/|null|null
+ as a server: java.net.URISyntaxException: Illegal character in hostname at index 13: http://1.2.3.256/
+uri http://a..b/: http|//a..b/|a..b|null|null|-1|/|null|null
+ as a server: java.net.URISyntaxException: Illegal character in hostname at index 9: http://a..b/
+uri http://-a/: http|//-a/|-a|null|null|-1|/|null|null
+ as a server: java.net.URISyntaxException: Illegal character in hostname at index 7: http://-a/
+uri http://a-/: http|//a-/|a-|null|null|-1|/|null|null
+ as a server: java.net.URISyntaxException: Illegal character in hostname at index 8: http://a-/
+uri http://a.1/: http|//a.1/|a.1|null|null|-1|/|null|null
+ as a server: java.net.URISyntaxException: Illegal character in hostname at index 9: http://a.1/
+uri http://h%20h/: http|//h%20h/|h%20h|null|null|-1|/|null|null
+ as a server: java.net.URISyntaxException: Illegal character in hostname at index 8: http://h%20h/
+uri http://h h/: java.net.URISyntaxException: Illegal character in authority at index 8: http://h h/
+ as a server: java.net.URISyntaxException: Illegal character in authority at index 8: http://h h/
+uri http://@h/: http|//@h/|@h||h|-1|/|null|null
+ as a server: good
+uri http://a@b@c/: http|//a@b@c/|a@b@c|null|null|-1|/|null|null
+ as a server: java.net.URISyntaxException: Illegal character in hostname at index 10: http://a@b@c/
+uri http://h:99999999999/: http|//h:99999999999/|h:99999999999|null|null|-1|/|null|null
+ as a server: java.net.URISyntaxException: Malformed port number at index 9: http://h:99999999999/
+uri http://é/é: http|//é/é|é|null|null|-1|/é|null|null
+ as a server: java.net.URISyntaxException: Illegal character in hostname at index 7: http://é/é
+uri a b: java.net.URISyntaxException: Illegal character in path at index 1: a b
+ as a server: java.net.URISyntaxException: Illegal character in path at index 1: a b
+uri /a%zz: java.net.URISyntaxException: Malformed escape pair at index 2: /a%zz
+ as a server: java.net.URISyntaxException: Malformed escape pair at index 2: /a%zz
+uri /a%4: java.net.URISyntaxException: Malformed escape pair at index 2: /a%4
+ as a server: java.net.URISyntaxException: Malformed escape pair at index 2: /a%4
+uri /a|b: java.net.URISyntaxException: Illegal character in path at index 2: /a|b
+ as a server: java.net.URISyntaxException: Illegal character in path at index 2: /a|b
+uri /a?b c: java.net.URISyntaxException: Illegal character in query at index 4: /a?b c
+ as a server: java.net.URISyntaxException: Illegal character in query at index 4: /a?b c
+uri /a#b c: java.net.URISyntaxException: Illegal character in fragment at index 4: /a#b c
+ as a server: java.net.URISyntaxException: Illegal character in fragment at index 4: /a#b c
+uri /a#b#c: java.net.URISyntaxException: Illegal character in fragment at index 4: /a#b#c
+ as a server: java.net.URISyntaxException: Illegal character in fragment at index 4: /a#b#c
+uri /a?b?c: null|/a?b?c|null|null|null|-1|/a|b?c|null
+ as a server: good
+uri mailto:a b: java.net.URISyntaxException: Illegal character in opaque part at index 8: mailto:a b
+ as a server: java.net.URISyntaxException: Illegal character in opaque part at index 8: mailto:a b
+uri mailto:é: java.net.URISyntaxException: Illegal character in opaque part at index 8: mailto:é
+ as a server: java.net.URISyntaxException: Illegal character in opaque part at index 8: mailto:é
+uri mailto:a@b.c: mailto|a@b.c|null|null|null|-1|null|null|null
+ as a server: good
+uri x:?q: x|?q|null|null|null|-1|null|null|null
+ as a server: good
+uri #f: null||null|null|null|-1||null|f
+ as a server: good
+uri ?q: null|?q|null|null|null|-1||q|null
+ as a server: good
+uri /a[b]: java.net.URISyntaxException: Illegal character in path at index 2: /a[b]
+ as a server: java.net.URISyntaxException: Illegal character in path at index 2: /a[b]
+uri /?a[b]: null|/?a[b]|null|null|null|-1|/|a[b]|null
+ as a server: good
+uri a/b:c: null|a/b:c|null|null|null|-1|a/b:c|null|null
+ as a server: good
+uri //h?q: null|//h?q|h|null|h|-1||q|null
+ as a server: good
+uri http://h#f: http|//h|h|null|h|-1||null|f
+ as a server: good
+uri http://h\a: java.net.URISyntaxException: Illegal character in authority at index 8: http://h\a
+ as a server: java.net.URISyntaxException: Illegal character in authority at index 8: http://h\a
+uri http://[::1:2:3:4:5:6:7:8:9]/: java.net.URISyntaxException: IPv6 address too long at index 8: http://[::1:2:3:4:5:6:7:8:9]/
+ as a server: java.net.URISyntaxException: IPv6 address too long at index 8: http://[::1:2:3:4:5:6:7:8:9]/
+uri http://[1:2:3:4:5:6:7]/: java.net.URISyntaxException: IPv6 address too short at index 8: http://[1:2:3:4:5:6:7]/
+ as a server: java.net.URISyntaxException: IPv6 address too short at index 8: http://[1:2:3:4:5:6:7]/
+uri http://[::ffff:1.2.3.4]/: http|//[::ffff:1.2.3.4]/|[::ffff:1.2.3.4]|null|[::ffff:1.2.3.4]|-1|/|null|null
+ as a server: good
+uri http://[::ffff:1.2.3.400]/: java.net.URISyntaxException: Malformed IPv4 address at index 21: http://[::ffff:1.2.3.400]/
+ as a server: java.net.URISyntaxException: Malformed IPv4 address at index 21: http://[::ffff:1.2.3.400]/
+uri http://[:::]/: java.net.URISyntaxException: Expected hex digits or IPv4 address at index 10: http://[:::]/
+ as a server: java.net.URISyntaxException: Expected hex digits or IPv4 address at index 10: http://[:::]/
+uri http://$,;:/: http|//$,;:/|$,;:|null|null|-1|/|null|null
+ as a server: java.net.URISyntaxException: Illegal character in hostname at index 7: http://$,;:/
+uri http://u:p@/x: http|//u:p@/x|u:p@|null|null|-1|/x|null|null
+ as a server: java.net.URISyntaxException: Expected hostname at index 11: http://u:p@/x
+uri http://:80/: http|//:80/|:80|null|null|-1|/|null|null
+ as a server: java.net.URISyntaxException: Expected hostname at index 7: http://:80/
+uri http://x:80:90/: http|//x:80:90/|x:80:90|null|null|-1|/|null|null
+ as a server: java.net.URISyntaxException: Illegal character in port number at index 11: http://x:80:90/
+uri a+b.c-d:e: a+b.c-d|e|null|null|null|-1|null|null|null
+ as a server: good
+uri http://h/ : java.net.URISyntaxException: Illegal character in path at index 9: http://h/ 
+ as a server: java.net.URISyntaxException: Illegal character in path at index 9: http://h/ 
+uri http://a.1b: http|//a.1b|a.1b|null|null|-1||null|null
+ as a server: java.net.URISyntaxException: Illegal character in hostname at index 9: http://a.1b
+uri http://1a/: http|//1a/|1a|null|1a|-1|/|null|null
+ as a server: good
+uri file:/a/b: file|/a/b|null|null|null|-1|/a/b|null|null
+ as a server: good
+uri file:///a: file|///a|null|null|null|-1|/a|null|null
+ as a server: good
+uri urn:a:b: urn|a:b|null|null|null|-1|null|null|null
+ as a server: good
+null: class java.lang.NullPointerException
+decoded: u@:p|u@:p@h.de|/A/+é�|q =&|f g|//u@:p@h.de/A/+é�?q =&
+ascii: http://h/%C3%A9%E4%B8%AD?%C3%BC#%F0%9F%98%80
+seven: http://u%20ser:p%40@h.de:80/a%20b%2520;c%3Fd%23é/%5Bx%5D?q=a%20b&c%25[]#f%20g%23
+seven six: http://[::1]/a //ha |a://h
+seven relative: java.net.URISyntaxException: Relative path in absolute URI: http://h:80a
+seven no host: http:/a
+seven bad host: java.net.URISyntaxException: Illegal character in authority at index 8: http://a b:80/a
+seven bad scheme: java.net.URISyntaxException: Illegal character in scheme name at index 0: 1x://ab:80/a
+five: java.net.URISyntaxException: Illegal character in hostname at index 8: http://a%20b:x[/p%20q?q?#f
+four: http://h/p%20q#f%20 file:/p
+three: mailto:a%20b@c%25d#x%20y //h/p
+three none: java.net.URISyntaxException: Expected scheme-specific part at index 7: mailto:
+three null: java.net.URISyntaxException: Expected scheme-specific part at index 7: mailto:
+create: java.lang.IllegalArgumentException: Illegal character in path at index 1: a b
+normal /a/./b: /a/b
+normal /a/../b: /b
+normal /../a: /../a
+normal a/../../b: ../b
+normal a/..: 
+normal /a/b/..: /a/
+normal /a/b/.: /a/b/
+normal .: 
+normal ..: ..
+normal ./a: a
+normal a/../b:c: ./b:c
+normal /a//b: /a/b
+normal //h/a/../b?q#f: //h/b?q#f
+normal a/./b/../c/: a/c/
+normal /: /
+normal : 
+normal x:/a/../..: x:/..
+normal x:y/../z: x:y/../z
+normal /a/b/../../..: /..
+normal ../../a/../b: ../../b
+normal /a/b/../: /a/
+normal ..a/b: ..a/b
+from http://a/b/c/d;p?q: g:h > g:h  g > http://a/b/c/g  ./g > http://a/b/c/g  g/ > http://a/b/c/g/  /g > http://a/g  //g > http://g  ?y > http://a/b/c/?y  g?y > http://a/b/c/g?y  #s > http://a/b/c/d;p?q#s  g#s > http://a/b/c/g#s  ;x > http://a/b/c/;x   > http://a/b/c/  . > http://a/b/c/  ./ > http://a/b/c/  .. > http://a/b/  ../ > http://a/b/  ../g > http://a/b/g  ../.. > http://a/  ../../g > http://a/g  ../../../g > http://a/../g  /./g > http://a/./g  /../g > http://a/../g  g. > http://a/b/c/g.  ..g > http://a/b/c/..g  ./../g > http://a/b/g  g/./h > http://a/b/c/g/h  g;x=1/../y > http://a/b/c/y  g?y/./x > http://a/b/c/g?y/./x  http:g > http:g  ?y#z > http://a/b/c/?y#z  
+from http://a: g:h > g:h  g > http://a/g  ./g > http://a/g  g/ > http://a/g/  /g > http://a/g  //g > http://g  ?y > http://a?y  g?y > http://a/g?y  #s > http://a#s  g#s > http://a/g#s  ;x > http://a/;x   > http://a  . > http://a/  ./ > http://a/  .. > http://a/..  ../ > http://a/../  ../g > http://a/../g  ../.. > http://a/../..  ../../g > http://a/../../g  ../../../g > http://a/../../../g  /./g > http://a/./g  /../g > http://a/../g  g. > http://a/g.  ..g > http://a/..g  ./../g > http://a/../g  g/./h > http://a/g/h  g;x=1/../y > http://a/y  g?y/./x > http://a/g?y/./x  http:g > http:g  ?y#z > http://a?y#z  
+from http://a/: g:h > g:h  g > http://a/g  ./g > http://a/g  g/ > http://a/g/  /g > http://a/g  //g > http://g  ?y > http://a/?y  g?y > http://a/g?y  #s > http://a/#s  g#s > http://a/g#s  ;x > http://a/;x   > http://a/  . > http://a/  ./ > http://a/  .. > http://a/..  ../ > http://a/../  ../g > http://a/../g  ../.. > http://a/../..  ../../g > http://a/../../g  ../../../g > http://a/../../../g  /./g > http://a/./g  /../g > http://a/../g  g. > http://a/g.  ..g > http://a/..g  ./../g > http://a/../g  g/./h > http://a/g/h  g;x=1/../y > http://a/y  g?y/./x > http://a/g?y/./x  http:g > http:g  ?y#z > http://a/?y#z  
+from a/b: g:h > g:h  g > a/g  ./g > a/g  g/ > a/g/  /g > /g  //g > //g  ?y > a/?y  g?y > a/g?y  #s > a/b#s  g#s > a/g#s  ;x > a/;x   > a/  . > a/  ./ > a/  .. >   ../ >   ../g > g  ../.. > ..  ../../g > ../g  ../../../g > ../../g  /./g > /./g  /../g > /../g  g. > a/g.  ..g > a/..g  ./../g > g  g/./h > a/g/h  g;x=1/../y > a/y  g?y/./x > a/g?y/./x  http:g > http:g  ?y#z > a/?y#z  
+from file:/a/b/c: g:h > g:h  g > file:/a/b/g  ./g > file:/a/b/g  g/ > file:/a/b/g/  /g > file:/g  //g > file://g  ?y > file:/a/b/?y  g?y > file:/a/b/g?y  #s > file:/a/b/c#s  g#s > file:/a/b/g#s  ;x > file:/a/b/;x   > file:/a/b/  . > file:/a/b/  ./ > file:/a/b/  .. > file:/a/  ../ > file:/a/  ../g > file:/a/g  ../.. > file:/  ../../g > file:/g  ../../../g > file:/../g  /./g > file:/./g  /../g > file:/../g  g. > file:/a/b/g.  ..g > file:/a/b/..g  ./../g > file:/a/g  g/./h > file:/a/b/g/h  g;x=1/../y > file:/a/b/y  g?y/./x > file:/a/b/g?y/./x  http:g > http:g  ?y#z > file:/a/b/?y#z  
+from mailto:x: g:h > g:h  g > g  ./g > ./g  g/ > g/  /g > /g  //g > //g  ?y > ?y  g?y > g?y  #s > #s  g#s > g#s  ;x > ;x   >   . > .  ./ > ./  .. > ..  ../ > ../  ../g > ../g  ../.. > ../..  ../../g > ../../g  ../../../g > ../../../g  /./g > /./g  /../g > /../g  g. > g.  ..g > ..g  ./../g > ./../g  g/./h > g/./h  g;x=1/../y > g;x=1/../y  g?y/./x > g?y/./x  http:g > http:g  ?y#z > ?y#z  
+from /x/y/z?q#f: g:h > g:h  g > /x/y/g  ./g > /x/y/g  g/ > /x/y/g/  /g > /g  //g > //g  ?y > /x/y/?y  g?y > /x/y/g?y  #s > /x/y/z?q#s  g#s > /x/y/g#s  ;x > /x/y/;x   > /x/y/  . > /x/y/  ./ > /x/y/  .. > /x/  ../ > /x/  ../g > /x/g  ../.. > /  ../../g > /g  ../../../g > /../g  /./g > /./g  /../g > /../g  g. > /x/y/g.  ..g > /x/y/..g  ./../g > /x/g  g/./h > /x/y/g/h  g;x=1/../y > /x/y/y  g?y/./x > /x/y/g?y/./x  http:g > http:g  ?y#z > /x/y/?y#z  
+between http://a/b/ http://a/b/c/d?q#f: c/d?q#f
+between http://a/b http://a/b/c: c
+between http://a/b http://a/bc: http://a/bc
+between http://a/b http://a/b: 
+between http://a/b http://x/b/c: http://x/b/c
+between http://a/b https://a/b/c: https://a/b/c
+between HTTP://a/b http://a/b/c: c
+between a/b a/b/c: c
+between mailto:a mailto:b: mailto:b
+between /a/../b /b/./c: c
+between http://a http://a/b: b
+between / /a:b: a:b
+same http://a/%c3 HTTP://A/%C3: true true 00false
+same http://a/B http://a/b: false true -11false
+same http://a:80/ http://a/: false true 1-1false
+same a:b a:c: false true -11false
+same a:b a:b#c: false true -11false
+same /a a:b: false true -11false
+same a:/b a:b: false true -11false
+same http://u@h/ http://U@h/: false true 1-1false
+same ?a ?b: false true -11false
+same #a #b: false true -11false
+same http://a_b:x/ http://a_c:x/: false true -11false
+same A:b a:b: true true 00false

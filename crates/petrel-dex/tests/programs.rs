@@ -65,6 +65,8 @@ programs! {
     places_is_as_in_java "Places"
     money_is_as_in_java "Money"
     heaps_is_as_in_java "Heaps"
+    links_is_as_in_java "Links"
+    doors_is_as_in_java "Doors"
 }
 
 #[test]

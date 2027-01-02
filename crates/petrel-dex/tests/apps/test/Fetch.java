@@ -122,6 +122,14 @@ public class Fetch extends Column {
                 return new BufferedReader(new InputStreamReader(socket.getInputStream())).readLine() + " " + socket.getInetAddress() + " " + socket.getPort();
             }
         });
+        work("Login", () -> {
+            Authenticator.setDefault(new Authenticator() {
+                protected PasswordAuthentication getPasswordAuthentication() { return new PasswordAuthentication("me", (getRequestingPrompt() + getRequestingHost()).toCharArray()); }
+            });
+            String text = read(open("/locked").getInputStream());
+            Authenticator.setDefault(null);
+            return text + " " + open("/locked").getResponseCode();
+        });
         registerReceiver(new BroadcastReceiver() {
             public void onReceive(Context context, Intent intent) { setTitle(intent.getBooleanExtra("noConnectivity", false) ? "Offline" : "Online"); }
         }, new IntentFilter(ConnectivityManager.CONNECTIVITY_ACTION));
