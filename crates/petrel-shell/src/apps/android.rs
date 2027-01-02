@@ -118,6 +118,7 @@ impl Android {
                 bold: ui.system.bold,
                 zone: ui.system.zone,
             },
+            online: false, // it is filled in when this leaves the shell
         });
     }
 

@@ -4,7 +4,7 @@
 
 Runs Android apps without Android: no image of it, no container and no emulator. It reads an `.apk` from memory, runs its DEX code, and returns a list of things to draw. The classes of Java and Android that apps use are our own, written in Java from their documented behaviour. Apps can extend them, look at them by reflection and override what they do, as on Android.
 
-It has no unsafe code, and it cannot open files, start programs or use the network by itself. On the phone it also runs inside a locked process: see `crates/petrel-android`.
+It has no unsafe code, and it cannot open files, start programs or use the network by itself: it says what an app wants from the internet (`App::net_asks`), and whoever runs it decides. On the phone it also runs inside a locked process: see `crates/petrel-android`.
 
 ## What works
 
@@ -14,7 +14,7 @@ Tried with real apps from F-Droid, on a PC. Nothing of this was tried on the pho
 |:--|:--|
 | BobBall 1.17 | Menus, options, help, and the game itself |
 | Crossword 1.26, Gridle 1.25 | Work |
-| Currency 1.58 | Works with the rates that it brings along: apps have no network yet |
+| Currency 1.58 | Works, and gets the rates of the day |
 | Diary 1.106, Editor 1.98, Notes 1.42 | Write, show and keep texts |
 | Notepad 3.0.6 | Opens (Jetpack Compose) |
 | Dicer 2.0.0, GameMaster Dice 1.2 | Work. Some button texts of GameMaster Dice are hard to read |
@@ -24,13 +24,14 @@ Tried with real apps from F-Droid, on a PC. Nothing of this was tried on the pho
 | Tri Peaks 1.2.1, NightLight light 1.0.0 | Open, and the cards are dealt. The game was not played to its end |
 | Location Share 1.4.2, Shorty 1.16 | Open. What they are for, a place and shortcuts on Android's home screen, does not exist here |
 
-Apps with native code (`.so` files), Google services, accounts, video, a camera or web pages with scripts do not work, and neither do most large apps. An app that asks whether there is sound, a sensor, a place, a camera or a network is told that there is none.
+Apps with native code (`.so` files), Google services, accounts, video, a camera or web pages with scripts do not work, and neither do most large apps. An app that asks whether there is sound, a sensor, a place or a camera is told that there is none.
 
 ## What there is
 
 - **The machine** (`src/vm`): DEX files, classes that are linked when they are first used, threads that take turns on one real thread, a garbage collector, and limits for steps and memory. There is no `invoke-custom`; `d8` makes classes of lambdas.
 - **Java** (`runtime/src/java` and others): language, collections, streams, threads and pools, texts and regular expressions, numbers of any size, dates, files, buffers, packing, JSON and XML.
 - **Android** (`runtime/src/android`): activities, fragments, views, layouts, lists, texts with styles and selection, menus, dialogs, preferences, animations, drawables, services inside the app, databases, and a `WebView` that shows simple pages. It says that it is Android 6 (`SDK_INT` 23).
+- **The internet** (`src/vm/native/net.rs`, `runtime/src/java/net`, `javax/net`): sockets, `HttpURLConnection` with and without TLS, cookies and certificates, in HTTP/1.1. Encryption is done outside, so an app cannot leave out the check of certificates; what it checks itself comes on top. Apps cannot be servers, and there is no UDP.
 - **Looks** (`src/system.rs`): the styles and themes of Android, with PetrelOS's own look.
 - **Drawing** (`src/vm/canvas.rs`, `raster.rs`): plain shapes, text and pictures go to the GPU as they are. Everything else is drawn here once and kept for as long as it stays the same, wherever it is on the screen and however faint.
 - **Landscape**: an app that wants it gets a wide screen, and the frame says that it is turned (`App::frame_turned`).

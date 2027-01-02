@@ -11,7 +11,7 @@ use std::os::unix::fs::DirBuilderExt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use petrel_android::Android;
+use petrel_android::{Android, Connect};
 use petrel_shell::{DOWNLOADS, Shell};
 use rustix::event::{EventfdFlags, eventfd};
 use rustix::fs::inotify;
@@ -55,6 +55,13 @@ impl Files {
             android,
             news,
         })
+    }
+
+    /// Who makes connections for Android apps.
+    pub fn set_net(&mut self, connect: Option<Connect>) {
+        if let (Some(android), Some(connect)) = (&mut self.android, connect) {
+            android.set_net(connect);
+        }
     }
 
     /// Hands over what is new on both sides. True if the picture changes with it.

@@ -2,6 +2,7 @@
 //! What PetrelOS asks the internet for, on threads of its own, so that no frame waits for it. Nothing
 //! is asked before somebody wants to see it.
 
+mod apps;
 #[cfg(test)]
 mod chance;
 pub mod html;
@@ -21,6 +22,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::Duration;
 
+use petrel_android::{Connect, Lines, Tell};
 use petrel_shell::{Asker, NetAnswer, NetCommand, Shell};
 use url::Url;
 
@@ -87,6 +89,17 @@ impl Net {
             answers,
             desk,
         }
+    }
+
+    /// Makes connections for Android apps, with the same trust and the same clock. `None` if there can
+    /// be no safe ones.
+    pub fn for_apps(&self) -> Option<Connect> {
+        let tls = self.desk.client.as_ref().ok()?.tls();
+        let clock = Arc::clone(&self.desk.clock);
+        Some(Arc::new(move |tell: Tell| {
+            let (tls, clock) = (Arc::clone(&tls), Arc::clone(&clock));
+            Box::new(apps::AppLines::new(tls, clock, tell)) as Box<dyn Lines>
+        }))
     }
 
     /// Whether somebody still waits for an answer.

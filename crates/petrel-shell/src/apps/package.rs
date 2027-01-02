@@ -8,7 +8,7 @@ use petrel_render::{Align, Look, Rect};
 
 use super::{APPS, Face, skin, tile};
 use crate::android::AndroidInfo;
-use crate::ui::{Style, Ui, id};
+use crate::ui::{Style, Ui, id, nth};
 use crate::wifi::{fit, readable};
 use crate::{HEAVY, MARGIN, MEDIUM, WIDTH, faded, icons};
 
@@ -99,6 +99,21 @@ fn app(ui: &mut Ui, path: &Path, info: &AndroidInfo) {
         ui.space(4.0);
         ui.note(&text);
     }
+    let online = info.wants_internet();
+    if let Some(slot) = there.filter(|_| online) {
+        ui.space(8.0);
+        ui.card_of(72.0);
+        let on = !ui.system.android.kept_off[slot];
+        let detail = if on {
+            "It can reach any server"
+        } else {
+            "It is kept out of the internet"
+        };
+        if ui.switch(nth(id("app internet"), slot), "Internet", detail, on) {
+            ui.system.android.kept_off[slot] = on;
+        }
+        ui.space(2.0);
+    }
     if let Some(slot) = there.filter(|_| note.is_none()) {
         ui.space(6.0);
         let r = Rect::new(MARGIN, ui.y, WIDTH - MARGIN * 2.0, 50.0);
@@ -122,9 +137,15 @@ fn app(ui: &mut Ui, path: &Path, info: &AndroidInfo) {
         let wants = info.wants.iter().map(|want| readable(want, 60));
         let wants = wants.take(8).collect::<Vec<_>>().join(", ");
         ui.space(4.0);
+        let gets = match (online, there) {
+            (false, _) => "It gets nothing but vibration",
+            (true, None) => {
+                "It will get the internet, which you can switch off here, and vibration"
+            }
+            (true, Some(_)) => "It gets the internet, if you let it, and vibration",
+        };
         ui.note(&format!(
-            "It asks for: {wants}. Apps can only vibrate so far. They get nothing else, and no \
-             access to your files."
+            "It asks for: {wants}. {gets}. Nothing else, and no access to your files."
         ));
     }
     ui.space(12.0);

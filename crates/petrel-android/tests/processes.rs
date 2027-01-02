@@ -3,9 +3,11 @@
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-use petrel_android::Android;
+use petrel_android::{Android, Lines, NetAsk, NetFailure, NetNews, Tell};
 use petrel_shell::{AndroidCommand, AndroidDraw, AndroidLooks, AndroidNews, Phase, Shell};
 
 const PROGRAM: &str = env!("CARGO_BIN_EXE_petrel-android-check");
@@ -90,6 +92,7 @@ fn start(name: &str) -> Vec<AndroidCommand> {
         slot: 2,
         path: format!("/home/{name}").into(),
         looks: AndroidLooks::default(),
+        online: false,
     }]
 }
 
@@ -193,6 +196,7 @@ fn an_installed_app_does_not_need_its_file_and_leaves_nothing() {
             slot: 2,
             path: copy.clone(),
             looks: AndroidLooks::default(),
+            online: false,
         }]
     };
     android.pass(start());
@@ -261,6 +265,7 @@ fn what_is_no_app_says_so_and_no_way_leads_out() {
             dark: true,
             ..AndroidLooks::default()
         },
+        online: false,
     };
     android.pass(vec![start]);
     let why = wait(&mut android, |news| match news {
@@ -278,4 +283,56 @@ fn the_shell_opens_an_app_and_gets_its_picture() {
     let mut shell = Shell::new();
     assert!(android.exchange(&mut shell), "it can run apps now");
     assert!(!android.exchange(&mut shell));
+}
+
+/// Everybody is found, and nobody lets anybody in.
+struct Refuses(Tell, Arc<AtomicBool>);
+
+impl Lines for Refuses {
+    fn ask(&mut self, ask: NetAsk) {
+        match ask {
+            NetAsk::Find { line, .. } => (self.0)(NetNews::Found {
+                line,
+                addresses: vec!["192.0.2.1".to_owned()],
+            }),
+            NetAsk::Open { line, .. } => (self.0)(NetNews::Failed {
+                line,
+                why: NetFailure::Refused,
+                text: "refused".to_owned(),
+            }),
+            _ => {}
+        }
+    }
+}
+
+impl Drop for Refuses {
+    fn drop(&mut self) {
+        self.1.store(true, Ordering::Relaxed);
+    }
+}
+
+#[test]
+fn an_app_reaches_what_the_user_lets_it_reach() {
+    let place = Place::new("net");
+    place.put("Fetch.apk");
+    let mut android = place.android();
+    let closed = Arc::new(AtomicBool::new(false));
+    let tells = Arc::clone(&closed);
+    android.set_net(Arc::new(move |tell| {
+        Box::new(Refuses(tell, Arc::clone(&tells)))
+    }));
+    let mut commands = start("Fetch.apk");
+    if let AndroidCommand::Start { online, .. } = &mut commands[0] {
+        *online = true;
+    }
+    android.pass(commands);
+    let button = text(&mut android, "Refused");
+    android.pass(tap(button));
+    text(&mut android, "ConnectException");
+    assert!(!closed.load(Ordering::Relaxed));
+    let off = AndroidCommand::Online { slot: 2, on: false };
+    android.pass(vec![off]);
+    assert!(closed.load(Ordering::Relaxed));
+    android.pass(tap(button));
+    text(&mut android, "UnknownHostException");
 }

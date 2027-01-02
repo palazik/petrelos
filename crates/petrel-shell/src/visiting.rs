@@ -96,7 +96,7 @@ impl Runner {
                         name: "Taps".to_owned(),
                         version: "1.0".to_owned(),
                         icon: Some(Arc::clone(&self.icon)),
-                        wants: vec!["Internet".to_owned()],
+                        wants: vec!["internet".to_owned()],
                     };
                     self.news.push(AndroidNews::Looked {
                         path: path.clone(),
@@ -137,7 +137,9 @@ impl Runner {
                 }
                 AndroidCommand::Uninstall { slot, .. } => self.runs[*slot] = None,
                 AndroidCommand::Stop(slot) => self.runs[*slot] = None,
-                AndroidCommand::Delete(_) | AndroidCommand::Show { .. } => {}
+                AndroidCommand::Delete(_)
+                | AndroidCommand::Show { .. }
+                | AndroidCommand::Online { .. } => {}
             }
             self.news
                 .extend(changed.and_then(|slot| self.picture(slot)));
@@ -302,7 +304,7 @@ fn files_installs_opens_and_uninstalls_it() {
     phone.rest();
     phone.open(FILES);
     phone.rest();
-    let uninstall = (WIDTH / 2.0, 370.0);
+    let uninstall = (WIDTH / 2.0, 452.0);
     phone.tap(uninstall);
     phone.rest();
     assert!(

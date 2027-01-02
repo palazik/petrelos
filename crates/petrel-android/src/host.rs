@@ -19,6 +19,7 @@ use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use rustix::fs::{CWD, Mode, OFlags, ResolveFlags, openat, openat2};
 
 use crate::ASKED;
+use crate::net::{Connect, Lines, NetAsk, Tell, read_ask, write_news};
 use crate::wire::{MOST_IN, MOST_OUT, Message, Parts, draw, from, to};
 
 /// Pixels in a point, on the phone.
@@ -65,6 +66,8 @@ struct Shared {
     root: PathBuf,
     empty: PathBuf,
     program: PathBuf,
+    /// Who makes connections, if anybody does.
+    connect: Mutex<Option<Connect>>,
 }
 
 /// An app's process, as long as anybody is interested in it.
@@ -81,6 +84,8 @@ struct State {
     /// It is uninstalled, or another process has gone on from what it saved. What it saves now does not
     /// matter either.
     gone: AtomicBool,
+    /// Its connections, while the user lets it have any.
+    lines: Mutex<Option<Box<dyn Lines>>>,
 }
 
 impl Running {
@@ -93,6 +98,7 @@ impl Running {
 impl Drop for Running {
     fn drop(&mut self) {
         self.state.ends.store(true, Relaxed);
+        lock(&self.state.lines).take();
         self.say(Message::new(to::QUIT));
     }
 }
@@ -131,11 +137,17 @@ impl Android {
                 root,
                 empty,
                 program,
+                connect: Mutex::default(),
             }),
             running: HashMap::new(),
             looks: None,
             started: 0,
         }
+    }
+
+    /// Who makes connections for the apps. Without it they have none.
+    pub fn set_net(&mut self, connect: Connect) {
+        *lock(&self.shared.connect) = Some(connect);
     }
 
     /// Hands over what is new on both sides. True if the picture changes with it.
@@ -208,11 +220,17 @@ impl Android {
                     let _ = std::fs::remove_file(below(&self.shared.root, &copy));
                 }
             }
-            AndroidCommand::Start { slot, path, looks } => {
+            AndroidCommand::Start {
+                slot,
+                path,
+                looks,
+                online,
+            } => {
                 // The old one goes first.
                 self.running.remove(&slot);
                 let running = self.start(path, Aim::Run { slot, looks });
                 self.running.insert(slot, running);
+                self.online(slot, online);
             }
             AndroidCommand::Touch { slot, phase, x, y } => {
                 let phase = match phase {
@@ -235,6 +253,7 @@ impl Android {
                     running.say(Message::new(to::SHOW).byte(u8::from(seen)));
                 }
             }
+            AndroidCommand::Online { slot, on } => self.online(slot, on),
             AndroidCommand::Stop(slot) => drop(self.running.remove(&slot)),
         }
     }
@@ -246,6 +265,7 @@ impl Android {
             seen: AtomicBool::new(true),
             ends: AtomicBool::new(false),
             gone: AtomicBool::new(false),
+            lines: Mutex::default(),
         });
         let teller = Teller {
             number: self.started,
@@ -269,6 +289,24 @@ impl Android {
             say,
             state,
         }
+    }
+
+    /// Lets an app into the internet, or keeps it out.
+    fn online(&self, slot: usize, on: bool) {
+        let Some(running) = self.running.get(&slot) else {
+            return;
+        };
+        let connect = lock(&self.shared.connect).clone().filter(|_| on);
+        let say = Mutex::new(running.say.clone());
+        // If its process is gone, nobody has to know.
+        let tell: Tell = Arc::new(move |news| {
+            let _ = lock(&say).send(write_news(&news));
+        });
+        let lines = connect.map(|connect| connect(tell));
+        let on = lines.is_some();
+        // What was open is closed here, whatever its process does.
+        *lock(&running.state.lines) = lines;
+        running.say(Message::new(to::ONLINE).byte(u8::from(on)));
     }
 }
 
@@ -356,6 +394,7 @@ impl Teller {
             .retain(|writer| !same(&writer.1));
         self.shared.written.notify_all();
         // It may have ended by itself already. Otherwise it has no right to go on.
+        lock(&self.state.lines).take();
         let _ = child.kill();
         let _ = child.wait();
         self.end(Some(why));
@@ -454,10 +493,18 @@ impl Teller {
                             .numbers(&[ANDROID_SIZE.0, ANDROID_SIZE.1, DENSITY])
                             .byte(u8::from(looks.dark))
                             .byte(u8::from(looks.bold))
+                            .byte(u8::from(lock(&self.state.lines).is_some()))
                             .number(looks.zone as i32 as u32)
                             .bytes(&saved.unwrap_or_default());
                         let _ = self.say.send(message);
                     }
+                }
+            }
+            from::NET => {
+                let ask: NetAsk = read_ask(parts)?;
+                // If it may not, its side knows that already, or it should.
+                if let Some(lines) = &mut *lock(&self.state.lines) {
+                    lines.ask(ask);
                 }
             }
             from::PICTURE => {

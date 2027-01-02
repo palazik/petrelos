@@ -6,6 +6,7 @@ use super::*;
 mod draw;
 mod host;
 mod lang;
+pub(super) mod net;
 mod reflect;
 pub(super) mod resources;
 mod secret;
@@ -21,6 +22,7 @@ pub(super) fn find(class: &str, name: &str, shape: &str) -> Option<Native> {
         "java/lang/Class" | "petrel/Members" => reflect::find(name),
         "petrel/Host" => host::find(name),
         "petrel/Draw" => draw::find(name),
+        "petrel/Net" => net::find(name),
         "petrel/Secret" => secret::find(name),
         "petrel/Zip" => zip::find(name),
         _ => lang::find(class, name, shape),

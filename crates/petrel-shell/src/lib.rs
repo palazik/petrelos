@@ -513,7 +513,8 @@ impl Shell {
 
     /// What shall be done with Android apps since the last call.
     pub fn android_commands(&mut self) -> Vec<AndroidCommand> {
-        std::mem::take(&mut self.system.android.commands)
+        let internet = !self.system.is_offline();
+        self.system.android.take_commands(internet)
     }
 
     /// What they did. Before the first call there is nobody who runs any, and nothing in the shell

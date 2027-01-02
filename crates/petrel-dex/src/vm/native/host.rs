@@ -33,6 +33,7 @@ fn world(name: &str) -> Option<Native> {
                 Event::Back => (7, 0., 0.),
                 Event::Pause => (8, 0., 0.),
                 Event::Resume => (9, 0., 0.),
+                Event::Online => (10, 0., 0.),
             };
             let Body::Ints(out) = vm.body(a[0])? else {
                 return Err(BAD.into());
@@ -109,7 +110,7 @@ fn world(name: &str) -> Option<Native> {
         },
         // Something did not work, and the app goes on.
         "problem" => |vm, a| {
-            let text = vm.text(a[0])?.chars().take(1000).collect();
+            let text = vm.text(a[0])?.chars().take(4000).collect();
             vm.problem(text);
             Ok(0)
         },

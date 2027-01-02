@@ -45,6 +45,7 @@ public final class Receivers {
             String action = i.next();
             Intent held = STICKY.get(action);
             if (held == null && action.equals(Intent.ACTION_BATTERY_CHANGED)) held = battery();
+            if (held == null && action.equals(android.net.ConnectivityManager.CONNECTIVITY_ACTION)) held = android.net.ConnectivityManager.petrelState();
             if (held != null) last = held;
             if (action.equals(Intent.ACTION_TIME_TICK)) tick(false);
         }

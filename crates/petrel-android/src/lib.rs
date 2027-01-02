@@ -3,14 +3,17 @@
 //! anywhere, each app gets a process of its own that can do nothing but compute: it has no files, no
 //! network, no devices and no rights, and the kernel refuses it every call that it does not need. All
 //! it can do is to read messages from the shell's side and to write some back. Those are checked here
-//! before anything is done with them.
+//! before anything is done with them. If an app may use the internet, somebody outside of its process
+//! has the connections for it: see [`Lines`].
 
 mod app;
 mod host;
 mod jail;
+mod net;
 mod wire;
 
 pub use host::Android;
+pub use net::{Connect, Lines, NET_WINDOW, NetAsk, NetFailure, NetNews, Tell};
 
 /// Locks this process in for good, tries to get out, and returns what worked. That should be nothing.
 pub fn try_to_escape(empty: &std::path::Path) -> Result<Vec<&'static str>, String> {

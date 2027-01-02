@@ -6,6 +6,7 @@ mod archive;
 mod dex;
 mod image;
 mod manifest;
+mod net;
 mod res;
 mod store;
 mod system;
@@ -13,6 +14,7 @@ mod vm;
 
 pub use image::Picture;
 pub use manifest::{Apk, Info};
+pub use net::{NET_WINDOW, NetAsk, NetFailure, NetNews};
 pub use store::Store;
 pub use vm::app::{App, Clock, Draw, Measure, Outline, Screen, Touch};
 

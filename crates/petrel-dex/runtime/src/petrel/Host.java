@@ -5,7 +5,7 @@ package petrel;
 public final class Host {
     /** What `event` gives. */
     public static final int NONE = 0, DOWN = 1, UP = 2, MOVE = 3, CANCEL = 4, TEXT = 5, BACKSPACE = 6, BACK = 7,
-        PAUSE = 8, RESUME = 9;
+        PAUSE = 8, RESUME = 9, ONLINE = 10;
     /** What `info` is asked for. */
     public static final int PACKAGE = 0, LABEL = 1, ACTIVITY = 2;
 

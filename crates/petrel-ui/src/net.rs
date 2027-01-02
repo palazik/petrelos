@@ -5,6 +5,7 @@ use std::os::fd::{AsFd, BorrowedFd};
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use petrel_android::Connect;
 use petrel_shell::Shell;
 use rustix::event::{EventfdFlags, eventfd};
 use rustix::io::{read, write};
@@ -25,6 +26,11 @@ impl Net {
             let _ = write(&*bell, &1_u64.to_ne_bytes());
         });
         Ok(Self { net, news })
+    }
+
+    /// The same for Android apps.
+    pub fn for_apps(&self) -> Option<Connect> {
+        self.net.for_apps()
     }
 
     /// Hands over what is new on both sides. True if the picture changes with it.

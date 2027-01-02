@@ -250,6 +250,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     if let Some(level) = Backlight::find().and_then(|light| light.get()) {
         shell.set_brightness(level);
     }
+    let mut files = Files::new("/".into())?;
+    let net = Net::new("/".into())?;
+    files.set_net(net.for_apps());
     let mut ui = Ui {
         gpu: &gpu,
         pictures,
@@ -269,8 +272,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         shots: Shots::new(),
         films: Films::new(),
         mouse: Mouse::default(),
-        files: Files::new("/".into())?,
-        net: Net::new("/".into())?,
+        files,
+        net,
         times: Times::new(hertz),
         began: Instant::now(),
         kept,

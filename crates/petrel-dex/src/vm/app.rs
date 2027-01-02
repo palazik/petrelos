@@ -3,6 +3,7 @@
 use super::host::{Event, Host};
 use super::*;
 use crate::Store;
+use crate::net::{NetAsk, NetNews};
 
 /// Sizes in points, and how many pixels a point has.
 #[derive(Clone, Copy, Debug, Default)]
@@ -127,16 +128,17 @@ impl App {
         store: Store,
         measure: Box<dyn Measure + Send>,
     ) -> Result<Self, Error> {
-        Self::start_at(apk, screen, store, measure, Clock::default())
+        Self::start_at(apk, screen, store, measure, Clock::default(), false)
     }
 
-    /// Starts an app at a certain time.
+    /// Starts an app at a certain time, and with the internet if it is there.
     pub fn start_at(
         apk: Apk,
         screen: Screen,
         store: Store,
         measure: Box<dyn Measure + Send>,
         clock: Clock,
+        online: bool,
     ) -> Result<Self, Error> {
         let sizes = [screen.width, screen.height, screen.density];
         if !sizes
@@ -148,7 +150,8 @@ impl App {
         if apk.info.main_activity.is_empty() {
             return Err("missing launcher activity".into());
         }
-        let host = Host::new(&apk, screen, store, measure, clock)?;
+        let mut host = Host::new(&apk, screen, store, measure, clock)?;
+        host.online = online;
         let mut vm = Vm::new(apk, host)?;
         vm.begin().map_err(|stop| vm.describe(stop))?;
         vm.pump(false)?;
@@ -285,6 +288,25 @@ impl App {
             self.paused = false;
             self.tell(Event::Resume);
         }
+    }
+
+    /// Whether there is a way to the internet that the app may use. Without one it asks for nothing.
+    /// When it is gone, so are all connections.
+    pub fn set_online(&mut self, online: bool) {
+        if self.vm.host.online != online {
+            self.vm.set_online(online);
+            self.tell(Event::Online);
+        }
+    }
+
+    /// What the app wants from the internet, in the order in which it asked.
+    pub fn net_asks(&mut self) -> Vec<NetAsk> {
+        self.vm.net_asks()
+    }
+
+    /// Tells the app what became of it. Whoever waited for that goes on with the next `tick` or `work`.
+    pub fn net_news(&mut self, news: NetNews) {
+        self.vm.net_news(news);
     }
 
     /// Whether the app does something in the background that `work` can go on with.

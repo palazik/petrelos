@@ -146,6 +146,7 @@ public final class StringBuilder implements java.io.Serializable, Appendable, Ch
         return substring(start, end);
     }
 
+    public int offsetByCodePoints(int index, int count) { return toString().offsetByCodePoints(index, count); }
     public int codePointAt(int index) {
         return toString().codePointAt(index);
     }

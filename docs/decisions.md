@@ -147,6 +147,17 @@ What an app saves is kept in memory and is gone after a restart, like all files 
 
 Tested on the PC, with tests that try to break out, and with real apps. `petrel-android-check` also passes in QEMU with the phone's kernel, which is built without namespaces for users, processes and messages. Not tested on the phone.
 
+## 2027-01-02: Android apps reach the internet through somebody else
+
+An app's process still has no network of its own. It asks for names, connections and bytes in messages, and `petrel-net` outside makes the connections, one thread for each. So the lock of the process stays as tight as it was.
+
+- **The user decides.** An app that wants the internet gets it, and a switch on its page takes it away, which closes everything that is open at once. The shell's side enforces this, not the app's process.
+- **Not everything can be called.** The phone's own addresses are refused, so an app cannot talk to what runs here. Devices at home are allowed, because apps for them exist.
+- **Encryption is done outside.** It always checks who the other side is, with the same roots as the browser. Apps that come with trust of their own, or with none, cannot make that weaker. So servers with a certificate of their own cannot be reached yet.
+- **There is a window.** An app that does not read gets no more than 256 KB, and one that does not wait can send no more than that.
+
+Tested on the PC: with servers of our own, and with Currency, which got the rates of the day. Not tested on the phone.
+
 ## 2027-01-01: Bluetooth on the kernel's stack, with a chip start of our own
 
 `crates/petrel-bluetooth` finds devices, pairs with them, and makes keyboards, mice and game controllers work. Nothing of it was tested on the phone, with a real chip or with a real device.

@@ -10,6 +10,7 @@ use std::time::{Duration, UNIX_EPOCH};
 
 use ash::vk;
 use petrel_files::Files;
+use petrel_net::Net;
 use petrel_render::{Renderer, Scene, Target, Text};
 use petrel_shell::{Charge, HEIGHT, Health, Phase, Shell, Verb, WIDTH, Work};
 
@@ -342,6 +343,16 @@ pub fn save(folder: &Path, states: &[String]) -> Result<(), Box<dyn Error>> {
                 Some((_, folder)) if package.is_some() => Some(folder.android(|| {})?),
                 _ => None,
             };
+            let net = match (&files, &mut android) {
+                (Some((_, folder)), Some(android)) => {
+                    let net = Net::start(folder.path().to_owned(), || {});
+                    if let Some(connect) = net.for_apps() {
+                        android.set_net(connect);
+                    }
+                    Some(net)
+                }
+                _ => None,
+            };
             let live = named.strip_prefix("net:");
             let pose = match named.split_once('-') {
                 _ if let Some(words) = live => match (words.split(':').next(), state != named) {
@@ -412,6 +423,9 @@ pub fn save(folder: &Path, states: &[String]) -> Result<(), Box<dyn Error>> {
                     }
                     if let Some(android) = &mut android {
                         android.exchange(shell);
+                    }
+                    if let Some(net) = &net {
+                        net.exchange(shell);
                     }
                     moves.set(shell.frame(1.0 / 120.0, scene, &mut text, SIZE));
                 }

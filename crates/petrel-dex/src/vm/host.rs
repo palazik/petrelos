@@ -16,6 +16,8 @@ pub(super) enum Event {
     Back,
     Pause,
     Resume,
+    /// The internet came or went.
+    Online,
 }
 
 pub(super) struct Host {
@@ -42,6 +44,7 @@ pub(super) struct Host {
     pub keyboard: bool,
     /// Whether there is a way to the internet for apps.
     pub online: bool,
+    pub lines: native::net::Lines,
     pub finished: bool,
     /// The last time that was given out in nanoseconds. Each one is later than that before.
     pub nanos: i64,
@@ -90,6 +93,7 @@ impl Host {
             vibrator: None,
             keyboard: false,
             online: false,
+            lines: native::net::Lines::default(),
             finished: false,
             nanos: 0,
         })

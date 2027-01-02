@@ -11,6 +11,7 @@ use petrel_render::{Stamp, Text};
 use petrel_shell::android_face;
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
 
+use crate::net::{read_news, write_ask};
 use crate::wire::{MOST_IN, Message, Parts, draw, from, receive, to};
 
 /// More pictures than this are not kept on the other side, in bytes.
@@ -93,6 +94,7 @@ fn talk(input: &mut Input, line: &mut Stdout) -> io::Result<()> {
     let [width, height, density] = parts.numbers().ok_or_else(broken)?;
     let dark = parts.byte().ok_or_else(broken)? != 0;
     let bold = parts.byte().ok_or_else(broken)? != 0;
+    let online = parts.byte().ok_or_else(broken)? != 0;
     let ahead = parts.number().ok_or_else(broken)? as i32;
     // What was saved by another version of PetrelOS may be written differently. Then it begins anew.
     let store = parts
@@ -113,7 +115,14 @@ fn talk(input: &mut Input, line: &mut Stdout) -> io::Result<()> {
     text.set_bold(bold);
     let letters = Box::new(Letters(RefCell::new(text)));
     let began = Instant::now();
-    let mut app = match App::start_at(apk, screen, store.unwrap_or_default(), letters, clock) {
+    let mut app = match App::start_at(
+        apk,
+        screen,
+        store.unwrap_or_default(),
+        letters,
+        clock,
+        online,
+    ) {
         Ok(app) => app,
         Err(why) => return over(line, Some(&why)),
     };
@@ -138,6 +147,9 @@ fn talk(input: &mut Input, line: &mut Stdout) -> io::Result<()> {
         while let Ok(time) = vibrates.try_recv() {
             let long = u8::from(time >= 40);
             Message::new(from::VIBRATES).byte(long).send(line)?;
+        }
+        for ask in running.app.net_asks() {
+            write_ask(&ask).send(line)?;
         }
         if let Some(text) = running.app.toast() {
             let text = plain(&text);
@@ -276,6 +288,12 @@ impl Running {
                     self.save(line)?;
                 }
             }
+            to::NET => {
+                if let Some(news) = read_news(parts) {
+                    self.app.net_news(news);
+                }
+            }
+            to::ONLINE => self.app.set_online(parts.byte() == Some(1)),
             to::NEXT => self.waits = false,
             to::PING => Message::new(from::PONG).send(line)?,
             to::QUIT => {

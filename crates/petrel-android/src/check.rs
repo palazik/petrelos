@@ -48,6 +48,7 @@ fn run(empty: PathBuf, apk: &Path) -> Result<(), String> {
         slot: 0,
         path: Path::new("/").join(name),
         looks: AndroidLooks::default(),
+        online: false,
     }];
     while start.elapsed() < Duration::from_secs(60) {
         for news in android.pass(std::mem::take(&mut commands)) {

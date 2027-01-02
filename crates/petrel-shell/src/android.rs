@@ -125,6 +125,8 @@ pub enum AndroidCommand {
         slot: usize,
         path: PathBuf,
         looks: AndroidLooks,
+        /// Whether it may use the internet, and there is one.
+        online: bool,
     },
     Touch {
         slot: usize,
@@ -142,6 +144,11 @@ pub enum AndroidCommand {
     Show {
         slot: usize,
         seen: bool,
+    },
+    /// The same when it has changed.
+    Online {
+        slot: usize,
+        on: bool,
     },
     Stop(usize),
 }
@@ -217,6 +224,9 @@ pub(crate) struct Guests {
     pub leaves: Option<usize>,
     /// The app whose page in the files shall be shown.
     pub about: Option<usize>,
+    /// The apps that the user does not let into the internet, and what each running one was told.
+    pub kept_off: [bool; GUESTS],
+    online: [bool; GUESTS],
     /// What an earlier shell had installed: places and files.
     pub returns: Vec<(usize, PathBuf)>,
     /// The app in front has ended by itself.
@@ -260,6 +270,29 @@ impl Guests {
         new
     }
 
+    /// What shall be done since the last call. Apps hear in time whether they may use the internet.
+    pub fn take_commands(&mut self, internet: bool) -> Vec<AndroidCommand> {
+        let mut commands = Vec::with_capacity(self.commands.len());
+        let all: [bool; GUESTS] = std::array::from_fn(|slot| {
+            let guest = self.all[slot].as_ref();
+            let wants = guest.is_some_and(|guest| guest.info.wants_internet());
+            internet && wants && !self.kept_off[slot]
+        });
+        for mut command in self.commands.drain(..) {
+            if let AndroidCommand::Start { slot, online, .. } = &mut command {
+                (*online, self.online[*slot]) = (all[*slot], all[*slot]);
+            }
+            commands.push(command);
+        }
+        for (slot, on) in all.into_iter().enumerate() {
+            if self.online[slot] != on {
+                self.online[slot] = on;
+                commands.push(AndroidCommand::Online { slot, on });
+            }
+        }
+        commands
+    }
+
     /// What is new about one app.
     pub fn news(&mut self, slot: usize) -> Vec<AndroidNews> {
         self.news
@@ -289,6 +322,9 @@ impl Guests {
             self.news(slot);
             self.leaves = Some(APPS.len() + slot);
         }
+        if old.is_none() {
+            self.kept_off[slot] = false;
+        }
         self.failed = None;
         self.gone = None;
         self.commands.push(AndroidCommand::Install {
@@ -310,6 +346,7 @@ impl Guests {
             return;
         };
         self.doubted = None;
+        self.kept_off[slot] = false;
         self.gone = Some(guest.path);
         self.leaves = Some(APPS.len() + slot);
         self.commands.push(AndroidCommand::Uninstall {
@@ -317,6 +354,12 @@ impl Guests {
             package: guest.info.package,
         });
         self.news(slot);
+    }
+}
+
+impl AndroidInfo {
+    pub fn wants_internet(&self) -> bool {
+        self.wants.iter().any(|want| want == "internet")
     }
 }
 
@@ -376,5 +419,49 @@ mod tests {
         assert_eq!(guests.news(1).len(), 1);
         assert!(guests.news(1).is_empty());
         assert!(!guests.tell(Vec::new()));
+    }
+
+    #[test]
+    fn apps_hear_whether_they_may_use_the_internet() {
+        let mut guests = Guests::default();
+        for (name, wants) in [("a", "internet"), ("b", "vibrate")] {
+            let wants = vec![wants.to_owned()];
+            let info = AndroidInfo {
+                wants,
+                ..info(name)
+            };
+            guests.install("/home/a.apk".into(), info);
+            guests.tell(vec![AndroidNews::Installed(Ok("/apps/a.apk".into()))]);
+        }
+        let told = |guests: &mut Guests, internet| {
+            let commands = guests.take_commands(internet).into_iter();
+            let online = commands.filter_map(|command| match command {
+                AndroidCommand::Online { slot, on } => Some((slot, on)),
+                AndroidCommand::Start { slot, online, .. } => Some((slot, online)),
+                _ => None,
+            });
+            online.collect::<Vec<_>>()
+        };
+        let start = |guests: &mut Guests| {
+            guests.commands.push(AndroidCommand::Start {
+                slot: 0,
+                path: "/apps/a.apk".into(),
+                looks: AndroidLooks::default(),
+                online: false,
+            });
+        };
+        assert_eq!(told(&mut guests, false), []);
+        assert_eq!(told(&mut guests, true), [(0, true)]);
+        assert_eq!(told(&mut guests, true), []);
+        // A new process knows nothing.
+        start(&mut guests);
+        assert_eq!(told(&mut guests, true), [(0, true)]);
+        guests.kept_off[0] = true;
+        assert_eq!(told(&mut guests, true), [(0, false)]);
+        start(&mut guests);
+        assert_eq!(told(&mut guests, true), [(0, false)]);
+        guests.kept_off[0] = false;
+        assert_eq!(told(&mut guests, true), [(0, true)]);
+        assert_eq!(told(&mut guests, false), [(0, false)]);
     }
 }

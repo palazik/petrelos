@@ -222,7 +222,7 @@ fn memory_is_used_again() {
     for _ in 0..100 {
         phone.press("Allocate");
     }
-    phone.has("Round 100");
+    phone.has("Round 100 null null own true");
 }
 
 #[test]
@@ -247,4 +247,218 @@ fn a_picture_that_changes_is_a_new_one() {
     assert_ne!(red.identity, blue.identity);
     assert_eq!(&red.rgba[..4], &[255, 0, 0, 255]);
     assert_eq!(&blue.rgba[..4], &[0, 0, 255, 255]);
+}
+
+/// A server that is not there: what an app asks for is answered in between its steps.
+#[derive(Default)]
+struct Server {
+    /// What came on each line, and whether it was answered.
+    heard: std::collections::HashMap<u32, (Vec<u8>, bool)>,
+}
+
+impl Server {
+    /// Whether all of a question is there.
+    fn is_whole(text: &str) -> bool {
+        let Some((head, body)) = text.split_once("\r\n\r\n") else {
+            return false;
+        };
+        let length = head
+            .lines()
+            .find_map(|line| line.strip_prefix("Content-Length: "));
+        match length {
+            Some(length) => body.len() >= length.parse().unwrap(),
+            None => !head.contains("chunked") || body.ends_with("0\r\n\r\n"),
+        }
+    }
+
+    fn answer(text: &str) -> Vec<u8> {
+        let (head, body) = text.split_once("\r\n\r\n").unwrap();
+        let path = head.split(' ').nth(1).unwrap();
+        let turn = |to: &str| format!("HTTP/1.1 302 Found\r\nLocation: {to}\r\n\r\n").into_bytes();
+        let plain = |status: &str, text: &str| {
+            let length = text.len();
+            format!("HTTP/1.1 {status}\r\nContent-Type: text/plain\r\nContent-Length: {length}\r\n\r\n{text}")
+                .into_bytes()
+        };
+        match path {
+            "/plain?a=b" => {
+                for line in ["Host: petrel.test", "X-Own: yes", "Accept-Encoding: gzip"] {
+                    assert!(head.lines().any(|l| l == line), "{line} is not in {head}");
+                }
+                plain("200 OK", "It works.")
+            }
+            "/plain" => plain("200 OK", "It works."),
+            "/pieces" => b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n4\r\nIt c\r\nB;x=y\r\nomes slowly\r\n0\r\n\r\n".to_vec(),
+            "/packed" => {
+                // "It was packed." as gzip without compression.
+                let text = b"It was packed.";
+                let mut all = vec![0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 3, 1, 14, 0, 0xf1, 0xff];
+                all.extend_from_slice(text);
+                let mut sum = !0_u32;
+                for &byte in text {
+                    sum ^= u32::from(byte);
+                    for _ in 0..8 {
+                        sum = sum >> 1 ^ (0xedb8_8320 & (sum & 1).wrapping_neg());
+                    }
+                }
+                all.extend_from_slice(&(!sum).to_le_bytes());
+                all.extend_from_slice(&14_u32.to_le_bytes());
+                let head = format!("HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nContent-Length: {}\r\n\r\n", all.len());
+                [head.into_bytes(), all].concat()
+            }
+            "/turn" => turn("plain"),
+            _ if path.starts_with("/turn?") => plain("200 OK", "Nobody reads this."),
+            "/circle" => turn("http://petrel.test/circle"),
+            "/echo" => plain("200 OK", &body.replace("\r\n", "|")),
+            "/missing" => plain("404 Not Found", "Nothing here."),
+            "/cut" => b"HTTP/1.1 200 OK\r\nContent-Length: 50\r\n\r\nhalf".to_vec(),
+            "/slow" => Vec::new(),
+            _ => panic!("{path}"),
+        }
+    }
+
+    fn hear(&mut self, ask: NetAsk) -> Vec<NetNews> {
+        let failed = |line, why, text: &str| {
+            let text = text.to_owned();
+            vec![NetNews::Failed { line, why, text }]
+        };
+        match ask {
+            NetAsk::Find { line, name } => match name.as_str() {
+                "nobody.test" => failed(line, NetFailure::NoName, "nobody.test was not found"),
+                "refused.test" => {
+                    let addresses = vec!["192.0.2.9".to_owned()];
+                    vec![NetNews::Found { line, addresses }]
+                }
+                _ => {
+                    let addresses = vec!["192.0.2.1".to_owned(), "2001:db8::1".to_owned()];
+                    vec![NetNews::Found { line, addresses }]
+                }
+            },
+            NetAsk::Open { line, address, .. } if address == "192.0.2.9" => {
+                failed(line, NetFailure::Refused, "Connection refused")
+            }
+            NetAsk::Open { line, .. } => vec![NetNews::Opened { line, port: 40_000 }],
+            NetAsk::Secure { line, name } if name == "petrel.test" => {
+                let text = include_str!("apps/test/Web.java");
+                let lines = text
+                    .lines()
+                    .skip_while(|l| !l.contains("-----BEGIN"))
+                    .skip(1);
+                let lines = lines.map_while(|l| l.split('"').nth(1)?.strip_suffix("\\n"));
+                let coded: String = lines.collect::<String>();
+                let coded = coded.split("\\n").next().unwrap();
+                vec![NetNews::Secured {
+                    line,
+                    protocol: "TLSv1.3".to_owned(),
+                    cipher: "TLS_AES_128_GCM_SHA256".to_owned(),
+                    certificates: vec![decode(coded)],
+                }]
+            }
+            NetAsk::Secure { line, .. } => failed(line, NetFailure::Insecure, "not safe"),
+            NetAsk::Send { line, bytes } => {
+                let count = bytes.len() as u32;
+                let (heard, answered) = self.heard.entry(line).or_default();
+                heard.extend_from_slice(&bytes);
+                let mut news = vec![NetNews::Sent { line, count }];
+                let text = String::from_utf8(heard.clone()).unwrap();
+                if !*answered && Self::is_whole(&text) {
+                    *answered = true;
+                    let answer = Self::answer(&text);
+                    // It comes in small parts.
+                    let parts = answer.chunks(7).map(<[u8]>::to_vec);
+                    news.extend(parts.map(|bytes| NetNews::Data { line, bytes }));
+                    if !answer.is_empty() {
+                        news.push(NetNews::End { line });
+                    }
+                }
+                news
+            }
+            NetAsk::Close { line } => {
+                self.heard.remove(&line);
+                Vec::new()
+            }
+            NetAsk::Took { .. } | NetAsk::Done { .. } => Vec::new(),
+        }
+    }
+}
+
+fn decode(text: &str) -> Vec<u8> {
+    let (mut out, mut sum, mut bits) = (Vec::new(), 0_u32, 0);
+    for c in text.bytes().filter(|&c| c != b'=') {
+        let digit = match c {
+            b'A'..=b'Z' => c - b'A',
+            b'a'..=b'z' => c - b'a' + 26,
+            b'0'..=b'9' => c - b'0' + 52,
+            b'+' => 62,
+            _ => 63,
+        };
+        sum = sum << 6 | u32::from(digit);
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push((sum >> bits) as u8);
+        }
+    }
+    out
+}
+
+impl Phone {
+    /// Presses a button of `Fetch` and gives what is there in the end.
+    fn fetch(&mut self, server: &mut Server, label: &str) -> String {
+        self.press(label);
+        for round in 0..2000 {
+            if round > 4 && self.texts()[1].2 != "…" {
+                break;
+            }
+            for ask in self.app.net_asks() {
+                for news in server.hear(ask) {
+                    self.app.net_news(news);
+                }
+            }
+            self.rest(8);
+        }
+        self.texts()[1].2.to_owned()
+    }
+}
+
+#[test]
+fn a_server_is_asked() {
+    let mut phone = open!("Fetch");
+    let mut server = Server::default();
+    assert_eq!(phone.fetch(&mut server, "Get"), "UnknownHostException");
+    assert_eq!(phone.app.title(), "Offline");
+    phone.app.set_online(true);
+    phone.rest(8);
+    assert_eq!(phone.app.title(), "Online");
+    for (label, said) in [
+        ("Get", "200 OK text/plain 9 It works."),
+        ("Pieces", "It comes slowly"),
+        ("Packed", "It was packed."),
+        ("Turn", "It works. http://petrel.test/plain"),
+        ("Stay", "302 plain"),
+        ("Forget", "All 20000"),
+        ("Circle", "ProtocolException"),
+        ("Post", "POST näme=Petrel"),
+        ("Stream", "3|one|3|two|0||"),
+        ("Missing", "404 Nothing here."),
+        ("Cut", "ProtocolException"),
+        ("Slow", "SocketTimeoutException"),
+        ("Nobody", "UnknownHostException"),
+        ("Refused", "ConnectException"),
+        ("Safe", "It works. 22 CN=petrel.test"),
+        ("Unsafe", "SSLHandshakeException"),
+        ("Socket", "HTTP/1.1 200 OK petrel.test/192.0.2.1 7"),
+        ("Main", "NetworkOnMainThreadException"),
+    ] {
+        assert_eq!(phone.fetch(&mut server, label), said, "{label}");
+    }
+    // What the app closed is closed, and what it forgot does not grow.
+    assert!(server.heard.len() < 32, "{:?}", server.heard.keys());
+    // The internet goes away while somebody waits for an answer.
+    phone.press("Slow");
+    phone.rest(100);
+    phone.app.set_online(false);
+    phone.rest(100);
+    assert_eq!(phone.app.title(), "Offline");
+    assert_eq!(phone.texts()[1].2, "UnknownHostException");
 }

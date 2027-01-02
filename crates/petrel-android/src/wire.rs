@@ -23,6 +23,10 @@ pub mod to {
     pub const PING: u8 = 8;
     /// Save and end.
     pub const QUIT: u8 = 9;
+    /// What became of something that it wanted from the internet.
+    pub const NET: u8 = 10;
+    /// Whether it may use the internet, and there is one.
+    pub const ONLINE: u8 = 11;
 }
 
 /// From an app's process.
@@ -37,6 +41,8 @@ pub mod from {
     pub const SAVED: u8 = 6;
     pub const PONG: u8 = 7;
     pub const OVER: u8 = 8;
+    /// What it wants from the internet.
+    pub const NET: u8 = 9;
 }
 
 /// What a frame consists of.

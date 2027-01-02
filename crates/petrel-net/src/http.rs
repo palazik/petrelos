@@ -116,6 +116,13 @@ impl Client {
         })
     }
 
+    /// The same trust, for those that speak something else than HTTP.
+    pub(crate) fn tls(&self) -> Arc<ClientConfig> {
+        let mut tls = ClientConfig::clone(&self.tls);
+        tls.alpn_protocols.clear();
+        Arc::new(tls)
+    }
+
     /// Asks, and follows where the answer leads. Only an answer that has something comes back.
     pub fn get(&self, url: &Url, rules: Rules, stop: &Stop) -> Result<Answer> {
         let until = Instant::now() + HEAD_TIME;
@@ -166,7 +173,7 @@ impl Client {
         socket.set_write_timeout(Some(BLINK))?;
         socket.set_nodelay(true)?;
         let pipe = if url.scheme() == "https" {
-            self.wait_for_time(stop)?;
+            wait_for_time(&self.clock, stop)?;
             Pipe::Safe(Box::new(self.greet(url, socket)?))
         } else {
             Pipe::Open(socket)
@@ -193,16 +200,6 @@ impl Client {
         Ok((head, body, local))
     }
 
-    /// After Wi-Fi has joined, the time comes a moment later.
-    fn wait_for_time(&self, stop: &Stop) -> Result<()> {
-        let start = Instant::now();
-        while !self.clock.load(Ordering::Relaxed) && start.elapsed() < CLOCK_TIME {
-            stop.check()?;
-            thread::sleep(BLINK / 3);
-        }
-        Ok(()) // the clock may be right all the same
-    }
-
     fn greet(
         &self,
         url: &Url,
@@ -218,6 +215,16 @@ impl Client {
         let connection = ClientConnection::new(Arc::clone(&self.tls), name)?;
         Ok(StreamOwned::new(connection, socket))
     }
+}
+
+/// After Wi-Fi has joined, the time comes a moment later.
+pub(crate) fn wait_for_time(clock: &AtomicBool, stop: &Stop) -> Result<()> {
+    let start = Instant::now();
+    while !clock.load(Ordering::Relaxed) && start.elapsed() < CLOCK_TIME {
+        stop.check()?;
+        thread::sleep(BLINK / 3);
+    }
+    Ok(()) // the clock may be right all the same
 }
 
 /// Only web addresses, and without a name and a password in them.
@@ -287,7 +294,12 @@ fn translated(v6: Ipv6Addr) -> Option<std::net::Ipv4Addr> {
 
 /// Asks for the addresses of a name. The system's own way to do it cannot be stopped, so it gets a
 /// thread, which ends by itself when that gives up.
-fn look_up(name: &str, port: u16, stop: &Stop, until: Instant) -> Result<Vec<SocketAddr>> {
+pub(crate) fn look_up(
+    name: &str,
+    port: u16,
+    stop: &Stop,
+    until: Instant,
+) -> Result<Vec<SocketAddr>> {
     let (tell, told) = channel();
     let wanted = name.to_owned();
     let thread = thread::Builder::new().name("names".into());

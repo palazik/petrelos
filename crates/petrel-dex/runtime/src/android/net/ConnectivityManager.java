@@ -2,6 +2,7 @@
 package android.net;
 
 import android.app.PendingIntent;
+import android.content.Intent;
 import android.os.Handler;
 import java.util.ArrayList;
 
@@ -48,17 +49,29 @@ public class ConnectivityManager {
 
     public interface OnNetworkActiveListener { void onNetworkActive(); }
 
-    private final ArrayList<NetworkCallback> callbacks = new ArrayList<>();
-    private final Handler handler = new Handler(android.os.Looper.getMainLooper());
-    private final Runnable look = this::look;
+    private static final ArrayList<NetworkCallback> CALLBACKS = new ArrayList<>();
+    private static final Handler MAIN = new Handler(android.os.Looper.getMainLooper());
 
     ConnectivityManager() {}
     static boolean online() { return "1".equals(petrel.Host.info(petrel.Host.INFO_ONLINE)); }
 
-    private void look() {
-        handler.removeCallbacks(look);
+    /** What is told to those who listen for a change. */
+    public static Intent petrelState() {
+        Intent out = new Intent(CONNECTIVITY_ACTION).putExtra(EXTRA_NETWORK_TYPE, TYPE_WIFI);
         boolean on = online();
-        for (NetworkCallback one : new ArrayList<>(callbacks)) {
+        out.putExtra(EXTRA_NETWORK_INFO, new NetworkInfo(TYPE_WIFI, 0, "WIFI", ""));
+        return on ? out : out.putExtra(EXTRA_NO_CONNECTIVITY, true);
+    }
+
+    /** The internet came or went. */
+    public static void petrelChanged() {
+        look();
+        petrel.Receivers.send(petrelState(), false, null, null, 0, null, null);
+    }
+
+    private static void look() {
+        boolean on = online();
+        for (NetworkCallback one : new ArrayList<>(CALLBACKS)) {
             if (one.said == on) continue;
             one.said = on;
             if (!on) {
@@ -69,12 +82,11 @@ public class ConnectivityManager {
             one.onCapabilitiesChanged(ONLY, new NetworkCapabilities());
             one.onLinkPropertiesChanged(ONLY, new LinkProperties());
         }
-        if (!callbacks.isEmpty()) handler.postDelayed(look, 3000);
     }
 
-    private void add(NetworkCallback one) {
-        handler.post(() -> {
-            if (!callbacks.contains(one)) callbacks.add(one);
+    private static void add(NetworkCallback one) {
+        MAIN.post(() -> {
+            if (!CALLBACKS.contains(one)) CALLBACKS.add(one);
             look();
         });
     }
@@ -93,7 +105,12 @@ public class ConnectivityManager {
     public void registerDefaultNetworkCallback(NetworkCallback one, Handler handler) { add(one); }
     public void requestNetwork(NetworkRequest request, NetworkCallback one) { add(one); }
     public void requestNetwork(NetworkRequest request, NetworkCallback one, int millis) { add(one); }
-    public void unregisterNetworkCallback(NetworkCallback one) { handler.post(() -> callbacks.remove(one)); }
+    public void unregisterNetworkCallback(NetworkCallback one) {
+        MAIN.post(() -> {
+            CALLBACKS.remove(one);
+            one.said = false;
+        });
+    }
     public boolean isActiveNetworkMetered() { return false; }
     public boolean isDefaultNetworkActive() { return online(); }
     public boolean getBackgroundDataSetting() { return true; }

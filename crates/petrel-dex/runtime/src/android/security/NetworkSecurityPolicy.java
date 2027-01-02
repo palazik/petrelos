@@ -2,8 +2,9 @@
 package android.security;
 
 public class NetworkSecurityPolicy {
-    private static final NetworkSecurityPolicy ONLY = new NetworkSecurityPolicy();
-    public static NetworkSecurityPolicy getInstance() { return ONLY; }
+    private static final NetworkSecurityPolicy ONE = new NetworkSecurityPolicy();
+    private NetworkSecurityPolicy() {}
+    public static NetworkSecurityPolicy getInstance() { return ONE; }
     public boolean isCleartextTrafficPermitted() { return true; }
     public boolean isCleartextTrafficPermitted(String host) { return true; }
 }

@@ -59,12 +59,15 @@ fn main() -> Result<(), Box<dyn Error>> {
     let files = Files::start(folder.path().to_owned(), move || {
         let _ = bell.send_event(());
     });
-    let android = folder.android(move || {
+    let mut android = folder.android(move || {
         let _ = other.send_event(());
     })?;
     let net = Net::start(folder.path().to_owned(), move || {
         let _ = third.send_event(());
     });
+    if let Some(connect) = net.for_apps() {
+        android.set_net(connect);
+    }
     events.set_control_flow(ControlFlow::Wait);
     let mut app = App {
         shell: Shell::new(),
