@@ -10,6 +10,7 @@ import java.util.function.LongConsumer;
 public final class Spliterators {
     private Spliterators() {}
 
+
     public static abstract class AbstractSpliterator<T> implements Spliterator<T> {
         private final long size;
         private final int traits;
@@ -109,6 +110,109 @@ public final class Spliterators {
                 action.accept(all.nextDouble());
                 return true;
             }
+        };
+    }
+    public static Spliterator.OfInt emptyIntSpliterator() { return spliterator(new int[0], 0); }
+    public static Spliterator.OfLong emptyLongSpliterator() { return spliterator(new long[0], 0); }
+    public static Spliterator.OfDouble emptyDoubleSpliterator() { return spliterator(new double[0], 0); }
+    public static Spliterator.OfInt spliterator(int[] all, int traits) { return spliterator(all, 0, all.length, traits); }
+    public static Spliterator.OfLong spliterator(long[] all, int traits) { return spliterator(all, 0, all.length, traits); }
+    public static Spliterator.OfDouble spliterator(double[] all, int traits) { return spliterator(all, 0, all.length, traits); }
+
+    public static Spliterator.OfInt spliterator(int[] all, int from, int to, int traits) {
+        Objects.checkFromToIndex(from, to, all.length);
+        return new Spliterator.OfInt() {
+            private int at = from;
+            public Spliterator.OfInt trySplit() { int start = at, middle = at + to >>> 1; if (start >= middle) return null; at = middle; return spliterator(all, start, middle, traits); }
+            public long estimateSize() { return to - at; }
+            public int characteristics() { return traits | SIZED | SUBSIZED; }
+            public boolean tryAdvance(IntConsumer action) { if (at >= to) return false; action.accept(all[at++]); return true; }
+            public Comparator<? super Integer> getComparator() { if (hasCharacteristics(SORTED)) return null; throw new IllegalStateException(); }
+        };
+    }
+
+    public static Spliterator.OfLong spliterator(long[] all, int from, int to, int traits) {
+        Objects.checkFromToIndex(from, to, all.length);
+        return new Spliterator.OfLong() {
+            private int at = from;
+            public Spliterator.OfLong trySplit() { int start = at, middle = at + to >>> 1; if (start >= middle) return null; at = middle; return spliterator(all, start, middle, traits); }
+            public long estimateSize() { return to - at; }
+            public int characteristics() { return traits | SIZED | SUBSIZED; }
+            public boolean tryAdvance(LongConsumer action) { if (at >= to) return false; action.accept(all[at++]); return true; }
+            public Comparator<? super Long> getComparator() { if (hasCharacteristics(SORTED)) return null; throw new IllegalStateException(); }
+        };
+    }
+
+    public static Spliterator.OfDouble spliterator(double[] all, int from, int to, int traits) {
+        Objects.checkFromToIndex(from, to, all.length);
+        return new Spliterator.OfDouble() {
+            private int at = from;
+            public Spliterator.OfDouble trySplit() { int start = at, middle = at + to >>> 1; if (start >= middle) return null; at = middle; return spliterator(all, start, middle, traits); }
+            public long estimateSize() { return to - at; }
+            public int characteristics() { return traits | SIZED | SUBSIZED; }
+            public boolean tryAdvance(DoubleConsumer action) { if (at >= to) return false; action.accept(all[at++]); return true; }
+            public Comparator<? super Double> getComparator() { if (hasCharacteristics(SORTED)) return null; throw new IllegalStateException(); }
+        };
+    }
+
+    private static Spliterator.OfInt petrelSized(Spliterator.OfInt all, long size, int traits) {
+        return new Spliterator.OfInt() {
+            private long left = size;
+            public Spliterator.OfInt trySplit() { return null; }
+            public long estimateSize() { return left; }
+            public int characteristics() { return traits | SIZED | SUBSIZED; }
+            public boolean tryAdvance(IntConsumer action) { if (!all.tryAdvance(action)) return false; left--; return true; }
+        };
+    }
+
+    public static Spliterator.OfInt spliterator(PrimitiveIterator.OfInt all, long size, int traits) { return petrelSized(spliteratorUnknownSize(all, traits), size, traits); }
+
+    public static Spliterator.OfLong spliterator(PrimitiveIterator.OfLong each, long size, int traits) {
+        Spliterator.OfLong all = spliteratorUnknownSize(each, traits);
+        return new Spliterator.OfLong() {
+            private long left = size;
+            public Spliterator.OfLong trySplit() { return null; }
+            public long estimateSize() { return left; }
+            public int characteristics() { return traits | SIZED | SUBSIZED; }
+            public boolean tryAdvance(LongConsumer action) { if (!all.tryAdvance(action)) return false; left--; return true; }
+        };
+    }
+
+    public static Spliterator.OfDouble spliterator(PrimitiveIterator.OfDouble each, long size, int traits) {
+        Spliterator.OfDouble all = spliteratorUnknownSize(each, traits);
+        return new Spliterator.OfDouble() {
+            private long left = size;
+            public Spliterator.OfDouble trySplit() { return null; }
+            public long estimateSize() { return left; }
+            public int characteristics() { return traits | SIZED | SUBSIZED; }
+            public boolean tryAdvance(DoubleConsumer action) { if (!all.tryAdvance(action)) return false; left--; return true; }
+        };
+    }
+
+    public static PrimitiveIterator.OfInt iterator(Spliterator.OfInt all) {
+        return new PrimitiveIterator.OfInt() {
+            private int next;
+            private boolean ready;
+            public boolean hasNext() { return ready = ready || all.tryAdvance((IntConsumer) item -> next = item); }
+            public int nextInt() { if (!hasNext()) throw new NoSuchElementException(); ready = false; return next; }
+        };
+    }
+
+    public static PrimitiveIterator.OfLong iterator(Spliterator.OfLong all) {
+        return new PrimitiveIterator.OfLong() {
+            private long next;
+            private boolean ready;
+            public boolean hasNext() { return ready = ready || all.tryAdvance((LongConsumer) item -> next = item); }
+            public long nextLong() { if (!hasNext()) throw new NoSuchElementException(); ready = false; return next; }
+        };
+    }
+
+    public static PrimitiveIterator.OfDouble iterator(Spliterator.OfDouble all) {
+        return new PrimitiveIterator.OfDouble() {
+            private double next;
+            private boolean ready;
+            public boolean hasNext() { return ready = ready || all.tryAdvance((DoubleConsumer) item -> next = item); }
+            public double nextDouble() { if (!hasNext()) throw new NoSuchElementException(); ready = false; return next; }
         };
     }
 }

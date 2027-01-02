@@ -190,4 +190,30 @@ public abstract class Calendar implements java.io.Serializable, Cloneable, Compa
     public String toString() {
         return "Calendar[" + getTime() + "]";
     }
+    public static final int SHORT_FORMAT = 1, LONG_FORMAT = 2, NARROW_FORMAT = 4, SHORT_STANDALONE = 0x8001, LONG_STANDALONE = 0x8002, NARROW_STANDALONE = 0x8004;
+    public static Locale[] getAvailableLocales() { return Locale.getAvailableLocales(); }
+    public static Set<String> getAvailableCalendarTypes() { return Collections.singleton("gregory"); }
+    public String getCalendarType() { return getClass().getName(); }
+    public boolean isWeekDateSupported() { return false; }
+    public int getWeekYear() { throw new UnsupportedOperationException(); }
+    public void setWeekDate(int year, int week, int day) { throw new UnsupportedOperationException(); }
+    public int getWeeksInWeekYear() { throw new UnsupportedOperationException(); }
+
+    public Map<String, Integer> getDisplayNames(int field, int style, Locale locale) {
+        Calendar each = (Calendar) clone();
+        each.setLenient(true);
+        Map<String, Integer> out = new HashMap<>();
+        int[] styles = style == ALL_STYLES ? new int[] {SHORT, LONG} : new int[] {style};
+        for (int value = getMinimum(field); value <= getMaximum(field); value++) {
+            each.clear();
+            if (field == MONTH) each.set(2000, value, 1);
+            else if (field == DAY_OF_WEEK) each.set(2000, JANUARY, 1 + value);
+            else each.set(field, value);
+            for (int one : styles) {
+                String name = each.getDisplayName(field, one, locale);
+                if (name != null) out.put(name, value);
+            }
+        }
+        return out.isEmpty() ? null : out;
+    }
 }

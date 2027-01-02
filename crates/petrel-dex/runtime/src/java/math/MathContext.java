@@ -23,4 +23,7 @@ public final class MathContext {
     public int getPrecision() { return precision; }
     public RoundingMode getRoundingMode() { return mode; }
     public String toString() { return "precision=" + precision + " roundingMode=" + mode; }
+    public MathContext(String text) {
+        this(Integer.parseInt(text.substring(text.indexOf('=') + 1, text.indexOf(' '))), RoundingMode.valueOf(text.substring(text.lastIndexOf('=') + 1)));
+    }
 }

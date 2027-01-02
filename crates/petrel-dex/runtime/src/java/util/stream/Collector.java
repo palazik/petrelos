@@ -27,4 +27,5 @@ public interface Collector<T, A, R> {
             public Set<Characteristics> characteristics() { return Collections.emptySet(); }
         };
     }
+    static <T, R> Collector<T, R, R> of(Supplier<R> make, BiConsumer<R, T> add, BinaryOperator<R> join, Characteristics... kinds) { return of(make, add, join, all -> all, kinds); }
 }

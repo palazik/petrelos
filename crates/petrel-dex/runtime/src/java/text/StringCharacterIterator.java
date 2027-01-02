@@ -2,31 +2,50 @@
 package java.text;
 
 public final class StringCharacterIterator implements CharacterIterator {
-    private final String text;
-    private int at;
+    private String text;
+    private int begin, end, at;
 
-    public StringCharacterIterator(String text) {
-        this(text, 0);
-    }
+    public StringCharacterIterator(String text) { this(text, 0); }
+    public StringCharacterIterator(String text, int at) { this(text, 0, text.length(), at); }
 
-    public StringCharacterIterator(String text, int at) {
+    public StringCharacterIterator(String text, int begin, int end, int at) {
+        if (begin < 0 || begin > end || end > text.length()) throw new IllegalArgumentException("Invalid substring range");
+        if (at < begin || at > end) throw new IllegalArgumentException("Invalid position");
         this.text = text;
+        this.begin = begin;
+        this.end = end;
         this.at = at;
     }
 
-    public char first() { return setIndex(0); }
-    public char last() { return setIndex(Math.max(0, text.length() - 1)); }
-    public char current() { return at < text.length() ? text.charAt(at) : DONE; }
-    public char next() { return setIndex(Math.min(at + 1, text.length())); }
-    public char previous() { return at == 0 ? DONE : setIndex(at - 1); }
-    public int getBeginIndex() { return 0; }
-    public int getEndIndex() { return text.length(); }
-    public int getIndex() { return at; }
-    public Object clone() { return new StringCharacterIterator(text, at); }
+    public void setText(String text) {
+        this.text = text;
+        begin = at = 0;
+        end = text.length();
+    }
+
+    public char first() { at = begin; return current(); }
+    public char last() { at = Math.max(begin, end - 1); return current(); }
+    public char current() { return at >= begin && at < end ? text.charAt(at) : DONE; }
+    public char next() { at = Math.min(end, at + 1); return current(); }
+    public char previous() { return at > begin ? text.charAt(--at) : DONE; }
 
     public char setIndex(int place) {
-        if (place < 0 || place > text.length()) throw new IllegalArgumentException("Invalid index");
+        if (place < begin || place > end) throw new IllegalArgumentException("Invalid index");
         at = place;
         return current();
+    }
+
+    public int getBeginIndex() { return begin; }
+    public int getEndIndex() { return end; }
+    public int getIndex() { return at; }
+    public boolean equals(Object other) { return other instanceof StringCharacterIterator && ((StringCharacterIterator) other).text.equals(text) && ((StringCharacterIterator) other).at == at && ((StringCharacterIterator) other).begin == begin && ((StringCharacterIterator) other).end == end; }
+    public int hashCode() { return text.hashCode() ^ at ^ begin ^ end; }
+
+    public Object clone() {
+        try {
+            return super.clone();
+        } catch (CloneNotSupportedException e) {
+            throw new AssertionError(e);
+        }
     }
 }

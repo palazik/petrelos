@@ -350,4 +350,85 @@ public final class String implements java.io.Serializable, Comparable<String>, C
     public static String valueOf(double value) {
         return Double.toString(value);
     }
+    public String stripLeading() { int i = 0; while (i < length() && Character.isWhitespace(codePointAt(i))) i += Character.charCount(codePointAt(i)); return substring(i); }
+    public String stripTrailing() { int i = length(); while (i > 0 && Character.isWhitespace(codePointBefore(i))) i -= Character.charCount(codePointBefore(i)); return substring(0, i); }
+
+    private java.util.List<String> petrelLines() {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        int start = 0;
+        for (int i = 0; i < length(); i++) {
+            char c = charAt(i);
+            if (c != '\n' && c != '\r') continue;
+            out.add(substring(start, i));
+            if (c == '\r' && i + 1 < length() && charAt(i + 1) == '\n') i++;
+            start = i + 1;
+        }
+        if (start < length()) out.add(substring(start));
+        return out;
+    }
+
+    public java.util.stream.Stream<String> lines() { return petrelLines().stream(); }
+
+    public String indent(int count) {
+        if (isEmpty()) return "";
+        StringBuilder out = new StringBuilder();
+        for (String line : petrelLines()) {
+            if (count > 0) {
+                out.append(" ".repeat(count)).append(line);
+            } else {
+                int i = 0;
+                while (i < -(long) count && i < line.length() && Character.isWhitespace(line.charAt(i))) i++;
+                out.append(line.substring(i));
+            }
+            out.append('\n');
+        }
+        return out.toString();
+    }
+
+    public String stripIndent() {
+        if (isEmpty()) return "";
+        char end = charAt(length() - 1);
+        boolean open = end == '\n' || end == '\r';
+        java.util.List<String> all = petrelLines();
+        int least = open ? 0 : Integer.MAX_VALUE;
+        for (int i = 0; i < all.size(); i++) {
+            String line = all.get(i);
+            if (!line.isBlank() || i + 1 == all.size()) least = Math.min(least, line.length() - line.stripLeading().length());
+        }
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < all.size(); i++) {
+            String line = all.get(i);
+            if (i > 0) out.append('\n');
+            if (!line.isBlank()) out.append(line.substring(least).stripTrailing());
+        }
+        return open ? out.append('\n').toString() : out.toString();
+    }
+
+    public String translateEscapes() {
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < length(); i++) {
+            char c = charAt(i);
+            if (c != '\\') {
+                out.append(c);
+                continue;
+            }
+            c = ++i < length() ? charAt(i) : 0;
+            int known = "bfnrst'\"\\".indexOf(c);
+            if (c >= '0' && c <= '7') {
+                int value = c - '0', most = c <= '3' ? 2 : 1;
+                for (; most > 0 && i + 1 < length() && charAt(i + 1) >= '0' && charAt(i + 1) <= '7'; most--) value = value * 8 + charAt(++i) - '0';
+                out.append((char) value);
+            } else if (known >= 0 && c != 0) {
+                out.append("\b\f\n\r \t'\"\\".charAt(known));
+            } else if (c == '\r') {
+                if (i + 1 < length() && charAt(i + 1) == '\n') i++;
+            } else if (c != '\n') {
+                throw new IllegalArgumentException(format("Invalid escape sequence: \\%c \\\\u%04X", c, (int) c));
+            }
+        }
+        return out.toString();
+    }
+
+    public <R> R transform(java.util.function.Function<? super String, ? extends R> f) { return f.apply(this); }
+    public String formatted(Object... parts) { return format(this, parts); }
 }

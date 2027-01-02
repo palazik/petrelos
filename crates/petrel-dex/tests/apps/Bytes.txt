@@ -1,0 +1,44 @@
+java.nio.HeapByteBuffer[pos=0 lim=7 cap=16] 2 1 3 022
+[1, 0, 0, 0, 2, 0, 0, 0] 8589934593 java.nio.ByteBufferAsIntBufferL[pos=0 lim=0 cap=0]
+[0, 0, 8, 9, 0, 0][0, 8, 9]0
+java.nio.BufferUnderflowException: null
+java.nio.BufferOverflowException: null
+java.nio.ReadOnlyBufferException: null
+java.lang.IndexOutOfBoundsException: Range [1, 1 + 2) out of bounds for length 2
+2 true 1024 -1 ell
+6 java.nio.HeapLongBuffer[pos=0 lim=2 cap=4] 1 java.nio.HeapLongBuffer[pos=2 lim=4 cap=4]
+13 0
+8 first java.nio.HeapByteBuffer[pos=0 lim=3 cap=3] 8 8
+[first, se] 8
+[first, semore]
+java.nio.file.FileAlreadyExistsException: /one.txt
+java.nio.file.NoSuchFileException: /none
+java.nio.channels.NonWritableChannelException: null
+java.nio.channels.ClosedChannelException: null
+java.nio.file.FileAlreadyExistsException: /three.txt
+java.nio.file.DirectoryNotEmptyException: /a
+[, a, a/b, a/b/three.txt, a/two.md, one.txt]
+[one.txt, three.txt]
+[one.txt] -1 0
+12 false true
+2009-02-13T23:31:30.123Z 1970-01-01T00:00:01Z
+false
+true false false true
+/a/c.txt 5 ./b / ../c/d y true -1
+rwxr-x--x [OWNER_READ]
+through a pipe
+abc100-1
+wxy
+23hé-21.5z0
+java.io.EOFException: null
+a1b2c3
+-3x0.0 61null0.0 -2null3.5 39hi3.5 43null3.5 
+[a, 1, null, 2.5] 2
+76836155 150667917
+java.nio.charset.MalformedInputException: Input length = 1
+a�
+java.nio.charset.UnmappableCharacterException: Input length = 1
+63
+2 ISO-8859-1 true false
+java.nio.charset.IllegalCharsetNameException: no such
+java.nio.charset.UnsupportedCharsetException: nope

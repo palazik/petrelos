@@ -114,4 +114,7 @@ public class PriorityQueue<E> extends AbstractQueue<E> implements java.io.Serial
             }
         };
     }
+    @SuppressWarnings("unchecked") public PriorityQueue(PriorityQueue<? extends E> other) { this((Comparator<? super E>) other.petrelOrder()); addAll(other); }
+    @SuppressWarnings("unchecked") public PriorityQueue(SortedSet<? extends E> other) { this((Comparator<? super E>) other.comparator()); addAll(other); }
+    private Comparator<? super E> petrelOrder() { return order; }
 }

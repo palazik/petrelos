@@ -29,4 +29,12 @@ public final class OptionalLong {
     public String toString() {
         return present ? "OptionalLong[" + value + "]" : "OptionalLong.empty";
     }
+    public boolean isEmpty() { return !isPresent(); }
+    public void ifPresentOrElse(java.util.function.LongConsumer action, Runnable other) { if (isPresent()) action.accept(getAsLong()); else other.run(); }
+    public java.util.stream.LongStream stream() { return isPresent() ? java.util.stream.LongStream.of(getAsLong()) : java.util.stream.LongStream.empty(); }
+    public long orElseGet(java.util.function.LongSupplier other) { return isPresent() ? getAsLong() : other.getAsLong(); }
+    public long orElseThrow() { return getAsLong(); }
+    public <X extends Throwable> long orElseThrow(java.util.function.Supplier<? extends X> error) throws X { if (!isPresent()) throw error.get(); return getAsLong(); }
+    public boolean equals(Object other) { return other instanceof OptionalLong && ((OptionalLong) other).isPresent() == isPresent() && ((OptionalLong) other).orElse(0) == orElse(0); }
+    public int hashCode() { return isPresent() ? Long.hashCode(getAsLong()) : 0; }
 }

@@ -241,4 +241,31 @@ public class GregorianCalendar extends Calendar {
 
     public final Date getGregorianChange() { return new Date(Long.MIN_VALUE); }
     public void setGregorianChange(Date date) {}
+    public String getCalendarType() { return "gregory"; }
+    public boolean isWeekDateSupported() { return true; }
+
+    public int getWeekYear() {
+        int year = get(YEAR), week = get(WEEK_OF_YEAR), month = get(MONTH);
+        if (get(ERA) == BC) year = 1 - year;
+        return month == JANUARY && week > 50 ? year - 1 : month == DECEMBER && week == 1 ? year + 1 : year;
+    }
+
+    public void setWeekDate(int year, int week, int day) {
+        if (day < SUNDAY || day > SATURDAY) throw new IllegalArgumentException("invalid dayOfWeek: " + day);
+        // The first week of a year has its January `minimalDays` in it.
+        GregorianCalendar first = (GregorianCalendar) clone();
+        first.setLenient(true);
+        first.set(year, JANUARY, getMinimalDaysInFirstWeek());
+        int back = (first.get(DAY_OF_WEEK) - getFirstDayOfWeek() + 7) % 7;
+        first.add(DATE, -back + (week - 1) * 7 + (day - getFirstDayOfWeek() + 7) % 7);
+        setTimeInMillis(first.getTimeInMillis());
+    }
+
+    public int getWeeksInWeekYear() {
+        GregorianCalendar last = (GregorianCalendar) clone();
+        last.setLenient(true);
+        last.setWeekDate(getWeekYear() + 1, 1, getFirstDayOfWeek());
+        last.add(DATE, -7);
+        return last.get(WEEK_OF_YEAR);
+    }
 }

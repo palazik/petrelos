@@ -103,4 +103,6 @@ public class CopyOnWriteArrayList<E> extends java.util.AbstractList<E> implement
     }
 
     public Object clone() { return new CopyOnWriteArrayList<>(this); }
+    public int indexOf(E item, int from) { Object[] all = toArray(); for (int i = from; i < all.length; i++) if (java.util.Objects.equals(all[i], item)) return i; return -1; }
+    public int lastIndexOf(E item, int from) { Object[] all = toArray(); for (int i = from; i >= 0; i--) if (java.util.Objects.equals(all[i], item)) return i; return -1; }
 }

@@ -3,7 +3,7 @@ package java.nio.channels.spi;
 
 import java.io.IOException;
 
-public abstract class AbstractInterruptibleChannel implements java.nio.channels.Channel {
+public abstract class AbstractInterruptibleChannel implements java.nio.channels.InterruptibleChannel {
     private boolean closed;
 
     protected AbstractInterruptibleChannel() {}
@@ -16,4 +16,6 @@ public abstract class AbstractInterruptibleChannel implements java.nio.channels.
         closed = true;
         implCloseChannel();
     }
+    protected final void begin() {}
+    protected final void end(boolean done) throws java.nio.channels.AsynchronousCloseException { if (!done && closed) throw new java.nio.channels.AsynchronousCloseException(); }
 }

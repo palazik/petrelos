@@ -91,4 +91,89 @@ public class IntBuffer extends Buffer implements Comparable<IntBuffer> {
         }
         return remaining() - other.remaining();
     }
+    public IntBuffer position(int place) {
+        super.position(place);
+        return this;
+    }
+
+    public IntBuffer limit(int place) {
+        super.limit(place);
+        return this;
+    }
+
+    public IntBuffer mark() {
+        super.mark();
+        return this;
+    }
+
+    public IntBuffer reset() {
+        super.reset();
+        return this;
+    }
+
+    public IntBuffer clear() {
+        super.clear();
+        return this;
+    }
+
+    public IntBuffer flip() {
+        super.flip();
+        return this;
+    }
+
+    public IntBuffer rewind() {
+        super.rewind();
+        return this;
+    }
+
+    public IntBuffer slice(int from, int length) {
+        java.util.Objects.checkFromIndexSize(from, length, limit);
+        return new IntBuffer(items, bytes, start + from * (bytes == null ? 1 : 4), length);
+    }
+
+    public IntBuffer get(int index, int[] out) { return get(index, out, 0, out.length); }
+    public IntBuffer put(int index, int[] in) { return put(index, in, 0, in.length); }
+
+    public IntBuffer get(int index, int[] out, int from, int length) {
+        java.util.Objects.checkFromIndexSize(index, length, limit);
+        duplicate().limit(limit).position(index).get(out, from, length);
+        return this;
+    }
+
+    public IntBuffer put(int index, int[] in, int from, int length) {
+        java.util.Objects.checkFromIndexSize(index, length, limit);
+        duplicate().limit(limit).position(index).put(in, from, length);
+        return this;
+    }
+
+    public IntBuffer put(int index, IntBuffer in, int from, int length) {
+        java.util.Objects.checkFromIndexSize(index, length, limit);
+        duplicate().limit(limit).position(index).put(in.slice(from, length));
+        return this;
+    }
+
+    public int mismatch(IntBuffer other) {
+        int count = Math.min(remaining(), other.remaining());
+        for (int i = 0; i < count; i++) if (Integer.compare(get(position + i), other.get(other.position + i)) != 0) return i;
+        return remaining() == other.remaining() ? -1 : count;
+    }
+
+    public boolean equals(Object other) { return other instanceof IntBuffer && remaining() == ((IntBuffer) other).remaining() && compareTo((IntBuffer) other) == 0; }
+
+    public int hashCode() {
+        int hash = 1;
+        for (int i = limit - 1; i >= position; i--) hash = 31 * hash + (int) get(i);
+        return hash;
+    }
+
+    public String toString() { return (bytes == null ? "java.nio.HeapIntBuffer" : "java.nio.ByteBufferAsIntBuffer" + (bytes.order() == ByteOrder.LITTLE_ENDIAN ? "L" : "B")) + "[pos=" + position + " lim=" + limit + " cap=" + capacity + "]"; }
+
+    public ByteOrder order() { return bytes == null ? ByteOrder.nativeOrder() : bytes.order(); }
+
+    public IntBuffer compact() {
+        int count = remaining();
+        for (int i = 0; i < count; i++) write(i, read(position + i));
+        clear();
+        return position(count);
+    }
 }

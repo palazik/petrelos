@@ -31,6 +31,18 @@ pub(super) fn find(class: &str, name: &str, shape: &str) -> Option<Native> {
         ("java/lang/Character", "kind") => |_, a| Ok(letter_kind(a[0] as u32)),
         ("java/lang/Character", "upper") => |_, a| Ok(other_case(a[0] as u32, true)),
         ("java/lang/Character", "lower") => |_, a| Ok(other_case(a[0] as u32, false)),
+        ("java/lang/Character", "more") => |_, a| Ok(letters::more(a[0] as u32)),
+        ("java/lang/Character", "direction") => |_, a| Ok(letters::direction(a[0] as u32)),
+        ("java/lang/Character", "worth") => |_, a| Ok(letters::digit(a[0] as u32)),
+        ("java/lang/Character", "script") => |vm, a| vm.string(&letters::script(a[0] as u32)),
+        ("java/lang/Character", "block") => |vm, a| match letters::block(a[0] as u32) {
+            Some(name) => vm.string(name),
+            None => Ok(0),
+        },
+        ("java/text/Normalizer", "change") => |vm, a| {
+            let made = letters::normal(vm.chars(a[0])?, a[1]);
+            vm.units(made)
+        },
         ("petrel/Sort", "sort") => sort,
         ("petrel/Digits", "fixed") => fixed,
         ("petrel/Digits", "power") => power,
@@ -38,7 +50,7 @@ pub(super) fn find(class: &str, name: &str, shape: &str) -> Option<Native> {
             let text = vm.chars(a[0])?.to_vec();
             match regex::Pattern::new(&text, a[1] as u32) {
                 Ok(pattern) => vm.peer(Own::Pattern(Arc::new(pattern))),
-                Err(text) => raise("java/util/regex/PatternSyntaxException", text),
+                Err(text) => raise("java/lang/IllegalArgumentException", text),
             }
         },
         ("petrel/Pattern", "groups") => |vm, a| Ok(pattern(vm, a[0])?.groups() as i64),
@@ -399,28 +411,25 @@ fn power(vm: &mut Vm, a: &[i64]) -> Out {
 
 /// What a letter is, as bits: letter, digit, upper case, lower case, space, white space, control.
 fn letter_kind(c: u32) -> i64 {
-    let Some(c) = char::from_u32(c) else { return 0 };
-    let space = matches!(
-        c,
-        ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'
-            ..='\u{200a}' | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}'
-    );
-    let fixed = matches!(c, '\u{a0}' | '\u{2007}' | '\u{202f}');
-    let white = space && !fixed || matches!(c, '\t'..='\r' | '\u{1c}'..='\u{1f}');
-    let digit = c.is_numeric() && (c.is_ascii_digit() || (c as u32) > 0x600 && c.is_alphanumeric());
-    [
-        c.is_alphabetic(),
-        digit,
-        c.is_uppercase(),
-        c.is_lowercase(),
+    let kind = letters::kind(c);
+    let letter = |is: fn(char) -> bool| char::from_u32(c).is_some_and(is);
+    let space = (12..=14).contains(&kind);
+    let fixed = matches!(c, 0xa0 | 0x2007 | 0x202f);
+    let flags: i64 = [
+        (1..=5).contains(&kind),
+        kind == 9,
+        letter(char::is_uppercase),
+        letter(char::is_lowercase),
         space,
-        white,
-        c.is_control(),
+        space && !fixed || matches!(c, 9..=13 | 0x1c..=0x1f),
+        kind == 15,
+        letter(char::is_alphabetic),
     ]
     .iter()
     .enumerate()
     .map(|(i, &is)| i64::from(is) << i)
-    .sum()
+    .sum();
+    flags | i64::from(kind) << 8
 }
 
 fn other_case(c: u32, upper: bool) -> i64 {

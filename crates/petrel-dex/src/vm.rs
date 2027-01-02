@@ -14,6 +14,7 @@ mod canvas;
 mod class;
 mod heap;
 mod host;
+mod letters;
 mod math;
 mod native;
 mod path;

@@ -33,8 +33,10 @@ public interface Stream<T> extends BaseStream<T, Stream<T>> {
     }
 
     static <T> Stream<T> petrelOf(Iterator<T> all) {
-        return () -> all;
+        return petrelOn(null, all);
     }
+
+    static <T> Stream<T> petrelOn(BaseStream<?, ?> from, Iterator<T> all) { return new Pipe.Things<>(from, all); }
 
     static <T> Builder<T> builder() {
         final ArrayList<T> all = new ArrayList<>();
@@ -47,7 +49,7 @@ public interface Stream<T> extends BaseStream<T, Stream<T>> {
     static <T> Stream<T> empty() { return petrelOf(Collections.<T>emptyIterator()); }
     static <T> Stream<T> of(T item) { return petrelOf(Collections.singletonList(item).iterator()); }
     static <T> Stream<T> of(T... items) { return petrelOf(Arrays.asList(items).iterator()); }
-    static <T> Stream<T> concat(Stream<? extends T> a, Stream<? extends T> b) { return petrelOf(Steps.<T>join(a.iterator(), b.iterator())); }
+    static <T> Stream<T> concat(Stream<? extends T> a, Stream<? extends T> b) { return Stream.<T>petrelOf(Steps.<T>join(a.iterator(), b.iterator())).onClose(a::close).onClose(b::close); }
 
     static <T> Stream<T> generate(Supplier<? extends T> make) {
         return petrelOf(new Iterator<T>() {
@@ -71,31 +73,23 @@ public interface Stream<T> extends BaseStream<T, Stream<T>> {
         });
     }
 
-    default Stream<T> filter(Predicate<? super T> test) { return petrelOf(Steps.filter(iterator(), test)); }
-    default <R> Stream<R> map(Function<? super T, ? extends R> change) { return petrelOf(Steps.<T, R>map(iterator(), change)); }
-    default IntStream mapToInt(ToIntFunction<? super T> change) { return IntStream.petrelOf(Steps.<T, Integer>map(iterator(), item -> change.applyAsInt(item))); }
-    default LongStream mapToLong(ToLongFunction<? super T> change) { return LongStream.petrelOf(Steps.<T, Long>map(iterator(), item -> change.applyAsLong(item))); }
-    default DoubleStream mapToDouble(ToDoubleFunction<? super T> change) { return DoubleStream.petrelOf(Steps.<T, Double>map(iterator(), item -> change.applyAsDouble(item))); }
-    default Stream<T> limit(long count) { return petrelOf(Steps.limit(iterator(), count)); }
-    default Stream<T> skip(long count) { return petrelOf(Steps.skip(iterator(), count)); }
+    default Stream<T> filter(Predicate<? super T> test) { return petrelOn(this, Steps.filter(iterator(), test)); }
+    default <R> Stream<R> map(Function<? super T, ? extends R> change) { return petrelOn(this, Steps.<T, R>map(iterator(), change)); }
+    default IntStream mapToInt(ToIntFunction<? super T> change) { return IntStream.petrelOn(this, Steps.<T, Integer>map(iterator(), item -> change.applyAsInt(item))); }
+    default LongStream mapToLong(ToLongFunction<? super T> change) { return LongStream.petrelOn(this, Steps.<T, Long>map(iterator(), item -> change.applyAsLong(item))); }
+    default DoubleStream mapToDouble(ToDoubleFunction<? super T> change) { return DoubleStream.petrelOn(this, Steps.<T, Double>map(iterator(), item -> change.applyAsDouble(item))); }
+    default Stream<T> limit(long count) { return petrelOn(this, Steps.limit(iterator(), count)); }
+    default Stream<T> skip(long count) { return petrelOn(this, Steps.skip(iterator(), count)); }
 
     default <R> Stream<R> flatMap(Function<? super T, ? extends Stream<? extends R>> change) {
-        return petrelOf(Steps.<T, R>flat(iterator(), item -> (Iterator<R>) change.apply(item).iterator()));
+        return petrelOn(this, Steps.<T, R>flat(iterator(), item -> (Stream<R>) change.apply(item)));
     }
 
-    default IntStream flatMapToInt(Function<? super T, ? extends IntStream> change) { return IntStream.petrelOf(Steps.<T, Integer>flat(iterator(), item -> change.apply(item).iterator())); }
-    default LongStream flatMapToLong(Function<? super T, ? extends LongStream> change) { return LongStream.petrelOf(Steps.<T, Long>flat(iterator(), item -> change.apply(item).iterator())); }
-    default DoubleStream flatMapToDouble(Function<? super T, ? extends DoubleStream> change) { return DoubleStream.petrelOf(Steps.<T, Double>flat(iterator(), item -> change.apply(item).iterator())); }
+    default IntStream flatMapToInt(Function<? super T, ? extends IntStream> change) { return IntStream.petrelOn(this, Steps.<T, Integer>flat(iterator(), item -> change.apply(item))); }
+    default LongStream flatMapToLong(Function<? super T, ? extends LongStream> change) { return LongStream.petrelOn(this, Steps.<T, Long>flat(iterator(), item -> change.apply(item))); }
+    default DoubleStream flatMapToDouble(Function<? super T, ? extends DoubleStream> change) { return DoubleStream.petrelOn(this, Steps.<T, Double>flat(iterator(), item -> change.apply(item))); }
 
-    default Stream<T> takeWhile(Predicate<? super T> test) {
-        ArrayList<T> out = new ArrayList<>();
-        for (Iterator<T> all = iterator(); all.hasNext(); ) {
-            T item = all.next();
-            if (!test.test(item)) break;
-            out.add(item);
-        }
-        return out.stream();
-    }
+    default Stream<T> takeWhile(Predicate<? super T> test) { return petrelOn(this, Steps.upTo(iterator(), test)); }
 
     default Stream<T> dropWhile(Predicate<? super T> test) {
         boolean[] going = {false};
@@ -118,13 +112,17 @@ public interface Stream<T> extends BaseStream<T, Stream<T>> {
     default Stream<T> sorted() { return sorted(null); }
 
     default Stream<T> sorted(Comparator<? super T> order) {
-        List<T> all = petrelAll();
-        all.sort(order);
-        return all.stream();
+        Iterator<T> from = iterator();
+        return petrelOn(this, Steps.later(() -> {
+            List<T> all = petrelOf(from).petrelAll();
+            all.sort(order);
+            return all.iterator();
+        }));
     }
 
     default Stream<T> distinct() {
-        return new LinkedHashSet<>(petrelAll()).stream();
+        LinkedHashSet<T> seen = new LinkedHashSet<>();
+        return filter(item -> seen.add(item));
     }
 
     default void forEach(Consumer<? super T> action) {
@@ -184,5 +182,60 @@ public interface Stream<T> extends BaseStream<T, Stream<T>> {
     default Optional<T> findFirst() {
         Iterator<T> all = iterator();
         return all.hasNext() ? Optional.of(all.next()) : Optional.<T>empty();
+    }
+    static <T> Stream<T> ofNullable(T item) { return item == null ? Stream.<T>empty() : of(item); }
+
+    static <T> Stream<T> iterate(T first, Predicate<? super T> goes, UnaryOperator<T> change) {
+        return petrelOf(new Iterator<T>() {
+            private T next;
+            private boolean begun, ready, over;
+
+            public boolean hasNext() {
+                if (ready || over) return ready;
+                next = begun ? change.apply(next) : first;
+                begun = true;
+                ready = goes.test(next);
+                over = !ready;
+                return ready;
+            }
+
+            public T next() {
+                if (!hasNext()) throw new java.util.NoSuchElementException();
+                ready = false;
+                return next;
+            }
+        });
+    }
+
+    default <R> Stream<R> mapMulti(java.util.function.BiConsumer<? super T, ? super java.util.function.Consumer<R>> change) {
+        return flatMap(item -> {
+            Builder<R> all = builder();
+            change.accept(item, all);
+            return all.build();
+        });
+    }
+
+    default IntStream mapMultiToInt(java.util.function.BiConsumer<? super T, ? super java.util.function.IntConsumer> change) {
+        return flatMapToInt(item -> {
+            IntStream.Builder all = IntStream.builder();
+            change.accept(item, all);
+            return all.build();
+        });
+    }
+
+    default LongStream mapMultiToLong(java.util.function.BiConsumer<? super T, ? super java.util.function.LongConsumer> change) {
+        return flatMapToLong(item -> {
+            LongStream.Builder all = LongStream.builder();
+            change.accept(item, all);
+            return all.build();
+        });
+    }
+
+    default DoubleStream mapMultiToDouble(java.util.function.BiConsumer<? super T, ? super java.util.function.DoubleConsumer> change) {
+        return flatMapToDouble(item -> {
+            DoubleStream.Builder all = DoubleStream.builder();
+            change.accept(item, all);
+            return all.build();
+        });
     }
 }

@@ -126,4 +126,73 @@ public class CharBuffer extends Buffer implements Comparable<CharBuffer>, Append
     public int compareTo(CharBuffer other) { return toString().compareTo(other.toString()); }
     public boolean equals(Object other) { return other instanceof CharBuffer && compareTo((CharBuffer) other) == 0; }
     public int hashCode() { return toString().hashCode(); }
+    public CharBuffer position(int place) {
+        super.position(place);
+        return this;
+    }
+
+    public CharBuffer limit(int place) {
+        super.limit(place);
+        return this;
+    }
+
+    public CharBuffer mark() {
+        super.mark();
+        return this;
+    }
+
+    public CharBuffer reset() {
+        super.reset();
+        return this;
+    }
+
+    public CharBuffer clear() {
+        super.clear();
+        return this;
+    }
+
+    public CharBuffer flip() {
+        super.flip();
+        return this;
+    }
+
+    public CharBuffer rewind() {
+        super.rewind();
+        return this;
+    }
+
+    public CharBuffer slice(int from, int length) {
+        java.util.Objects.checkFromIndexSize(from, length, limit);
+        return new CharBuffer(items, start + from, length, fixed);
+    }
+
+    public CharBuffer get(int index, char[] out) { return get(index, out, 0, out.length); }
+    public CharBuffer put(int index, char[] in) { return put(index, in, 0, in.length); }
+
+    public CharBuffer get(int index, char[] out, int from, int length) {
+        java.util.Objects.checkFromIndexSize(index, length, limit);
+        duplicate().limit(limit).position(index).get(out, from, length);
+        return this;
+    }
+
+    public CharBuffer put(int index, char[] in, int from, int length) {
+        java.util.Objects.checkFromIndexSize(index, length, limit);
+        duplicate().limit(limit).position(index).put(in, from, length);
+        return this;
+    }
+
+    public CharBuffer put(int index, CharBuffer in, int from, int length) {
+        java.util.Objects.checkFromIndexSize(index, length, limit);
+        duplicate().limit(limit).position(index).put(in.slice(from, length));
+        return this;
+    }
+
+    public int mismatch(CharBuffer other) {
+        int count = Math.min(remaining(), other.remaining());
+        for (int i = 0; i < count; i++) if (Character.compare(get(position + i), other.get(other.position + i)) != 0) return i;
+        return remaining() == other.remaining() ? -1 : count;
+    }
+
+    public ByteOrder order() { return ByteOrder.nativeOrder(); }
+    public CharBuffer put(String text, int from, int to) { return put(text.substring(from, to)); }
 }

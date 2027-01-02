@@ -91,4 +91,89 @@ public class DoubleBuffer extends Buffer implements Comparable<DoubleBuffer> {
         }
         return remaining() - other.remaining();
     }
+    public DoubleBuffer position(int place) {
+        super.position(place);
+        return this;
+    }
+
+    public DoubleBuffer limit(int place) {
+        super.limit(place);
+        return this;
+    }
+
+    public DoubleBuffer mark() {
+        super.mark();
+        return this;
+    }
+
+    public DoubleBuffer reset() {
+        super.reset();
+        return this;
+    }
+
+    public DoubleBuffer clear() {
+        super.clear();
+        return this;
+    }
+
+    public DoubleBuffer flip() {
+        super.flip();
+        return this;
+    }
+
+    public DoubleBuffer rewind() {
+        super.rewind();
+        return this;
+    }
+
+    public DoubleBuffer slice(int from, int length) {
+        java.util.Objects.checkFromIndexSize(from, length, limit);
+        return new DoubleBuffer(items, bytes, start + from * (bytes == null ? 1 : 8), length);
+    }
+
+    public DoubleBuffer get(int index, double[] out) { return get(index, out, 0, out.length); }
+    public DoubleBuffer put(int index, double[] in) { return put(index, in, 0, in.length); }
+
+    public DoubleBuffer get(int index, double[] out, int from, int length) {
+        java.util.Objects.checkFromIndexSize(index, length, limit);
+        duplicate().limit(limit).position(index).get(out, from, length);
+        return this;
+    }
+
+    public DoubleBuffer put(int index, double[] in, int from, int length) {
+        java.util.Objects.checkFromIndexSize(index, length, limit);
+        duplicate().limit(limit).position(index).put(in, from, length);
+        return this;
+    }
+
+    public DoubleBuffer put(int index, DoubleBuffer in, int from, int length) {
+        java.util.Objects.checkFromIndexSize(index, length, limit);
+        duplicate().limit(limit).position(index).put(in.slice(from, length));
+        return this;
+    }
+
+    public int mismatch(DoubleBuffer other) {
+        int count = Math.min(remaining(), other.remaining());
+        for (int i = 0; i < count; i++) if (Double.compare(get(position + i), other.get(other.position + i)) != 0) return i;
+        return remaining() == other.remaining() ? -1 : count;
+    }
+
+    public boolean equals(Object other) { return other instanceof DoubleBuffer && remaining() == ((DoubleBuffer) other).remaining() && compareTo((DoubleBuffer) other) == 0; }
+
+    public int hashCode() {
+        int hash = 1;
+        for (int i = limit - 1; i >= position; i--) hash = 31 * hash + (int) get(i);
+        return hash;
+    }
+
+    public String toString() { return (bytes == null ? "java.nio.HeapDoubleBuffer" : "java.nio.ByteBufferAsDoubleBuffer" + (bytes.order() == ByteOrder.LITTLE_ENDIAN ? "L" : "B")) + "[pos=" + position + " lim=" + limit + " cap=" + capacity + "]"; }
+
+    public ByteOrder order() { return bytes == null ? ByteOrder.nativeOrder() : bytes.order(); }
+
+    public DoubleBuffer compact() {
+        int count = remaining();
+        for (int i = 0; i < count; i++) write(i, read(position + i));
+        clear();
+        return position(count);
+    }
 }

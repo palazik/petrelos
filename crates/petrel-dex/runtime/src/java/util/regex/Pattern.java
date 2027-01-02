@@ -14,7 +14,12 @@ public final class Pattern implements java.io.Serializable {
     private Pattern(String text, int flags) {
         this.text = text;
         this.flags = flags;
-        peer = petrel.Pattern.compile(text, flags);
+        try {
+            peer = petrel.Pattern.compile(text, flags);
+        } catch (IllegalArgumentException e) {
+            String[] parts = e.getMessage().split(":", 2);
+            throw new PatternSyntaxException(parts[parts.length - 1], text, parts.length < 2 ? -1 : Integer.parseInt(parts[0]));
+        }
     }
 
     public static Pattern compile(String text) { return compile(text, 0); }
@@ -55,4 +60,5 @@ public final class Pattern implements java.io.Serializable {
     public java.util.function.Predicate<String> asPredicate() {
         return text -> matcher(text).find();
     }
+    public java.util.function.Predicate<String> asMatchPredicate() { return text -> matcher(text).matches(); }
 }

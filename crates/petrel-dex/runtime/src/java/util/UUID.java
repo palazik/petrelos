@@ -40,4 +40,22 @@ public final class UUID implements java.io.Serializable, Comparable<UUID> {
         return digits(high >> 32, 8) + "-" + digits(high >> 16, 4) + "-" + digits(high, 4) + "-"
             + digits(low >> 48, 4) + "-" + digits(low, 12);
     }
+    public static UUID nameUUIDFromBytes(byte[] name) {
+        byte[] hash;
+        try {
+            hash = java.security.MessageDigest.getInstance("MD5").digest(name);
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new InternalError("MD5 not supported", e);
+        }
+        hash[6] = (byte) (hash[6] & 15 | 0x30);
+        hash[8] = (byte) (hash[8] & 63 | 0x80);
+        java.nio.ByteBuffer all = java.nio.ByteBuffer.wrap(hash);
+        return new UUID(all.getLong(), all.getLong());
+    }
+
+    public int variant() { return (int) (low >>> 64 - (low >>> 62) & low >> 63); }
+    private void petrelTimed() { if (version() != 1) throw new UnsupportedOperationException("Not a time-based UUID"); }
+    public long timestamp() { petrelTimed(); return (high & 0xfffL) << 48 | (high >> 16 & 0xffffL) << 32 | high >>> 32; }
+    public int clockSequence() { petrelTimed(); return (int) ((low & 0x3fff000000000000L) >>> 48); }
+    public long node() { petrelTimed(); return low & 0xffffffffffffL; }
 }

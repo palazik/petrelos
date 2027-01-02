@@ -24,20 +24,22 @@ import java.util.function.LongToDoubleFunction;
 
 /** A stream of numbers. They are boxed on the way. */
 public interface LongStream extends BaseStream<Long, LongStream> {
-    static LongStream petrelOf(Iterator<Long> all) {
+    static LongStream petrelOf(Iterator<Long> all) { return petrelOn(null, all); }
+
+    static LongStream petrelOn(BaseStream<?, ?> from, Iterator<Long> all) {
         PrimitiveIterator.OfLong walk = new PrimitiveIterator.OfLong() {
             public boolean hasNext() { return all.hasNext(); }
             public long nextLong() { return all.next(); }
             public Long next() { return all.next(); }
         };
-        return () -> walk;
+        return new Pipe.Longs(from, walk);
     }
 
     PrimitiveIterator.OfLong iterator();
     default Spliterator.OfLong spliterator() { return Spliterators.spliteratorUnknownSize(iterator(), 0); }
     default LongStream sequential() { return this; }
     default LongStream parallel() { return this; }
-    default LongStream flatMap(LongFunction<? extends LongStream> change) { return petrelOf(Steps.<Long, Long>flat(iterator(), item -> change.apply(item).iterator())); }
+    default LongStream flatMap(LongFunction<? extends LongStream> change) { return petrelOn(this, Steps.<Long, Long>flat(iterator(), item -> change.apply(item))); }
 
     default <R> R collect(Supplier<R> make, ObjLongConsumer<R> add, BiConsumer<R, R> join) {
         R out = make.get();
@@ -78,21 +80,24 @@ public interface LongStream extends BaseStream<Long, LongStream> {
     }
 
 
-    default LongStream filter(LongPredicate test) { return petrelOf(Steps.filter(iterator(), item -> test.test(item))); }
-    default LongStream map(LongUnaryOperator change) { return petrelOf(Steps.<Long, Long>map(iterator(), item -> change.applyAsLong(item))); }
-    default <U> Stream<U> mapToObj(LongFunction<? extends U> change) { return Stream.petrelOf(Steps.<Long, U>map(iterator(), item -> change.apply(item))); }
-    default IntStream mapToInt(LongToIntFunction change) { return IntStream.petrelOf(Steps.<Long, Integer>map(iterator(), item -> change.applyAsInt(item))); }
-    default DoubleStream mapToDouble(LongToDoubleFunction change) { return DoubleStream.petrelOf(Steps.<Long, Double>map(iterator(), item -> change.applyAsDouble(item))); }
+    default LongStream filter(LongPredicate test) { return petrelOn(this, Steps.filter(iterator(), item -> test.test(item))); }
+    default LongStream map(LongUnaryOperator change) { return petrelOn(this, Steps.<Long, Long>map(iterator(), item -> change.applyAsLong(item))); }
+    default <U> Stream<U> mapToObj(LongFunction<? extends U> change) { return Stream.petrelOn(this, Steps.<Long, U>map(iterator(), item -> change.apply(item))); }
+    default IntStream mapToInt(LongToIntFunction change) { return IntStream.petrelOn(this, Steps.<Long, Integer>map(iterator(), item -> change.applyAsInt(item))); }
+    default DoubleStream mapToDouble(LongToDoubleFunction change) { return DoubleStream.petrelOn(this, Steps.<Long, Double>map(iterator(), item -> change.applyAsDouble(item))); }
     default DoubleStream asDoubleStream() { return mapToDouble(item -> item); }
-    default LongStream limit(long count) { return petrelOf(Steps.limit(iterator(), count)); }
-    default LongStream skip(long count) { return petrelOf(Steps.skip(iterator(), count)); }
-    default Stream<Long> boxed() { return Stream.petrelOf(iterator()); }
-    default LongStream distinct() { return petrelOf(boxed().distinct().iterator()); }
+    default LongStream limit(long count) { return petrelOn(this, Steps.limit(iterator(), count)); }
+    default LongStream skip(long count) { return petrelOn(this, Steps.skip(iterator(), count)); }
+    default Stream<Long> boxed() { return Stream.petrelOn(this, iterator()); }
+    default LongStream distinct() { return petrelOn(this, boxed().distinct().iterator()); }
 
     default LongStream sorted() {
-        long[] all = toArray();
-        Arrays.sort(all);
-        return of(all);
+        Iterator<Long> from = iterator();
+        return petrelOn(this, Steps.later(() -> {
+            long[] all = petrelOf(from).toArray();
+            Arrays.sort(all);
+            return of(all).iterator();
+        }));
     }
 
     default LongStream peek(LongConsumer action) {
@@ -148,5 +153,36 @@ public interface LongStream extends BaseStream<Long, LongStream> {
     default OptionalLong findFirst() {
         Iterator<Long> all = iterator();
         return all.hasNext() ? OptionalLong.of(all.next()) : OptionalLong.empty();
+    }
+    interface Builder extends java.util.function.LongConsumer {
+        void accept(long item);
+        LongStream build();
+
+        default Builder add(long item) {
+            accept(item);
+            return this;
+        }
+    }
+
+    @FunctionalInterface interface LongMapMultiConsumer { void accept(long item, java.util.function.LongConsumer to); }
+
+    static Builder builder() {
+        Stream.Builder<Long> all = Stream.builder();
+        return new Builder() {
+            public void accept(long item) { all.accept(item); }
+            public LongStream build() { return petrelOf(all.build().iterator()); }
+        };
+    }
+
+    static LongStream iterate(long first, java.util.function.LongPredicate goes, java.util.function.LongUnaryOperator change) { return petrelOf(Stream.<Long>iterate(first, item -> goes.test(item), item -> change.applyAsLong(item)).iterator()); }
+    default LongStream takeWhile(java.util.function.LongPredicate test) { return petrelOn(this, boxed().takeWhile(item -> test.test(item)).iterator()); }
+    default LongStream dropWhile(java.util.function.LongPredicate test) { return petrelOn(this, boxed().dropWhile(item -> test.test(item)).iterator()); }
+
+    default LongStream mapMulti(LongMapMultiConsumer change) {
+        return flatMap(item -> {
+            Builder all = builder();
+            change.accept(item, all);
+            return all.build();
+        });
     }
 }

@@ -70,6 +70,12 @@ public final class Double extends Number implements Comparable<Double> {
     }
 
     public static String toHexString(double value) {
-        return "0x" + Long.toHexString(doubleToLongBits(value));
+        if (value != value || value - value != 0) return toString(value);
+        long bits = doubleToRawLongBits(value), rest = bits & 0xfffffffffffffL;
+        int power = (int) (bits >> 52 & 2047);
+        String digits = Long.toHexString(rest | 1L << 52).substring(1);
+        int end = digits.length();
+        while (end > 1 && digits.charAt(end - 1) == '0') end--;
+        return (bits < 0 ? "-0x" : "0x") + (power == 0 ? "0." : "1.") + digits.substring(0, end) + "p" + (power == 0 ? rest == 0 ? 0 : -1022 : power - 1023);
     }
 }

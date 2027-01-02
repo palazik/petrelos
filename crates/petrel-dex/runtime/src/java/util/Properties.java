@@ -97,4 +97,30 @@ public class Properties extends Hashtable<Object, Object> {
         out.write(text.toString().getBytes());
         out.flush();
     }
+    public void store(java.io.Writer out, String comment) throws IOException {
+        java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+        store(bytes, comment);
+        out.write(bytes.toString());
+        out.flush();
+    }
+
+    @Deprecated public void save(OutputStream out, String comment) {
+        try {
+            store(out, comment);
+        } catch (IOException e) {
+            // This old one says nothing about it.
+        }
+    }
+
+    public void list(java.io.PrintStream out) {
+        out.println("-- listing properties --");
+        for (String key : stringPropertyNames()) out.println(petrelShort(key, getProperty(key)));
+    }
+
+    public void list(java.io.PrintWriter out) {
+        out.println("-- listing properties --");
+        for (String key : stringPropertyNames()) out.println(petrelShort(key, getProperty(key)));
+    }
+
+    private static String petrelShort(String key, String value) { return key + "=" + (value.length() > 40 ? value.substring(0, 37) + "..." : value); }
 }

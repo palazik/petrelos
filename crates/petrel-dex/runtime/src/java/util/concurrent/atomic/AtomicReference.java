@@ -36,4 +36,24 @@ public class AtomicReference<V> {
     public final synchronized V getAndUpdate(UnaryOperator<V> change) { return getAndSet(change.apply(value)); }
     public final synchronized V accumulateAndGet(V by, BinaryOperator<V> join) { return value = join.apply(value, by); }
     public String toString() { return String.valueOf(value); }
+    public final boolean weakCompareAndSetPlain(V expected, V next) { return compareAndSet(expected, next); }
+    public final boolean weakCompareAndSetVolatile(V expected, V next) { return compareAndSet(expected, next); }
+    public final boolean weakCompareAndSetAcquire(V expected, V next) { return compareAndSet(expected, next); }
+    public final boolean weakCompareAndSetRelease(V expected, V next) { return compareAndSet(expected, next); }
+    public final V getPlain() { return get(); }
+    public final V getOpaque() { return get(); }
+    public final V getAcquire() { return get(); }
+    public final void setPlain(V next) { set(next); }
+    public final void setOpaque(V next) { set(next); }
+    public final void setRelease(V next) { set(next); }
+
+    public final synchronized V compareAndExchange(V expected, V next) {
+        V old = get();
+        if (old == expected) set(next);
+        return old;
+    }
+
+    public final V compareAndExchangeAcquire(V expected, V next) { return compareAndExchange(expected, next); }
+    public final V compareAndExchangeRelease(V expected, V next) { return compareAndExchange(expected, next); }
+    public final synchronized V getAndAccumulate(V by, java.util.function.BinaryOperator<V> join) { return getAndSet(join.apply(get(), by)); }
 }

@@ -13,4 +13,6 @@ public class FileReader extends InputStreamReader {
     public FileReader(FileDescriptor file) {
         super(new FileInputStream(file));
     }
+    public FileReader(String path, java.nio.charset.Charset charset) throws IOException { super(new FileInputStream(path), charset); }
+    public FileReader(File file, java.nio.charset.Charset charset) throws IOException { super(new FileInputStream(file), charset); }
 }

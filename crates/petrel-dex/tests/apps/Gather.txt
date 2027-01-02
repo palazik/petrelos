@@ -1,0 +1,59 @@
+7
+[petrel, gull, tern, auk, puffin, skua, gannet]
+[auk, gannet, gull, petrel, puffin, skua, tern]
+{auk=3, gannet=6, gull=4, petrel=6, puffin=6, skua=4, tern=4}
+java.lang.UnsupportedOperationException: null
+java.lang.IllegalStateException: Duplicate key 4 (attempted merging values gull and tern)
+Optional[auk]
+Optional[petrel]
+33
+33
+33.0
+4.714285714285714
+4.714285714285714
+0.0
+IntSummaryStatistics{count=7, sum=33, min=3, average=4.714286, max=6}
+LongSummaryStatistics{count=7, sum=33, min=3, average=4.714286, max=6}
+DoubleSummaryStatistics{count=7, sum=33.000000, min=3.000000, average=4.714286, max=6.000000}
+pgtapsg
+Optional[petrel-gull-tern-auk-puffin-skua-gannet]
+33
+{false=[gull, tern, auk, skua], true=[petrel, puffin, gannet]}
+{false=7, true=0}
+{3=[a], 4=[g, t, s], 6=[p, p, g]}
+{3=[], 4=[gull], 6=[gannet]}
+{3=auk/AUK, 4=gull/GULL/tern/TERN/skua/SKUA, 6=petrel/PETREL/puffin/PUFFIN/gannet/GANNET}
+{3=1, 4=3, 6=3}
+{3=auk, 4=gull+tern+skua, 6=petrel+puffin+gannet}
+7:petrel,gull,tern,auk,puffin,skua,gannet
+java.lang.NullPointerException: element cannot be mapped to a null key
+[1, 3, 9, 27, 81]
+0 1
+[1, 2, 2, 3, 3, 3]
+[1, -1, 2, -2, 3, -3]
+[1, 2, 4, 8, 16, 32]
+[1, 2, 3, 4]
+[5, 6, 7, 8, 9]
+[10, 30]
+[2, 4]
+[4.0, 2.5]
+2
+100.0
+OptionalDouble[0.1]
+0.0
+Infinity
+100.0
+[1, 2, 3]
+<9 5 3>
+11 12 5
+1
+ab
+java.lang.IllegalStateException: stream has already been operated upon or closed
+{a=1, b=2, c=3} k=v
+{x=1, y=2}
+{q=1}
+java.lang.IllegalArgumentException: duplicate key: a
+java.lang.IllegalArgumentException: duplicate element: a
+java.lang.NullPointerException: null
+java.lang.UnsupportedOperationException: null
+[1, 2, 3, 4, 5, 6, 7, 8, 9, 10]

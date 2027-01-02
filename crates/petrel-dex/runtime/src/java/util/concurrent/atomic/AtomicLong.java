@@ -52,4 +52,23 @@ public class AtomicLong extends Number {
     public float floatValue() { return value; }
     public double doubleValue() { return value; }
     public String toString() { return String.valueOf(value); }
+    public final boolean weakCompareAndSetPlain(long expected, long next) { return compareAndSet(expected, next); }
+    public final boolean weakCompareAndSetVolatile(long expected, long next) { return compareAndSet(expected, next); }
+    public final boolean weakCompareAndSetAcquire(long expected, long next) { return compareAndSet(expected, next); }
+    public final boolean weakCompareAndSetRelease(long expected, long next) { return compareAndSet(expected, next); }
+    public final long getPlain() { return get(); }
+    public final long getOpaque() { return get(); }
+    public final long getAcquire() { return get(); }
+    public final void setPlain(long next) { set(next); }
+    public final void setOpaque(long next) { set(next); }
+    public final void setRelease(long next) { set(next); }
+
+    public final synchronized long compareAndExchange(long expected, long next) {
+        long old = get();
+        if (old == expected) set(next);
+        return old;
+    }
+
+    public final long compareAndExchangeAcquire(long expected, long next) { return compareAndExchange(expected, next); }
+    public final long compareAndExchangeRelease(long expected, long next) { return compareAndExchange(expected, next); }
 }

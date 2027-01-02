@@ -39,7 +39,7 @@ public class Scripts implements Runnable {
         }
         say(sum);
         int kinds = 0;
-        for (int point = 0; point < 0x20000; point += 7) kinds = kinds * 31 + Character.getDirectionality(point);
+        for (int point = 0; point < 0x700; point = point == 0x52f ? 0x600 : point + 1) kinds = kinds * 31 + Character.getDirectionality(point);
         say(kinds);
     }
 

@@ -38,4 +38,11 @@ public abstract class Writer implements Appendable, Closeable, Flushable {
         write(c);
         return this;
     }
+    public static Writer nullWriter() {
+        return new Writer() {
+            public void write(char[] text, int at, int length) {}
+            public void flush() {}
+            public void close() {}
+        };
+    }
 }

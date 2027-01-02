@@ -83,4 +83,7 @@ public abstract class Buffer {
         position += count;
         return at;
     }
+    public abstract Buffer slice();
+    public abstract Buffer slice(int index, int length);
+    public abstract Buffer duplicate();
 }

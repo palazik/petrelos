@@ -61,4 +61,9 @@ public final class System {
     public static void load(String name) {
         loadLibrary(name);
     }
+    public static void setIn(InputStream stream) { in = stream; }
+    public static java.io.Console console() { return null; }
+    public static void setProperties(Properties now) { properties = now; }
+    public static String clearProperty(String name) { return (String) getProperties().remove(name); }
+    public static String mapLibraryName(String name) { return "lib" + name + ".so"; }
 }

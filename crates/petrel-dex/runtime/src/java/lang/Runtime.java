@@ -27,4 +27,12 @@ public class Runtime {
     public Process exec(String[] command) throws java.io.IOException {
         return exec(command[0]);
     }
+    public boolean removeShutdownHook(Thread thread) { return false; }
+    public Process exec(String command, String[] environment) throws java.io.IOException { return exec(command); }
+    public Process exec(String command, String[] environment, java.io.File folder) throws java.io.IOException { return exec(command); }
+    public Process exec(String[] command, String[] environment) throws java.io.IOException { return exec(command); }
+    public Process exec(String[] command, String[] environment, java.io.File folder) throws java.io.IOException { return exec(command); }
+    public void runFinalization() {}
+    public void load(String path) { System.load(path); }
+    public void loadLibrary(String name) { System.loadLibrary(name); }
 }

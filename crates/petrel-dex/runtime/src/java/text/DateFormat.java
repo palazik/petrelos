@@ -60,4 +60,9 @@ public abstract class DateFormat extends Format {
         copy.calendar = (Calendar) calendar.clone();
         return copy;
     }
+    public static final int ERA_FIELD = 0, YEAR_FIELD = 1, MONTH_FIELD = 2, DATE_FIELD = 3, HOUR_OF_DAY1_FIELD = 4, HOUR_OF_DAY0_FIELD = 5, MINUTE_FIELD = 6, SECOND_FIELD = 7, MILLISECOND_FIELD = 8, DAY_OF_WEEK_FIELD = 9,
+        DAY_OF_YEAR_FIELD = 10, DAY_OF_WEEK_IN_MONTH_FIELD = 11, WEEK_OF_YEAR_FIELD = 12, WEEK_OF_MONTH_FIELD = 13, AM_PM_FIELD = 14, HOUR1_FIELD = 15, HOUR0_FIELD = 16, TIMEZONE_FIELD = 17;
+    public void setNumberFormat(NumberFormat format) { numberFormat = format; }
+    public NumberFormat getNumberFormat() { return numberFormat == null ? numberFormat = NumberFormat.getIntegerInstance() : numberFormat; }
+    public static Locale[] getAvailableLocales() { return Locale.getAvailableLocales(); }
 }

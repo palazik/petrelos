@@ -35,4 +35,6 @@ public class ByteArrayOutputStream extends OutputStream {
     public byte[] toByteArray() { return java.util.Arrays.copyOf(buf, count); }
     public String toString() { return new String(buf, 0, count); }
     public String toString(String charset) throws UnsupportedEncodingException { return new String(buf, 0, count, charset); }
+    public void writeBytes(byte[] data) { write(data, 0, data.length); }
+    public String toString(java.nio.charset.Charset charset) { return new String(toByteArray(), charset); }
 }

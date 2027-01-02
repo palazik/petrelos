@@ -19,6 +19,9 @@ public final class URL implements java.io.Serializable {
         this.uri = uri;
     }
 
+    public URL(String protocol, String host, int port, String file) throws MalformedURLException { this(protocol + ":" + (host == null || host.isEmpty() ? "" : "//" + host) + (port < 0 ? "" : ":" + port) + (host != null && !host.isEmpty() && !file.isEmpty() && !file.startsWith("/") ? "/" : "") + file); }
+    public URL(String protocol, String host, String file) throws MalformedURLException { this(protocol, host, -1, file); }
+
     public URL(URL base, String text) throws MalformedURLException {
         this(base == null ? text : base.uri.resolve(text).toString());
     }

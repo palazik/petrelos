@@ -55,4 +55,31 @@ public abstract class InputStream implements Closeable {
     public void reset() throws IOException {
         throw new IOException("mark/reset not supported");
     }
+    public static InputStream nullInputStream() { return new ByteArrayInputStream(new byte[0]); }
+
+    public byte[] readNBytes(int most) throws IOException {
+        if (most < 0) throw new IllegalArgumentException("len < 0");
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] part = new byte[Math.min(most, 8192)];
+        for (int got; out.size() < most && (got = read(part, 0, Math.min(part.length, most - out.size()))) >= 0; ) out.write(part, 0, got);
+        return out.toByteArray();
+    }
+
+    public int readNBytes(byte[] out, int at, int length) throws IOException {
+        java.util.Objects.checkFromIndexSize(at, length, out.length);
+        int done = 0;
+        for (int got; done < length && (got = read(out, at + done, length - done)) >= 0; ) done += got;
+        return done;
+    }
+
+    public void skipNBytes(long count) throws IOException {
+        while (count > 0) {
+            long done = skip(count);
+            if (done == 0) {
+                if (read() < 0) throw new EOFException();
+                done = 1;
+            }
+            count -= done;
+        }
+    }
 }

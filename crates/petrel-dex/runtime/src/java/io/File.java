@@ -139,4 +139,5 @@ public class File implements Serializable, Comparable<File> {
     public int compareTo(File other) { return path.compareTo(other.path); }
     public boolean equals(Object other) { return other instanceof File && ((File) other).path.equals(path); }
     public int hashCode() { return path.hashCode() ^ 1234321; }
+    @Deprecated public java.net.URL toURL() throws java.net.MalformedURLException { return new java.net.URL("file", "", getAbsolutePath()); }
 }

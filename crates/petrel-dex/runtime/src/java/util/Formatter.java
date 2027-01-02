@@ -30,10 +30,27 @@ public final class Formatter implements Closeable, Flushable {
 
     public Appendable out() { return out; }
     public Locale locale() { return locale; }
-    public IOException ioException() { return null; }
+    private IOException error;
+    private boolean closed;
+    public IOException ioException() { return error; }
     public String toString() { return out.toString(); }
-    public void flush() {}
-    public void close() {}
+
+    public void flush() {
+        try {
+            if (out instanceof Flushable) ((Flushable) out).flush();
+        } catch (IOException e) {
+            error = e;
+        }
+    }
+
+    public void close() {
+        closed = true;
+        try {
+            if (out instanceof Closeable) ((Closeable) out).close();
+        } catch (IOException e) {
+            error = e;
+        }
+    }
 
     public Formatter format(Locale locale, String format, Object... args) {
         return new Formatter(out, locale).format(format, args) == null ? null : this;
@@ -108,7 +125,7 @@ public final class Formatter implements Closeable, Flushable {
         }
 
         IllegalFormatConversionException wrong(Object arg) {
-            return new IllegalFormatConversionException(kind + " != " + arg.getClass().getName());
+            return new IllegalFormatConversionException(Character.toLowerCase(kind), arg.getClass());
         }
 
         String whole(Object arg) {
@@ -128,6 +145,22 @@ public final class Formatter implements Closeable, Flushable {
             return pad(text);
         }
 
+        private void bad(String flags) { for (char flag : flags.toCharArray()) if (has(flag)) throw new FormatFlagsConversionMismatchException(String.valueOf(flag), kind); }
+
+        /** Says what cannot be together. */
+        void check() {
+            char plain = Character.toLowerCase(kind);
+            for (int i = 0; i < flags.length(); i++) if (flags.indexOf(flags.charAt(i), i + 1) >= 0) throw new DuplicateFormatFlagsException(flags);
+            if (width < 0 && (has('-') || has('0'))) throw new MissingFormatWidthException("%" + flags + kind);
+            if ("dxoct".indexOf(plain) >= 0 && places >= 0) throw new IllegalFormatPrecisionException(places);
+            if (has('-') && has('0') || has('+') && has(' ')) throw new IllegalFormatFlagsException(flags);
+            if ("bhsct".indexOf(plain) >= 0) bad("+ 0,(");
+            if ("bhct".indexOf(plain) >= 0 || "dg".indexOf(plain) >= 0) bad("#");
+            if (plain == 'e') bad(",");
+            if (plain == 'a') bad("(,");
+            if (plain == 'x' || plain == 'o') bad(",");
+        }
+
         String make(Object arg) {
             switch (Character.toLowerCase(kind)) {
                 case 'b':
@@ -140,6 +173,7 @@ public final class Formatter implements Closeable, Flushable {
                         ((Formattable) arg).formatTo(inner, has('-') ? 1 : 0, width, places);
                         return inner.toString();
                     }
+                    bad("#");
                     return cut(String.valueOf(arg));
             }
             if (arg == null) return cut("null");
@@ -161,7 +195,7 @@ public final class Formatter implements Closeable, Flushable {
                     // A single number is meant as it is written, and not as its exact value.
                     return real(arg instanceof Float ? Double.parseDouble(arg.toString()) : ((Number) arg).doubleValue());
             }
-            throw new UnknownFormatConversionException("Conversion = '" + kind + "'");
+            throw new UnknownFormatConversionException(String.valueOf(kind));
         }
 
         String cut(String text) {
@@ -170,6 +204,7 @@ public final class Formatter implements Closeable, Flushable {
     }
 
     public Formatter format(String format, Object... args) {
+        if (closed) throw new FormatterClosedException();
         StringBuilder text = new StringBuilder();
         int next = 0, last = -1;
         for (int i = 0; i < format.length(); i++) {
@@ -197,7 +232,7 @@ public final class Formatter implements Closeable, Flushable {
                 while (i < format.length() && Character.isDigit(format.charAt(i))) i++;
                 mark.places = size(format.substring(start, i));
             }
-            if (i >= format.length()) throw new UnknownFormatConversionException("Conversion = '%'");
+            if (i >= format.length()) throw new UnknownFormatConversionException("%");
             mark.kind = format.charAt(i);
             if (mark.kind == 'n') {
                 text.append('\n');
@@ -208,17 +243,18 @@ public final class Formatter implements Closeable, Flushable {
                 continue;
             }
             if ("bBhHsScCdxXofeEgGaAtT".indexOf(mark.kind) < 0) {
-                throw new UnknownFormatConversionException("Conversion = '" + mark.kind + "'");
+                throw new UnknownFormatConversionException(String.valueOf(mark.kind));
             }
+            mark.check();
             char time = 0;
             if (mark.kind == 't' || mark.kind == 'T') {
-                if (++i >= format.length()) throw new UnknownFormatConversionException("Conversion = 't'");
+                if (++i >= format.length()) throw new UnknownFormatConversionException("t");
                 time = format.charAt(i);
             }
             int which = mark.has('<') ? last : chosen >= 0 ? chosen : next++;
             last = which;
             if (which < 0 || args != null && which >= args.length) {
-                throw new MissingFormatArgumentException("Format specifier '" + format.substring(percent, i + 1) + "'");
+                throw new MissingFormatArgumentException(format.substring(percent, i + 1));
             }
             Object arg = args == null ? null : args[which];
             String made = time == 0 ? mark.make(arg) : mark.cut(arg == null ? "null" : time(arg, time));
@@ -227,7 +263,7 @@ public final class Formatter implements Closeable, Flushable {
         try {
             out.append(text);
         } catch (IOException e) {
-            // A formatter keeps such an error to itself.
+            error = e;
         }
         return this;
     }
@@ -248,7 +284,7 @@ public final class Formatter implements Closeable, Flushable {
             at = Calendar.getInstance(locale);
             if (arg instanceof Long) at.setTimeInMillis((Long) arg);
             else if (arg instanceof Date) at.setTime((Date) arg);
-            else throw new IllegalFormatConversionException(part + " != " + arg.getClass().getName());
+            else throw new IllegalFormatConversionException(part, arg.getClass());
         }
         DateFormatSymbols names = DateFormatSymbols.getInstance(locale);
         int hour = at.get(Calendar.HOUR_OF_DAY), twelve = (hour + 11) % 12 + 1;
@@ -284,6 +320,12 @@ public final class Formatter implements Closeable, Flushable {
             case 'F': return time(at, 'Y') + "-" + time(at, 'm') + "-" + time(at, 'd');
             case 'c': return time(at, 'a') + " " + time(at, 'b') + " " + time(at, 'd') + " " + time(at, 'T') + " " + time(at, 'Z') + " " + time(at, 'Y');
         }
-        throw new UnknownFormatConversionException("Conversion = 't" + part + "'");
+        throw new UnknownFormatConversionException("t" + part);
     }
+    public Formatter(String path) throws java.io.FileNotFoundException { this(new java.io.File(path)); }
+    public Formatter(java.io.File file) throws java.io.FileNotFoundException { this(new java.io.FileOutputStream(file)); }
+    public Formatter(java.io.PrintStream out) { this((Appendable) Objects.requireNonNull(out)); }
+    public Formatter(java.io.OutputStream out) { this((Appendable) new java.io.BufferedWriter(new java.io.OutputStreamWriter(out))); }
+    public Formatter(java.io.OutputStream out, String charset) throws java.io.UnsupportedEncodingException { this((Appendable) new java.io.BufferedWriter(new java.io.OutputStreamWriter(out, charset))); }
+    public Formatter(java.io.OutputStream out, String charset, Locale locale) throws java.io.UnsupportedEncodingException { this(new java.io.BufferedWriter(new java.io.OutputStreamWriter(out, charset)), locale); }
 }

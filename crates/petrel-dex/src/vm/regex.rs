@@ -2,6 +2,9 @@
 //! Regular expressions as Java has them. A pattern becomes a small program, and that is tried with one
 //! list of things to come back to, so a pattern can take long but cannot go deep.
 
+use super::letters;
+use icu_properties::props::Script;
+
 const CASE: u32 = 2;
 const COMMENTS: u32 = 4;
 const LINES: u32 = 8;
@@ -23,8 +26,11 @@ enum Set {
     Letter,
     Upper,
     Lower,
-    Number,
-    Mark,
+    /// One bit for each kind of letter.
+    Kinds(u32),
+    Script(Script),
+    /// Bits of `letters::more`.
+    More(u32),
     Not(Box<Set>),
     Any(Vec<Set>),
     Both(Box<Set>, Box<Set>),
@@ -41,14 +47,9 @@ impl Set {
             Self::Letter => letter().is_some_and(char::is_alphabetic),
             Self::Upper => letter().is_some_and(char::is_uppercase),
             Self::Lower => letter().is_some_and(char::is_lowercase),
-            Self::Number => letter().is_some_and(char::is_numeric),
-            Self::Mark => match letter() {
-                Some(c) if c.is_ascii() => c.is_ascii_punctuation(),
-                Some(c) => {
-                    matches!(c, '\u{2010}'..='\u{2027}' | '\u{2030}'..='\u{205e}' | '¡' | '§' | '«' | '¶' | '·' | '»' | '¿' | '\u{3001}'..='\u{3003}')
-                }
-                None => false,
-            },
+            Self::Kinds(some) => some >> letters::kind(c) & 1 != 0,
+            Self::Script(script) => letters::is_script(c, *script),
+            Self::More(some) => letters::more(c) as u32 & some != 0,
             Self::Not(set) => !set.has(c),
             Self::Any(sets) => sets.iter().any(|s| s.has(c)),
             Self::Both(a, b) => a.has(c) && b.has(c),
@@ -200,7 +201,10 @@ impl Reader<'_> {
 
     /// The next letter, which may be two units long.
     fn point(&mut self) -> Read<u32> {
-        let first = *self.text.get(self.at).ok_or("the pattern ends too early")?;
+        let first = *self
+            .text
+            .get(self.at)
+            .ok_or("Unexpected end of the pattern")?;
         self.at += 1;
         if let (0xd800..0xdc00, Some(&second @ 0xdc00..0xe000)) = (first, self.text.get(self.at)) {
             self.at += 1;
@@ -212,7 +216,7 @@ impl Reader<'_> {
     fn either(&mut self) -> Read<Node> {
         self.depth += 1;
         if self.depth > DEEP {
-            return Err("the pattern has too many groups in each other".into());
+            return Err("Too many groups in each other".into());
         }
         let flags = self.flags;
         let mut ways = vec![self.row()?];
@@ -276,7 +280,7 @@ impl Reader<'_> {
                         Some(least)
                     };
                     if self.peek() != Some('}') || most.is_some_and(|m| m < least) {
-                        return Err("the pattern repeats something in a wrong way".into());
+                        return Err("Illegal repetition range".into());
                     }
                     (least, most)
                 }
@@ -325,7 +329,7 @@ impl Reader<'_> {
             '[' => Node::Set(self.set()?, case),
             '(' => self.group()?,
             '\\' => self.escape()?,
-            '*' | '+' | '?' => return Err("the pattern repeats nothing".into()),
+            one @ ('*' | '+' | '?') => return Err(format!("Dangling meta character '{one}'")),
             _ => letter(c, case),
         })
     }
@@ -389,7 +393,7 @@ impl Reader<'_> {
                     self.flags = before;
                     return Ok(node);
                 }
-                _ => return Err("the pattern has an unknown kind of group".into()),
+                _ => return Err("Unknown inline modifier".into()),
             };
             flags = if on { flags | flag } else { flags & !flag };
         }
@@ -398,7 +402,7 @@ impl Reader<'_> {
     fn closed(&mut self, make: impl FnOnce(Box<Node>) -> Node) -> Read<Node> {
         let node = self.either()?;
         if !self.eat(")") {
-            return Err("the pattern has a group without an end".into());
+            return Err("Unclosed group".into());
         }
         Ok(make(Box::new(node)))
     }
@@ -488,7 +492,7 @@ impl Reader<'_> {
             }
             'c' => self.point()? ^ 64,
             c if c.is_ascii_alphabetic() => {
-                return Err(format!("the pattern has an unknown sign \\{c}"));
+                return Err("Illegal/unsupported escape sequence".into());
             }
             _ => c,
         })
@@ -524,7 +528,9 @@ impl Reader<'_> {
                     }
                     name
                 } else {
-                    self.peek().ok_or("the pattern ends too early")?.to_string()
+                    self.peek()
+                        .ok_or("Unexpected end of the pattern")?
+                        .to_string()
                 };
                 property(&name)?
             }
@@ -542,7 +548,7 @@ impl Reader<'_> {
     fn set(&mut self) -> Read<Set> {
         self.depth += 1;
         if self.depth > DEEP {
-            return Err("the pattern has too many groups in each other".into());
+            return Err("Too many groups in each other".into());
         }
         let not = self.eat("^");
         let mut sets = vec![];
@@ -550,7 +556,7 @@ impl Reader<'_> {
         let mut both: Option<Set> = None;
         loop {
             if self.at >= self.text.len() {
-                return Err("the pattern has a bracket without an end".into());
+                return Err("Unclosed character class".into());
             }
             if !first && self.eat("]") {
                 break;
@@ -579,7 +585,7 @@ impl Reader<'_> {
                     continue;
                 };
                 if to < from {
-                    return Err("the pattern has a range that runs backwards".into());
+                    return Err("Illegal character range".into());
                 }
                 sets.push(Set::Range(from, to));
             } else {
@@ -626,87 +632,69 @@ fn letter(c: u32, case: bool) -> Node {
 }
 
 fn property(name: &str) -> Read<Set> {
-    let ascii = |sets: Vec<Set>| Set::Any(sets);
+    let some = |sets: Vec<Set>| Set::Any(sets);
     let (upper, lower) = (Set::Range(65, 90), Set::Range(97, 122));
-    // `script=Latin`, `sc=Latin` and `IsLatin` are the same.
-    let name = name.split_once('=').map_or(name, |(_, of)| of);
-    let name = name.strip_prefix("Is").unwrap_or(name);
-    Ok(match name {
-        "Lower" => lower,
-        "Upper" => upper,
-        "ASCII" => Set::Range(0, 127),
-        "Alpha" => ascii(vec![upper, lower]),
-        "Digit" => Set::Digit,
-        "Alnum" => ascii(vec![upper, lower, Set::Digit]),
-        "Punct" => Set::Both(Box::new(Set::Mark), Box::new(Set::Range(0, 127))),
-        "Graph" | "Print" => Set::Range(if name == "Print" { 32 } else { 33 }, 126),
-        "Blank" => ascii(vec![Set::Range(9, 9), Set::Range(32, 32)]),
-        "Cntrl" | "Cc" | "C" => ascii(vec![Set::Range(0, 31), Set::Range(127, 159)]),
-        "XDigit" => ascii(vec![Set::Digit, Set::Range(65, 70), Set::Range(97, 102)]),
-        "Space" | "javaWhitespace" | "White_Space" | "Z" | "Zs" => ascii(vec![
-            Set::Space,
-            Set::Range(0xa0, 0xa0),
-            Set::Range(0x2000, 0x200a),
-            Set::Range(0x3000, 0x3000),
-        ]),
-        "L" | "Alphabetic" | "javaLetter" => Set::Letter,
-        "Lu" | "Uppercase" | "javaUpperCase" => Set::Upper,
-        "Ll" | "Lowercase" | "javaLowerCase" => Set::Lower,
-        "N" | "Nd" => Set::Number,
-        "P" | "Punctuation" | "Pd" | "Ps" | "Pe" | "Po" => Set::Mark,
-        "M" | "Mn" | "InCombiningDiacriticalMarks" | "InCOMBINING_DIACRITICAL_MARKS" => {
-            Set::Range(0x300, 0x36f)
+    let unknown = || format!("Unknown character property name {{{name}}}");
+    let script = |name: &str| letters::script_named(name).map(Set::Script);
+    let block = |name: &str| letters::block_named(name).map(|(from, to)| Set::Range(from, to));
+    if let Some((what, of)) = name.split_once('=') {
+        return match what.to_ascii_lowercase().as_str() {
+            "script" | "sc" => script(of),
+            "block" | "blk" => block(of),
+            _ => letters::kinds(of).map(Set::Kinds),
         }
-        "S" | "Sm" | "Sc" | "So" => ascii(vec![
-            Set::Range(36, 36),
-            Set::Range(43, 43),
-            Set::Range(60, 62),
-            Set::Range(0x20a0, 0x20cf),
-            Set::Range(0x2100, 0x2bff),
+        .ok_or_else(unknown);
+    }
+    if let Some(block) = name.strip_prefix("In").and_then(block) {
+        return Ok(block);
+    }
+    let is = name.strip_prefix("Is");
+    Ok(match is.unwrap_or(name).to_ascii_uppercase().as_str() {
+        "ALPHABETIC" | "JAVAALPHABETIC" => Set::Letter,
+        "UPPERCASE" | "JAVAUPPERCASE" => Set::Upper,
+        "LOWERCASE" | "JAVALOWERCASE" => Set::Lower,
+        "IDEOGRAPHIC" | "JAVAIDEOGRAPHIC" => Set::More(1 << 9),
+        "EMOJI" => Set::More(1),
+        "EMOJI_PRESENTATION" => Set::More(1 << 1),
+        "EMOJI_MODIFIER" => Set::More(1 << 2),
+        "EMOJI_MODIFIER_BASE" => Set::More(1 << 3),
+        "EMOJI_COMPONENT" => Set::More(1 << 4),
+        "EXTENDED_PICTOGRAPHIC" => Set::More(1 << 5),
+        "JAVALETTER" | "LETTER" => Set::Kinds(0b11_1110),
+        "JAVADIGIT" => Set::Kinds(1 << 9),
+        "JAVALETTERORDIGIT" => Set::Kinds(0b10_0011_1110),
+        "JAVAWHITESPACE" | "WHITE_SPACE" | "WHITESPACE" => some(vec![
+            Set::Space,
+            Set::Range(0x1c, 0x1f),
+            Set::Kinds(0b111 << 12),
         ]),
-        "Latin" | "LATIN" | "Latn" => ascii(vec![upper, lower, Set::Range(0xc0, 0x24f)]),
-        "Cyrillic" | "InCyrillic" | "CYRILLIC" | "Cyrl" => Set::Range(0x400, 0x52f),
-        "Greek" | "InGreek" | "GREEK" | "Grek" => Set::Range(0x370, 0x3ff),
-        "Han" | "HAN" | "Hani" | "Ideographic" | "InCJKUnifiedIdeographs" => ascii(vec![
-            Set::Range(0x3400, 0x9fff),
-            Set::Range(0x20000, 0x2ffff),
+        "PUNCTUATION" => Set::Kinds(letters::kinds("P").unwrap_or_default()),
+        "CONTROL" => Set::Kinds(1 << 15),
+        "ASSIGNED" => Set::Not(Box::new(Set::Kinds(1))),
+        "LOWER" => lower,
+        "UPPER" => upper,
+        "ASCII" => Set::Range(0, 127),
+        "ALPHA" => some(vec![upper, lower]),
+        "DIGIT" => Set::Digit,
+        "ALNUM" => some(vec![upper, lower, Set::Digit]),
+        "PUNCT" => some(vec![
+            Set::Range(33, 47),
+            Set::Range(58, 64),
+            Set::Range(91, 96),
+            Set::Range(123, 126),
         ]),
-        "Arabic" | "InArabic" | "ARABIC" | "Arab" => ascii(vec![
-            Set::Range(0x600, 0x6ff),
-            Set::Range(0x750, 0x77f),
-            Set::Range(0x8a0, 0x8ff),
-            Set::Range(0xfb50, 0xfdff),
-            Set::Range(0xfe70, 0xfefc),
-        ]),
-        "Hiragana" | "InHiragana" | "HIRAGANA" | "Hira" => Set::Range(0x3041, 0x309f),
-        "Katakana" | "InKatakana" | "KATAKANA" | "Kana" => ascii(vec![
-            Set::Range(0x30a1, 0x30ff),
-            Set::Range(0x31f0, 0x31ff),
-            Set::Range(0xff66, 0xff9d),
-        ]),
-        "Hangul" | "HANGUL" | "Hang" => ascii(vec![
-            Set::Range(0x1100, 0x11ff),
-            Set::Range(0x3131, 0x318e),
-            Set::Range(0xac00, 0xd7a3),
-        ]),
-        "InHangulSyllables" => Set::Range(0xac00, 0xd7af),
-        "Thai" | "InThai" | "THAI" => Set::Range(0xe01, 0xe5b),
-        "Devanagari" | "InDevanagari" | "DEVANAGARI" | "Deva" => Set::Range(0x900, 0x97f),
-        "Armenian" | "InArmenian" | "ARMENIAN" => Set::Range(0x531, 0x58f),
-        "Georgian" | "InGeorgian" | "GEORGIAN" => Set::Range(0x10a0, 0x10ff),
-        "InBasicLatin" | "InBasic_Latin" | "InBASIC_LATIN" => Set::Range(0, 127),
-        "InLatin1Supplement" | "InLatin-1Supplement" => Set::Range(0x80, 0xff),
-        "InGeneralPunctuation" => Set::Range(0x2000, 0x206f),
-        "InEmoticons" => Set::Range(0x1f600, 0x1f64f),
-        "Emoji_Presentation" | "Extended_Pictographic" | "EMOJI_PRESENTATION" => ascii(vec![
-            Set::Range(0x231a, 0x231b),
-            Set::Range(0x2600, 0x27bf),
-            Set::Range(0x2b50, 0x2b55),
-            Set::Range(0x1f1e6, 0x1f1ff),
-            Set::Range(0x1f300, 0x1faff),
-        ]),
-        "Hebrew" | "InHebrew" | "HEBREW" | "Hebr" => Set::Range(0x590, 0x5ff),
-        _ => return Err(format!("the pattern has an unknown kind of letters {name}")),
+        "GRAPH" => Set::Range(33, 126),
+        "PRINT" => Set::Range(32, 126),
+        "BLANK" => some(vec![Set::Range(9, 9), Set::Range(32, 32)]),
+        "CNTRL" => some(vec![Set::Range(0, 31), Set::Range(127, 127)]),
+        "XDIGIT" => some(vec![Set::Digit, Set::Range(65, 70), Set::Range(97, 102)]),
+        "SPACE" => Set::Space,
+        "L1" => Set::Range(0, 255),
+        "ALL" => Set::Range(0, 0x10_ffff),
+        _ => letters::kinds(is.unwrap_or(name))
+            .map(Set::Kinds)
+            .or_else(|| script(is.unwrap_or(name)))
+            .ok_or_else(unknown)?,
     })
 }
 
@@ -727,11 +715,15 @@ impl Pattern {
                     .collect(),
             )
         } else {
-            reader.either()?
+            // With the place where it went wrong before the words.
+            let whole = reader
+                .either()
+                .and_then(|node| match reader.at < text.len() {
+                    true => Err("Unmatched closing ')'".into()),
+                    false => Ok(node),
+                });
+            whole.map_err(|text| format!("{}:{text}", reader.at.saturating_sub(1)))?
         };
-        if flags & LITERAL == 0 && reader.at < text.len() {
-            return Err("the pattern has an end without a beginning".into());
-        }
         let mut pattern = Self {
             steps: vec![],
             groups: reader.groups,
@@ -757,7 +749,7 @@ impl Pattern {
 
     fn add(&mut self, step: Step) -> Read<usize> {
         if self.steps.len() >= MOST {
-            return Err("the pattern is too large".into());
+            return Err("The pattern is too large".into());
         }
         self.steps.push(step);
         Ok(self.steps.len() - 1)

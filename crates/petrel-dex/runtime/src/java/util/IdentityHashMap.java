@@ -53,4 +53,5 @@ public class IdentityHashMap<K, V> extends AbstractMap<K, V> implements java.io.
             }
         };
     }
+    public IdentityHashMap(Map<? extends K, ? extends V> other) { this(); putAll(other); }
 }

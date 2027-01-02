@@ -149,4 +149,15 @@ public final class Integer extends Number implements Comparable<Integer> {
         v = (v & 0x0f0f0f0f) << 4 | v >>> 4 & 0x0f0f0f0f;
         return reverseBytes(v);
     }
+    public static String toUnsignedString(int value, int radix) { return Long.toString(value & 0xffffffffL, radix); }
+
+    public static int parseInt(CharSequence text, int from, int to, int radix) {
+        java.util.Objects.checkFromToIndex(from, to, text.length());
+        return parseInt(text.subSequence(from, to).toString(), radix);
+    }
+
+    public static int parseUnsignedInt(CharSequence text, int from, int to, int radix) {
+        java.util.Objects.checkFromToIndex(from, to, text.length());
+        return parseUnsignedInt(text.subSequence(from, to).toString(), radix);
+    }
 }

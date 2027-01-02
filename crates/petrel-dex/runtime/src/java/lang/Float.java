@@ -68,4 +68,28 @@ public final class Float extends Number implements Comparable<Float> {
         if (a > b) return 1;
         return Integer.compare(floatToIntBits(a), floatToIntBits(b));
     }
+    public static String toHexString(float value) {
+        if (abs(value) >= MIN_NORMAL || value == 0 || value != value || value - value != 0) return Double.toHexString(value);
+        // So small that a float writes it in another way than a double.
+        return Double.toHexString(Math.scalb((double) value, Double.MIN_EXPONENT - MIN_EXPONENT)).replaceFirst("p-1022$", "p-126");
+    }
+
+    private static float abs(float value) { return Math.abs(value); }
+    @Deprecated public Float(String text) { this(parseFloat(text)); }
+    public static float float16ToFloat(short bits) {
+        int sign = bits & 0x8000, size = bits >> 10 & 31, rest = bits & 1023;
+        if (size == 31) return intBitsToFloat(sign << 16 | 0x7f800000 | rest << 13);
+        float value = size == 0 ? rest * 0x1p-24f : (1024 + rest) * (float) Math.pow(2, size - 25);
+        return sign == 0 ? value : -value;
+    }
+
+    public static short floatToFloat16(float value) {
+        int sign = floatToRawIntBits(value) >> 16 & 0x8000;
+        if (value != value) return (short) (sign | 0x7c00 | 512 | (floatToRawIntBits(value) & 0x7fffff) >> 13);
+        double size = Math.abs((double) value);
+        if (size >= 65520) return (short) (sign | 0x7c00);
+        if (size < 0x1p-14) return (short) (sign | (int) Math.rint(size * 0x1p24));
+        int power = Math.getExponent(size);
+        return (short) (sign | (power + 15 << 10) + (int) Math.rint((size / Math.pow(2, power) - 1) * 1024));
+    }
 }

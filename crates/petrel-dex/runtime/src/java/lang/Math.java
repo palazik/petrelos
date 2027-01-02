@@ -152,7 +152,40 @@ public final class Math {
         return all;
     }
 
-    public static int clamp(long v, int least, int most) { return (int) min(most, max(v, least)); }
     public static double fma(double a, double b, double c) { return a * b + c; }
     public static float fma(float a, float b, float c) { return (float) ((double) a * b + c); }
+    public static long multiplyExact(long a, int b) { return multiplyExact(a, (long) b); }
+    public static int divideExact(int a, int b) { if (a == Integer.MIN_VALUE && b == -1) throw new ArithmeticException("integer overflow"); return a / b; }
+    public static long divideExact(long a, long b) { if (a == Long.MIN_VALUE && b == -1) throw new ArithmeticException("long overflow"); return a / b; }
+    public static int floorDivExact(int a, int b) { if (a == Integer.MIN_VALUE && b == -1) throw new ArithmeticException("integer overflow"); return floorDiv(a, b); }
+    public static long floorDivExact(long a, long b) { if (a == Long.MIN_VALUE && b == -1) throw new ArithmeticException("long overflow"); return floorDiv(a, b); }
+    public static int ceilDivExact(int a, int b) { if (a == Integer.MIN_VALUE && b == -1) throw new ArithmeticException("integer overflow"); return ceilDiv(a, b); }
+    public static long ceilDivExact(long a, long b) { if (a == Long.MIN_VALUE && b == -1) throw new ArithmeticException("long overflow"); return ceilDiv(a, b); }
+    public static int decrementExact(int a) { if (a == Integer.MIN_VALUE) throw new ArithmeticException("integer overflow"); return a - 1; }
+    public static long incrementExact(long a) { if (a == Long.MAX_VALUE) throw new ArithmeticException("long overflow"); return a + 1; }
+    public static long decrementExact(long a) { if (a == Long.MIN_VALUE) throw new ArithmeticException("long overflow"); return a - 1; }
+    public static long negateExact(long a) { if (a == Long.MIN_VALUE) throw new ArithmeticException("long overflow"); return -a; }
+    public static long multiplyFull(int a, int b) { return (long) a * b; }
+
+    public static long multiplyHigh(long a, long b) {
+        long a1 = a >> 32, a0 = a & 0xffffffffL, b1 = b >> 32, b0 = b & 0xffffffffL;
+        long t = a1 * b0 + (a0 * b0 >>> 32);
+        return a1 * b1 + (t >> 32) + ((t & 0xffffffffL) + a0 * b1 >> 32);
+    }
+
+    public static long unsignedMultiplyHigh(long a, long b) { return multiplyHigh(a, b) + (a >> 63 & b) + (b >> 63 & a); }
+    public static int ceilDiv(int a, int b) { int q = a / b; return (a ^ b) >= 0 && q * b != a ? q + 1 : q; }
+    public static long ceilDiv(long a, int b) { return ceilDiv(a, (long) b); }
+    public static long ceilDiv(long a, long b) { long q = a / b; return (a ^ b) >= 0 && q * b != a ? q + 1 : q; }
+    public static int ceilMod(int a, int b) { int m = a % b; return (m ^ b) >= 0 && m != 0 ? m - b : m; }
+    public static int ceilMod(long a, int b) { return (int) ceilMod(a, (long) b); }
+    public static long ceilMod(long a, long b) { long m = a % b; return (m ^ b) >= 0 && m != 0 ? m - b : m; }
+    public static int absExact(int a) { if (a == Integer.MIN_VALUE) throw new ArithmeticException("Overflow to represent absolute value of Integer.MIN_VALUE"); return abs(a); }
+    public static long absExact(long a) { if (a == Long.MIN_VALUE) throw new ArithmeticException("Overflow to represent absolute value of Long.MIN_VALUE"); return abs(a); }
+    public static long clamp(long value, long low, long high) { if (low > high) throw new IllegalArgumentException(low + " > " + high); return min(high, max(value, low)); }
+    public static int clamp(long value, int low, int high) { return (int) clamp(value, (long) low, (long) high); }
+    public static double clamp(double value, double low, double high) { if (!(low < high) && (low != low || high != high || Double.compare(low, high) > 0)) throw new IllegalArgumentException(low + " > " + high); return min(high, max(value, low)); }
+    public static float clamp(float value, float low, float high) { if (!(low < high) && (low != low || high != high || Float.compare(low, high) > 0)) throw new IllegalArgumentException(low + " > " + high); return min(high, max(value, low)); }
+    public static double nextDown(double a) { return -nextUp(-a); }
+    public static float nextDown(float a) { return -nextUp(-a); }
 }

@@ -87,9 +87,54 @@ public class Random implements java.io.Serializable {
         return a * scale;
     }
 
-    public java.util.stream.IntStream ints(long count, int start, int end) {
-        int[] out = new int[(int) count];
-        for (int i = 0; i < out.length; i++) out[i] = nextInt(start, end);
-        return java.util.stream.IntStream.of(out);
+    private <T> java.util.Iterator<T> petrelMany(long count, java.util.function.Supplier<T> make) {
+        if (count < 0) throw new IllegalArgumentException("size must be non-negative");
+        return new java.util.Iterator<T>() {
+            private long left = count;
+            public boolean hasNext() { return left > 0; }
+            public T next() { left--; return make.get(); }
+        };
     }
+
+    private static void petrelRange(boolean fine) { if (!fine) throw new IllegalArgumentException("bound must be greater than origin"); }
+
+    private int petrelBetween(int start, int end) {
+        int r = nextInt(), n = end - start, m = n - 1;
+        if ((n & m) == 0) return (r & m) + start;
+        if (n > 0) {
+            for (int u = r >>> 1; u + m - (r = u % n) < 0; u = nextInt() >>> 1) { }
+            return r + start;
+        }
+        while (r < start || r >= end) r = nextInt();
+        return r;
+    }
+
+    private long petrelBetween(long start, long end) {
+        long r = nextLong(), n = end - start, m = n - 1;
+        if ((n & m) == 0) return (r & m) + start;
+        if (n > 0) {
+            for (long u = r >>> 1; u + m - (r = u % n) < 0; u = nextLong() >>> 1) { }
+            return r + start;
+        }
+        while (r < start || r >= end) r = nextLong();
+        return r;
+    }
+
+    private double petrelBetween(double start, double end) {
+        double r = nextDouble() * (end - start) + start;
+        return r >= end ? Math.nextDown(end) : r;
+    }
+
+    public java.util.stream.IntStream ints(long count) { return java.util.stream.IntStream.petrelOf(petrelMany(count, () -> nextInt())); }
+    public java.util.stream.IntStream ints() { return ints(Long.MAX_VALUE); }
+    public java.util.stream.IntStream ints(long count, int start, int end) { petrelRange(start < end); return java.util.stream.IntStream.petrelOf(petrelMany(count, () -> petrelBetween(start, end))); }
+    public java.util.stream.IntStream ints(int start, int end) { return ints(Long.MAX_VALUE, start, end); }
+    public java.util.stream.LongStream longs(long count) { return java.util.stream.LongStream.petrelOf(petrelMany(count, () -> nextLong())); }
+    public java.util.stream.LongStream longs() { return longs(Long.MAX_VALUE); }
+    public java.util.stream.LongStream longs(long count, long start, long end) { petrelRange(start < end); return java.util.stream.LongStream.petrelOf(petrelMany(count, () -> petrelBetween(start, end))); }
+    public java.util.stream.LongStream longs(long start, long end) { return longs(Long.MAX_VALUE, start, end); }
+    public java.util.stream.DoubleStream doubles(long count) { return java.util.stream.DoubleStream.petrelOf(petrelMany(count, () -> nextDouble())); }
+    public java.util.stream.DoubleStream doubles() { return doubles(Long.MAX_VALUE); }
+    public java.util.stream.DoubleStream doubles(long count, double start, double end) { petrelRange(start < end); return java.util.stream.DoubleStream.petrelOf(petrelMany(count, () -> petrelBetween(start, end))); }
+    public java.util.stream.DoubleStream doubles(double start, double end) { return doubles(Long.MAX_VALUE, start, end); }
 }

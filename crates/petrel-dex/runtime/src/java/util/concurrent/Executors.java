@@ -50,4 +50,30 @@ public class Executors {
     }
 
     public static Callable<Object> callable(Runnable task) { return callable(task, null); }
+    public static ExecutorService newWorkStealingPool(int count) { return newFixedThreadPool(count); }
+    public static ThreadFactory privilegedThreadFactory() { return defaultThreadFactory(); }
+    public static <T> Callable<T> privilegedCallable(Callable<T> task) { return java.util.Objects.requireNonNull(task); }
+
+    private static class Plain extends AbstractExecutorService {
+        final ExecutorService on;
+        Plain(ExecutorService on) { this.on = java.util.Objects.requireNonNull(on); }
+        public void execute(Runnable task) { on.execute(task); }
+        public void shutdown() { on.shutdown(); }
+        public java.util.List<Runnable> shutdownNow() { return on.shutdownNow(); }
+        public boolean isShutdown() { return on.isShutdown(); }
+        public boolean isTerminated() { return on.isTerminated(); }
+        public boolean awaitTermination(long time, TimeUnit unit) throws InterruptedException { return on.awaitTermination(time, unit); }
+    }
+
+    private static final class PlainScheduled extends Plain implements ScheduledExecutorService {
+        private final ScheduledExecutorService on;
+        PlainScheduled(ScheduledExecutorService on) { super(on); this.on = on; }
+        public ScheduledFuture<?> schedule(Runnable task, long wait, TimeUnit unit) { return on.schedule(task, wait, unit); }
+        public <V> ScheduledFuture<V> schedule(Callable<V> task, long wait, TimeUnit unit) { return on.schedule(task, wait, unit); }
+        public ScheduledFuture<?> scheduleAtFixedRate(Runnable task, long wait, long every, TimeUnit unit) { return on.scheduleAtFixedRate(task, wait, every, unit); }
+        public ScheduledFuture<?> scheduleWithFixedDelay(Runnable task, long wait, long every, TimeUnit unit) { return on.scheduleWithFixedDelay(task, wait, every, unit); }
+    }
+
+    public static ExecutorService unconfigurableExecutorService(ExecutorService on) { return new Plain(on); }
+    public static ScheduledExecutorService unconfigurableScheduledExecutorService(ScheduledExecutorService on) { return new PlainScheduled(on); }
 }

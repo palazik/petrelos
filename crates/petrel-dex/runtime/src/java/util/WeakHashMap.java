@@ -80,4 +80,6 @@ public class WeakHashMap<K, V> extends AbstractMap<K, V> {
             }
         };
     }
+    public WeakHashMap(int size, float load) { this(); }
+    public WeakHashMap(Map<? extends K, ? extends V> other) { this(); putAll(other); }
 }

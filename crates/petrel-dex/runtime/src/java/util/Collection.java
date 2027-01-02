@@ -40,4 +40,5 @@ public interface Collection<E> extends Iterable<E> {
     default Stream<E> parallelStream() {
         return stream();
     }
+    default <T> T[] toArray(java.util.function.IntFunction<T[]> make) { return toArray(make.apply(0)); }
 }

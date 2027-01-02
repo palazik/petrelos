@@ -50,4 +50,14 @@ public final class Short extends Number implements Comparable<Short> {
     public static short reverseBytes(short value) {
         return (short) (value << 8 | value >>> 8 & 0xff);
     }
+    public static Short valueOf(String text, int radix) { return valueOf(parseShort(text, radix)); }
+
+    public static Short decode(String text) {
+        int value = Integer.decode(text);
+        if (value < MIN_VALUE || value > MAX_VALUE) throw new NumberFormatException("Value " + value + " out of range from input " + text);
+        return (short) value;
+    }
+
+    @Deprecated public Short(String text) { this(parseShort(text, 10)); }
+    public static int compareUnsigned(short a, short b) { return (a & 0xffff) - (b & 0xffff); }
 }

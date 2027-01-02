@@ -51,4 +51,18 @@ public class AtomicReferenceFieldUpdater<T, V> {
         set(object, next);
         return old;
     }
+    public final V getAndUpdate(T object, java.util.function.UnaryOperator<V> change) {
+        V old;
+        do { old = get(object); } while (!compareAndSet(object, old, change.apply(old)));
+        return old;
+    }
+
+    public final V updateAndGet(T object, java.util.function.UnaryOperator<V> change) {
+        V old, next;
+        do { next = change.apply(old = get(object)); } while (!compareAndSet(object, old, next));
+        return next;
+    }
+
+    public final V getAndAccumulate(T object, V by, java.util.function.BinaryOperator<V> join) { return getAndUpdate(object, old -> join.apply(old, by)); }
+    public final V accumulateAndGet(T object, V by, java.util.function.BinaryOperator<V> join) { return updateAndGet(object, old -> join.apply(old, by)); }
 }

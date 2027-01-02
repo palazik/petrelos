@@ -121,4 +121,40 @@ public class BitSet implements Cloneable, java.io.Serializable {
         for (int i = nextSetBit(0); i >= 0; i = nextSetBit(i + 1)) out.add(String.valueOf(i));
         return out.toString();
     }
+    public static BitSet valueOf(java.nio.LongBuffer from) {
+        java.nio.LongBuffer part = from.slice();
+        long[] all = new long[part.remaining()];
+        part.get(all);
+        return valueOf(all);
+    }
+
+    public static BitSet valueOf(java.nio.ByteBuffer from) {
+        java.nio.ByteBuffer part = from.slice();
+        byte[] all = new byte[part.remaining()];
+        part.get(all);
+        return valueOf(all);
+    }
+
+    public BitSet get(int start, int end) {
+        if (start < 0 || end < start) throw new IndexOutOfBoundsException("fromIndex: " + start + " > toIndex: " + end);
+        BitSet out = new BitSet();
+        for (int i = nextSetBit(start); i >= 0 && i < end; i = nextSetBit(i + 1)) out.set(i - start);
+        return out;
+    }
+
+    public int previousSetBit(int from) {
+        for (int i = Math.min(from, size() - 1); i >= 0; i--) if (get(i)) return i;
+        return -1;
+    }
+
+    public int previousClearBit(int from) {
+        for (int i = from; i >= 0; i--) if (!get(i)) return i;
+        return -1;
+    }
+
+    public java.util.stream.IntStream stream() {
+        int[] out = new int[cardinality()];
+        for (int i = nextSetBit(0), n = 0; i >= 0; i = nextSetBit(i + 1)) out[n++] = i;
+        return java.util.stream.IntStream.of(out);
+    }
 }

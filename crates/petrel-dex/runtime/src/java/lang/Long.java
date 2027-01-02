@@ -202,4 +202,13 @@ public final class Long extends Number implements Comparable<Long> {
     }
 
     public static long remainderUnsigned(long a, long by) { return a - divideUnsigned(a, by) * by; }
+    public static long parseLong(CharSequence text, int from, int to, int radix) {
+        java.util.Objects.checkFromToIndex(from, to, text.length());
+        return parseLong(text.subSequence(from, to).toString(), radix);
+    }
+
+    public static long parseUnsignedLong(CharSequence text, int from, int to, int radix) {
+        java.util.Objects.checkFromToIndex(from, to, text.length());
+        return parseUnsignedLong(text.subSequence(from, to).toString(), radix);
+    }
 }

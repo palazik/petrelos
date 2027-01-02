@@ -2,7 +2,8 @@
 package java.util;
 
 public class StringTokenizer implements Enumeration<Object> {
-    private final String text, marks;
+    private final String text;
+    private String marks;
     private final boolean withMarks;
     private int at;
 
@@ -41,6 +42,11 @@ public class StringTokenizer implements Enumeration<Object> {
         return text.substring(start, at);
     }
 
+    public String nextToken(String marks) {
+        this.marks = marks;
+        return nextToken();
+    }
+
     public boolean hasMoreElements() { return hasMoreTokens(); }
     public Object nextElement() { return nextToken(); }
 
@@ -53,4 +59,5 @@ public class StringTokenizer implements Enumeration<Object> {
         at = before;
         return count;
     }
+
 }

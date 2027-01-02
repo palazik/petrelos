@@ -1,0 +1,98 @@
+2loaj-1LATIN/BASIC_LATIN 1loaj-1LATIN/LATIN_1_SUPPLEMENT 5loaji-1HAN/CJK_UNIFIED_IDEOGRAPHS 3loaj-1LATIN/LATIN_EXTENDED_B 4loaj-1LATIN/SPACING_MODIFIER_LETTERS 9oj3ARABIC/ARABIC 10aj-1LATIN/NUMBER_FORMS 11-1COMMON/LATIN_1_SUPPLEMENT 12-1COMMON/BASIC_LATIN 23j-1COMMON/BASIC_LATIN 26j-1COMMON/BASIC_LATIN 29-1COMMON/LATIN_1_SUPPLEMENT 26j-1COMMON/CURRENCY_SYMBOLS 25-1COMMON/BASIC_LATIN 27-1COMMON/BASIC_LATIN 28-1COMMON/LATIN_1_SUPPLEMENT 6j-1INHERITED/COMBINING_DIACRITICAL_MARKS 12-1COMMON/LATIN_1_SUPPLEMENT 18-1UNKNOWN/PRIVATE_USE_AREA 28-1COMMON/EMOTICONS 9oj1COMMON/MATHEMATICAL_ALPHANUMERIC_SYMBOLS 
+NFD 41 309 438 306 67 61 fb01 2460 1100 1161 3a9
+NFC 1ea2 439 67 61 fb01 2460 ac00 3a9
+NFKD 41 309 438 306 67 61 66 69 31 1100 1161 3a9
+NFKC 1ea2 439 67 61 66 69 31 ac00 3a9
+Zołc Arger caj true
+\p{Lu} a# #ж #ω 中٣5$€.,-_«🙂
+\p{IsCyrillic} aB ## Ωω 中٣5$€.,-_«🙂
+\p{IsAlphabetic} ## ## ## #٣5$€.,-_«🙂
+\p{L} ## ## ## #٣5$€.,-_«🙂
+\p{Nd} aB Дж Ωω 中##$€.,-_«🙂
+\p{Sc} aB Дж Ωω 中٣5##.,-_«🙂
+\p{InGreek} aB Дж ## 中٣5$€.,-_«🙂
+\p{Punct} aB Дж Ωω 中٣5#€####«🙂
+\P{L} aB#Дж#Ωω#中##########
+\p{P} aB Дж Ωω 中٣5$€#####🙂
+\p{javaLowerCase} #B Д# Ω# 中٣5$€.,-_«🙂
+\p{script=Han} aB Дж Ωω #٣5$€.,-_«🙂
+[\p{L}&&[^\p{IsLatin}]] aB ## ## #٣5$€.,-_«🙂
+Unknown character property name {Nope}
+windows-1251 61cff088b83f3f3f3f aПр€ё???? true
+windows-1252 613f3f803f3f3f3f3f a??€????? false
+KOI8-R 61f0d23fa33f3f3f3f aПр?ё???? true
+ISO-8859-2 613f3f3f3f3f3f3fb3 a???????ł false
+ISO-8859-15 613f3fa43f3f3f3f3f a??€????? false
+IBM866 618fe03ff13f3f3f3f aПр?ё???? true
+GBK 61a7b1a7e2a7d7d6d0a4b4 aПрё中ご true
+GB18030 61a7b1a7e2a2e3a7d7d6d0a4b48237cf3581309230 aПр€ё中ご가ł true
+Big5 61a4a4 a中 true
+Shift_JIS 61845084823f8476928682b23f3f aПр?ё中ご?? true
+EUC-JP 61c3e6a4b4 a中ご true
+EUC-KR 61acb1ace2a2e6acd7f1e9aab4b0a1a9a9 aПр€ё中ご가ł true
+UTF-16 feff0061041f044020ac04514e2d3054ac000142 aПр€ё中ご가ł true
+UTF-16LE 61001f044004ac2051042d4e543000ac4201 aПр€ё中ご가ł true
+12|0x1f|3.5|true|word||next line|false|last|false
+java.util.InputMismatchException: null
+java.util.NoSuchElementException: null
+[a][b][c][d]
+255
+two 22
+1234567
+[1, 22, 333]
+[x, y, z]
+123456789012345678901234567890
+   42|42   |00042|+42|1,234,567|(5)|ff|FF|10|0xff
+3.142|      2.50|2.50      |1.234568e+04|0.000123450|0x1.0p0|1,234,567.89|(2.6)
+abc|       abc|abc       |ab|ABC|x|false|d01|NL%
+b a a a
+2027-01-02 03:04:05 January Sat 002
+java.util.IllegalFormatConversionException: d != java.lang.String
+java.util.MissingFormatArgumentException: Format specifier '%s'
+java.util.UnknownFormatConversionException: Conversion = 'q'
+java.util.MissingFormatWidthException: %-d
+java.util.IllegalFormatPrecisionException: 2
+java.util.FormatFlagsConversionMismatchException: Conversion = s, Flags = #
++0007 ff 1.10
+two words|two|two|true|ababab
+[a, b, c]
+  a$    b$  a$b$
+one$  two$
+a	bA$
+x-3 abc3 294 2
+x/y STRASSE ας 2 4
+-10 true true 1
+[ab:12@0, cd:@5]
+a<2>b<44>
+a$b22
+xnull1-12 false
+java.lang.IllegalStateException: No match found
+java.lang.IndexOutOfBoundsException: No group 2
+java.lang.IllegalArgumentException: No group with name <nope>
+java.util.regex.PatternSyntaxException: Unclosed character class near index 0
+[
+^
+[22]
+[a1]
+[a, b, c]
+a[bbb]c[bb]
+true a$b x_y
+3 2 5 false
+Cliff has 12,345 birds, 1.24 null
+many 5
+it's {0} 1
+[left, right]
+(1,234.50) 12.345E3 26% $3.00
+1234.5 50% -$3.50
+one
+[a, A, á, b, B]
+0 2 3 4 7 8 13 14 
+2009-02-13T23:31:30.123+0000 Friday 1798902240000
+53 2026 53 31 January
+28/1 3/1 34
+01FF10 0a:0b [10, -1]
+3a+bfalse
+4294967295 -1 ffffffffffffffff 1 1844674407370955161 12 -2147483648 -73
+java.lang.NumberFormatException: For input string: "12x"
+java.lang.NumberFormatException: For input string: "x.5"
+1.0E10 1.0E-5 100.0 1.0E7 0x1.999999999999ap-4 1.5 0.3 4.9E-324

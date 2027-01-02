@@ -91,4 +91,89 @@ public class LongBuffer extends Buffer implements Comparable<LongBuffer> {
         }
         return remaining() - other.remaining();
     }
+    public LongBuffer position(int place) {
+        super.position(place);
+        return this;
+    }
+
+    public LongBuffer limit(int place) {
+        super.limit(place);
+        return this;
+    }
+
+    public LongBuffer mark() {
+        super.mark();
+        return this;
+    }
+
+    public LongBuffer reset() {
+        super.reset();
+        return this;
+    }
+
+    public LongBuffer clear() {
+        super.clear();
+        return this;
+    }
+
+    public LongBuffer flip() {
+        super.flip();
+        return this;
+    }
+
+    public LongBuffer rewind() {
+        super.rewind();
+        return this;
+    }
+
+    public LongBuffer slice(int from, int length) {
+        java.util.Objects.checkFromIndexSize(from, length, limit);
+        return new LongBuffer(items, bytes, start + from * (bytes == null ? 1 : 8), length);
+    }
+
+    public LongBuffer get(int index, long[] out) { return get(index, out, 0, out.length); }
+    public LongBuffer put(int index, long[] in) { return put(index, in, 0, in.length); }
+
+    public LongBuffer get(int index, long[] out, int from, int length) {
+        java.util.Objects.checkFromIndexSize(index, length, limit);
+        duplicate().limit(limit).position(index).get(out, from, length);
+        return this;
+    }
+
+    public LongBuffer put(int index, long[] in, int from, int length) {
+        java.util.Objects.checkFromIndexSize(index, length, limit);
+        duplicate().limit(limit).position(index).put(in, from, length);
+        return this;
+    }
+
+    public LongBuffer put(int index, LongBuffer in, int from, int length) {
+        java.util.Objects.checkFromIndexSize(index, length, limit);
+        duplicate().limit(limit).position(index).put(in.slice(from, length));
+        return this;
+    }
+
+    public int mismatch(LongBuffer other) {
+        int count = Math.min(remaining(), other.remaining());
+        for (int i = 0; i < count; i++) if (Long.compare(get(position + i), other.get(other.position + i)) != 0) return i;
+        return remaining() == other.remaining() ? -1 : count;
+    }
+
+    public boolean equals(Object other) { return other instanceof LongBuffer && remaining() == ((LongBuffer) other).remaining() && compareTo((LongBuffer) other) == 0; }
+
+    public int hashCode() {
+        int hash = 1;
+        for (int i = limit - 1; i >= position; i--) hash = 31 * hash + (int) get(i);
+        return hash;
+    }
+
+    public String toString() { return (bytes == null ? "java.nio.HeapLongBuffer" : "java.nio.ByteBufferAsLongBuffer" + (bytes.order() == ByteOrder.LITTLE_ENDIAN ? "L" : "B")) + "[pos=" + position + " lim=" + limit + " cap=" + capacity + "]"; }
+
+    public ByteOrder order() { return bytes == null ? ByteOrder.nativeOrder() : bytes.order(); }
+
+    public LongBuffer compact() {
+        int count = remaining();
+        for (int i = 0; i < count; i++) write(i, read(position + i));
+        clear();
+        return position(count);
+    }
 }

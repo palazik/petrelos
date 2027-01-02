@@ -76,6 +76,8 @@ public class LinkedBlockingDeque<E> extends AbstractQueue<E> implements Blocking
     public void putLast(E item) throws InterruptedException { put(item); }
     public void putFirst(E item) throws InterruptedException { give(item, true, Long.MAX_VALUE); }
     public boolean offer(E item, long time, TimeUnit unit) throws InterruptedException { return give(item, false, unit.petrelEnd(time)); }
+    public boolean offerLast(E item, long time, TimeUnit unit) throws InterruptedException { return offer(item, time, unit); }
+    public boolean offerFirst(E item, long time, TimeUnit unit) throws InterruptedException { return give(item, true, unit.petrelEnd(time)); }
     public E poll() { return get(true); }
     public E pollFirst() { return get(true); }
     public E pollLast() { return get(false); }
@@ -104,8 +106,35 @@ public class LinkedBlockingDeque<E> extends AbstractQueue<E> implements Blocking
 
     public int size() { return all.size(); }
     public int remainingCapacity() { return most - all.size(); }
-    public Iterator<E> iterator() { return new LinkedList<>(all).iterator(); }
-    public Iterator<E> descendingIterator() { return new LinkedList<>(all).descendingIterator(); }
+
+    /** Goes through what was there at the start, and removes from what is there now. */
+    private Iterator<E> walk(Iterator<E> copy) {
+        return new Iterator<E>() {
+            private E last;
+            public boolean hasNext() { return copy.hasNext(); }
+            public E next() { return last = copy.next(); }
+
+            public void remove() {
+                if (last == null) throw new IllegalStateException();
+                LinkedBlockingDeque.this.removeIf(item -> item == last);
+                last = null;
+            }
+        };
+    }
+
+    public synchronized boolean removeIf(java.util.function.Predicate<? super E> test) {
+        boolean found = all.removeIf(test);
+        if (found) notifyAll();
+        return found;
+    }
+
+    public synchronized void clear() {
+        all.clear();
+        notifyAll();
+    }
+
+    public synchronized Iterator<E> iterator() { return walk(new LinkedList<>(all).iterator()); }
+    public synchronized Iterator<E> descendingIterator() { return walk(new LinkedList<>(all).descendingIterator()); }
     public int drainTo(Collection<? super E> out) { return drainTo(out, Integer.MAX_VALUE); }
 
     public synchronized int drainTo(Collection<? super E> out, int most) {

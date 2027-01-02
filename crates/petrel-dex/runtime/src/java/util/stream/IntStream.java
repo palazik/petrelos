@@ -24,20 +24,22 @@ import java.util.function.IntToDoubleFunction;
 
 /** A stream of numbers. They are boxed on the way. */
 public interface IntStream extends BaseStream<Integer, IntStream> {
-    static IntStream petrelOf(Iterator<Integer> all) {
+    static IntStream petrelOf(Iterator<Integer> all) { return petrelOn(null, all); }
+
+    static IntStream petrelOn(BaseStream<?, ?> from, Iterator<Integer> all) {
         PrimitiveIterator.OfInt walk = new PrimitiveIterator.OfInt() {
             public boolean hasNext() { return all.hasNext(); }
             public int nextInt() { return all.next(); }
             public Integer next() { return all.next(); }
         };
-        return () -> walk;
+        return new Pipe.Ints(from, walk);
     }
 
     PrimitiveIterator.OfInt iterator();
     default Spliterator.OfInt spliterator() { return Spliterators.spliteratorUnknownSize(iterator(), 0); }
     default IntStream sequential() { return this; }
     default IntStream parallel() { return this; }
-    default IntStream flatMap(IntFunction<? extends IntStream> change) { return petrelOf(Steps.<Integer, Integer>flat(iterator(), item -> change.apply(item).iterator())); }
+    default IntStream flatMap(IntFunction<? extends IntStream> change) { return petrelOn(this, Steps.<Integer, Integer>flat(iterator(), item -> change.apply(item))); }
 
     default <R> R collect(Supplier<R> make, ObjIntConsumer<R> add, BiConsumer<R, R> join) {
         R out = make.get();
@@ -66,7 +68,7 @@ public interface IntStream extends BaseStream<Integer, IntStream> {
     static IntStream concat(IntStream a, IntStream b) { return petrelOf(Steps.<Integer>join(a.iterator(), b.iterator())); }
     static IntStream generate(IntSupplier make) { return petrelOf(Stream.<Integer>generate(() -> make.getAsInt()).iterator()); }
     static IntStream iterate(int first, IntUnaryOperator change) { return petrelOf(Stream.<Integer>iterate(first, item -> change.applyAsInt(item)).iterator()); }
-    static IntStream rangeClosed(int start, int last) { return range(start, last + 1); }
+    static IntStream rangeClosed(int start, int last) { return start > last ? empty() : LongStream.range(start, last + 1L).mapToInt(item -> (int) item); }
 
     static IntStream range(int start, int end) {
         return petrelOf(new Iterator<Integer>() {
@@ -78,22 +80,25 @@ public interface IntStream extends BaseStream<Integer, IntStream> {
     }
 
 
-    default IntStream filter(IntPredicate test) { return petrelOf(Steps.filter(iterator(), item -> test.test(item))); }
-    default IntStream map(IntUnaryOperator change) { return petrelOf(Steps.<Integer, Integer>map(iterator(), item -> change.applyAsInt(item))); }
-    default <U> Stream<U> mapToObj(IntFunction<? extends U> change) { return Stream.petrelOf(Steps.<Integer, U>map(iterator(), item -> change.apply(item))); }
-    default LongStream mapToLong(IntToLongFunction change) { return LongStream.petrelOf(Steps.<Integer, Long>map(iterator(), item -> change.applyAsLong(item))); }
-    default DoubleStream mapToDouble(IntToDoubleFunction change) { return DoubleStream.petrelOf(Steps.<Integer, Double>map(iterator(), item -> change.applyAsDouble(item))); }
+    default IntStream filter(IntPredicate test) { return petrelOn(this, Steps.filter(iterator(), item -> test.test(item))); }
+    default IntStream map(IntUnaryOperator change) { return petrelOn(this, Steps.<Integer, Integer>map(iterator(), item -> change.applyAsInt(item))); }
+    default <U> Stream<U> mapToObj(IntFunction<? extends U> change) { return Stream.petrelOn(this, Steps.<Integer, U>map(iterator(), item -> change.apply(item))); }
+    default LongStream mapToLong(IntToLongFunction change) { return LongStream.petrelOn(this, Steps.<Integer, Long>map(iterator(), item -> change.applyAsLong(item))); }
+    default DoubleStream mapToDouble(IntToDoubleFunction change) { return DoubleStream.petrelOn(this, Steps.<Integer, Double>map(iterator(), item -> change.applyAsDouble(item))); }
     default LongStream asLongStream() { return mapToLong(item -> item); }
     default DoubleStream asDoubleStream() { return mapToDouble(item -> item); }
-    default IntStream limit(long count) { return petrelOf(Steps.limit(iterator(), count)); }
-    default IntStream skip(long count) { return petrelOf(Steps.skip(iterator(), count)); }
-    default Stream<Integer> boxed() { return Stream.petrelOf(iterator()); }
-    default IntStream distinct() { return petrelOf(boxed().distinct().iterator()); }
+    default IntStream limit(long count) { return petrelOn(this, Steps.limit(iterator(), count)); }
+    default IntStream skip(long count) { return petrelOn(this, Steps.skip(iterator(), count)); }
+    default Stream<Integer> boxed() { return Stream.petrelOn(this, iterator()); }
+    default IntStream distinct() { return petrelOn(this, boxed().distinct().iterator()); }
 
     default IntStream sorted() {
-        int[] all = toArray();
-        Arrays.sort(all);
-        return of(all);
+        Iterator<Integer> from = iterator();
+        return petrelOn(this, Steps.later(() -> {
+            int[] all = petrelOf(from).toArray();
+            Arrays.sort(all);
+            return of(all).iterator();
+        }));
     }
 
     default IntStream peek(IntConsumer action) {
@@ -149,5 +154,36 @@ public interface IntStream extends BaseStream<Integer, IntStream> {
     default OptionalInt findFirst() {
         Iterator<Integer> all = iterator();
         return all.hasNext() ? OptionalInt.of(all.next()) : OptionalInt.empty();
+    }
+    interface Builder extends java.util.function.IntConsumer {
+        void accept(int item);
+        IntStream build();
+
+        default Builder add(int item) {
+            accept(item);
+            return this;
+        }
+    }
+
+    @FunctionalInterface interface IntMapMultiConsumer { void accept(int item, java.util.function.IntConsumer to); }
+
+    static Builder builder() {
+        Stream.Builder<Integer> all = Stream.builder();
+        return new Builder() {
+            public void accept(int item) { all.accept(item); }
+            public IntStream build() { return petrelOf(all.build().iterator()); }
+        };
+    }
+
+    static IntStream iterate(int first, java.util.function.IntPredicate goes, java.util.function.IntUnaryOperator change) { return petrelOf(Stream.<Integer>iterate(first, item -> goes.test(item), item -> change.applyAsInt(item)).iterator()); }
+    default IntStream takeWhile(java.util.function.IntPredicate test) { return petrelOn(this, boxed().takeWhile(item -> test.test(item)).iterator()); }
+    default IntStream dropWhile(java.util.function.IntPredicate test) { return petrelOn(this, boxed().dropWhile(item -> test.test(item)).iterator()); }
+
+    default IntStream mapMulti(IntMapMultiConsumer change) {
+        return flatMap(item -> {
+            Builder all = builder();
+            change.accept(item, all);
+            return all.build();
+        });
     }
 }

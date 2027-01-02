@@ -36,4 +36,12 @@ public final class StringJoiner {
     public String toString() {
         return text == null ? empty : text + after;
     }
+    public StringJoiner merge(StringJoiner other) {
+        if (other.petrelEmpty()) return this;
+        String all = other.toString();
+        return add(all.substring(other.petrelBefore(), all.length() - other.petrelAfter()));
+    }
+    private boolean petrelEmpty() { return text == null; }
+    private int petrelBefore() { return before.length(); }
+    private int petrelAfter() { return after.length(); }
 }

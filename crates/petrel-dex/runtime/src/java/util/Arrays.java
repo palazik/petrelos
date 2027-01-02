@@ -786,4 +786,38 @@ public class Arrays {
         for (int i = 0; i < items.length; i++) out.append(i > 0 ? ", " : "").append(items[i]);
         return out.append(']').toString();
     }
+    public static void parallelSort(byte[] all) { sort(all); }
+    public static void parallelSort(byte[] all, int from, int to) { sort(all, from, to); }
+    public static void parallelSort(char[] all) { sort(all); }
+    public static void parallelSort(char[] all, int from, int to) { sort(all, from, to); }
+    public static void parallelSort(short[] all) { sort(all); }
+    public static void parallelSort(short[] all, int from, int to) { sort(all, from, to); }
+    public static void parallelSort(int[] all) { sort(all); }
+    public static void parallelSort(int[] all, int from, int to) { sort(all, from, to); }
+    public static void parallelSort(long[] all) { sort(all); }
+    public static void parallelSort(long[] all, int from, int to) { sort(all, from, to); }
+    public static void parallelSort(float[] all) { sort(all); }
+    public static void parallelSort(float[] all, int from, int to) { sort(all, from, to); }
+    public static void parallelSort(double[] all) { sort(all); }
+    public static void parallelSort(double[] all, int from, int to) { sort(all, from, to); }
+    public static <T extends Comparable<? super T>> void parallelSort(T[] all) { sort(all); }
+    public static <T extends Comparable<? super T>> void parallelSort(T[] all, int from, int to) { sort(all, from, to); }
+    public static <T> void parallelSort(T[] all, Comparator<? super T> order) { sort(all, order); }
+    public static <T> void parallelSort(T[] all, int from, int to, Comparator<? super T> order) { sort(all, from, to, order); }
+    public static <T> void parallelPrefix(T[] all, java.util.function.BinaryOperator<T> f) { parallelPrefix(all, 0, all.length, f); }
+    public static <T> void parallelPrefix(T[] all, int from, int to, java.util.function.BinaryOperator<T> f) { Objects.requireNonNull(f); Objects.checkFromToIndex(from, to, all.length); for (int i = from + 1; i < to; i++) all[i] = f.apply(all[i - 1], all[i]); }
+    public static void parallelPrefix(int[] all, java.util.function.IntBinaryOperator f) { parallelPrefix(all, 0, all.length, f); }
+    public static void parallelPrefix(int[] all, int from, int to, java.util.function.IntBinaryOperator f) { Objects.requireNonNull(f); Objects.checkFromToIndex(from, to, all.length); for (int i = from + 1; i < to; i++) all[i] = f.applyAsInt(all[i - 1], all[i]); }
+    public static void parallelPrefix(long[] all, java.util.function.LongBinaryOperator f) { parallelPrefix(all, 0, all.length, f); }
+    public static void parallelPrefix(long[] all, int from, int to, java.util.function.LongBinaryOperator f) { Objects.requireNonNull(f); Objects.checkFromToIndex(from, to, all.length); for (int i = from + 1; i < to; i++) all[i] = f.applyAsLong(all[i - 1], all[i]); }
+    public static void parallelPrefix(double[] all, java.util.function.DoubleBinaryOperator f) { parallelPrefix(all, 0, all.length, f); }
+    public static void parallelPrefix(double[] all, int from, int to, java.util.function.DoubleBinaryOperator f) { Objects.requireNonNull(f); Objects.checkFromToIndex(from, to, all.length); for (int i = from + 1; i < to; i++) all[i] = f.applyAsDouble(all[i - 1], all[i]); }
+    public static <T> Spliterator<T> spliterator(T[] all) { return Spliterators.spliterator(all, Spliterator.ORDERED | Spliterator.IMMUTABLE); }
+    public static <T> Spliterator<T> spliterator(T[] all, int from, int to) { return Spliterators.spliterator(all, from, to, Spliterator.ORDERED | Spliterator.IMMUTABLE); }
+    public static Spliterator.OfInt spliterator(int[] all) { return spliterator(all, 0, all.length); }
+    public static Spliterator.OfInt spliterator(int[] all, int from, int to) { return Spliterators.spliterator(all, from, to, Spliterator.ORDERED | Spliterator.IMMUTABLE); }
+    public static Spliterator.OfLong spliterator(long[] all) { return spliterator(all, 0, all.length); }
+    public static Spliterator.OfLong spliterator(long[] all, int from, int to) { return Spliterators.spliterator(all, from, to, Spliterator.ORDERED | Spliterator.IMMUTABLE); }
+    public static Spliterator.OfDouble spliterator(double[] all) { return spliterator(all, 0, all.length); }
+    public static Spliterator.OfDouble spliterator(double[] all, int from, int to) { return Spliterators.spliterator(all, from, to, Spliterator.ORDERED | Spliterator.IMMUTABLE); }
 }

@@ -91,4 +91,89 @@ public class FloatBuffer extends Buffer implements Comparable<FloatBuffer> {
         }
         return remaining() - other.remaining();
     }
+    public FloatBuffer position(int place) {
+        super.position(place);
+        return this;
+    }
+
+    public FloatBuffer limit(int place) {
+        super.limit(place);
+        return this;
+    }
+
+    public FloatBuffer mark() {
+        super.mark();
+        return this;
+    }
+
+    public FloatBuffer reset() {
+        super.reset();
+        return this;
+    }
+
+    public FloatBuffer clear() {
+        super.clear();
+        return this;
+    }
+
+    public FloatBuffer flip() {
+        super.flip();
+        return this;
+    }
+
+    public FloatBuffer rewind() {
+        super.rewind();
+        return this;
+    }
+
+    public FloatBuffer slice(int from, int length) {
+        java.util.Objects.checkFromIndexSize(from, length, limit);
+        return new FloatBuffer(items, bytes, start + from * (bytes == null ? 1 : 4), length);
+    }
+
+    public FloatBuffer get(int index, float[] out) { return get(index, out, 0, out.length); }
+    public FloatBuffer put(int index, float[] in) { return put(index, in, 0, in.length); }
+
+    public FloatBuffer get(int index, float[] out, int from, int length) {
+        java.util.Objects.checkFromIndexSize(index, length, limit);
+        duplicate().limit(limit).position(index).get(out, from, length);
+        return this;
+    }
+
+    public FloatBuffer put(int index, float[] in, int from, int length) {
+        java.util.Objects.checkFromIndexSize(index, length, limit);
+        duplicate().limit(limit).position(index).put(in, from, length);
+        return this;
+    }
+
+    public FloatBuffer put(int index, FloatBuffer in, int from, int length) {
+        java.util.Objects.checkFromIndexSize(index, length, limit);
+        duplicate().limit(limit).position(index).put(in.slice(from, length));
+        return this;
+    }
+
+    public int mismatch(FloatBuffer other) {
+        int count = Math.min(remaining(), other.remaining());
+        for (int i = 0; i < count; i++) if (Float.compare(get(position + i), other.get(other.position + i)) != 0) return i;
+        return remaining() == other.remaining() ? -1 : count;
+    }
+
+    public boolean equals(Object other) { return other instanceof FloatBuffer && remaining() == ((FloatBuffer) other).remaining() && compareTo((FloatBuffer) other) == 0; }
+
+    public int hashCode() {
+        int hash = 1;
+        for (int i = limit - 1; i >= position; i--) hash = 31 * hash + (int) get(i);
+        return hash;
+    }
+
+    public String toString() { return (bytes == null ? "java.nio.HeapFloatBuffer" : "java.nio.ByteBufferAsFloatBuffer" + (bytes.order() == ByteOrder.LITTLE_ENDIAN ? "L" : "B")) + "[pos=" + position + " lim=" + limit + " cap=" + capacity + "]"; }
+
+    public ByteOrder order() { return bytes == null ? ByteOrder.nativeOrder() : bytes.order(); }
+
+    public FloatBuffer compact() {
+        int count = remaining();
+        for (int i = 0; i < count; i++) write(i, read(position + i));
+        clear();
+        return position(count);
+    }
 }

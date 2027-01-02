@@ -43,4 +43,28 @@ public class AtomicLongArray {
     public final long decrementAndGet(int index) { return addAndGet(index, -1); }
 
     public String toString() { return java.util.Arrays.toString(items); }
+    public final boolean weakCompareAndSet(int index, long expected, long next) { return compareAndSet(index, expected, next); }
+    public final boolean weakCompareAndSetPlain(int index, long expected, long next) { return compareAndSet(index, expected, next); }
+    public final boolean weakCompareAndSetVolatile(int index, long expected, long next) { return compareAndSet(index, expected, next); }
+    public final boolean weakCompareAndSetAcquire(int index, long expected, long next) { return compareAndSet(index, expected, next); }
+    public final boolean weakCompareAndSetRelease(int index, long expected, long next) { return compareAndSet(index, expected, next); }
+    public final long getPlain(int index) { return get(index); }
+    public final long getOpaque(int index) { return get(index); }
+    public final long getAcquire(int index) { return get(index); }
+    public final void setPlain(int index, long next) { set(index, next); }
+    public final void setOpaque(int index, long next) { set(index, next); }
+    public final void setRelease(int index, long next) { set(index, next); }
+
+    public final synchronized long compareAndExchange(int index, long expected, long next) {
+        long old = get(index);
+        if (old == expected) set(index, next);
+        return old;
+    }
+
+    public final long compareAndExchangeAcquire(int index, long expected, long next) { return compareAndExchange(index, expected, next); }
+    public final long compareAndExchangeRelease(int index, long expected, long next) { return compareAndExchange(index, expected, next); }
+    public final synchronized long getAndUpdate(int index, java.util.function.LongUnaryOperator change) { return getAndSet(index, change.applyAsLong(get(index))); }
+    public final synchronized long updateAndGet(int index, java.util.function.LongUnaryOperator change) { set(index, change.applyAsLong(get(index))); return get(index); }
+    public final synchronized long getAndAccumulate(int index, long by, java.util.function.LongBinaryOperator join) { return getAndSet(index, join.applyAsLong(get(index), by)); }
+    public final synchronized long accumulateAndGet(int index, long by, java.util.function.LongBinaryOperator join) { set(index, join.applyAsLong(get(index), by)); return get(index); }
 }

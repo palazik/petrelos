@@ -46,4 +46,14 @@ public final class Byte extends Number implements Comparable<Byte> {
         if (value != (byte) value) throw new NumberFormatException("Value out of range: " + text);
         return (byte) value;
     }
+    public static Byte valueOf(String text, int radix) { return valueOf(parseByte(text, radix)); }
+
+    public static Byte decode(String text) {
+        int value = Integer.decode(text);
+        if (value < MIN_VALUE || value > MAX_VALUE) throw new NumberFormatException("Value " + value + " out of range from input " + text);
+        return (byte) value;
+    }
+
+    @Deprecated public Byte(String text) { this(parseByte(text, 10)); }
+    public static int compareUnsigned(byte a, byte b) { return (a & 255) - (b & 255); }
 }

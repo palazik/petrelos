@@ -160,4 +160,25 @@ public final class Matcher implements MatchResult {
         for (int i = 0; i < most && find(); i++) appendReplacement(out, with);
         return appendTail(out).toString();
     }
+    public boolean hasMatch() { return found; }
+    public boolean hasTransparentBounds() { return false; }
+    public boolean hasAnchoringBounds() { return true; }
+
+    private String replace(java.util.function.Function<MatchResult, String> with, int most) {
+        java.util.Objects.requireNonNull(with);
+        reset();
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < most && find(); i++) appendReplacement(out, with.apply(this));
+        return appendTail(out).toString();
+    }
+
+    public String replaceAll(java.util.function.Function<MatchResult, String> with) { return replace(with, Integer.MAX_VALUE); }
+    public String replaceFirst(java.util.function.Function<MatchResult, String> with) { return replace(with, 1); }
+
+    public java.util.stream.Stream<MatchResult> results() {
+        java.util.ArrayList<MatchResult> all = new java.util.ArrayList<>();
+        reset();
+        while (find()) all.add(toMatchResult());
+        return all.stream();
+    }
 }

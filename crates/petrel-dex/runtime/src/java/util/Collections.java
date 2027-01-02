@@ -5,7 +5,7 @@ public class Collections {
     private Collections() {}
 
     /** Collections that refuse every change. */
-    private static class Fixed<E> extends AbstractCollection<E> {
+    static class Fixed<E> extends AbstractCollection<E> {
         final Collection<? extends E> all;
 
         Fixed(Collection<? extends E> all) {
@@ -26,7 +26,7 @@ public class Collections {
         };
     }
 
-    private static class FixedSet<E> extends Fixed<E> implements Set<E> {
+    static class FixedSet<E> extends Fixed<E> implements Set<E> {
         FixedSet(Collection<? extends E> all) {
             super(all);
         }
@@ -50,7 +50,7 @@ public class Collections {
         public void sort(Comparator<? super E> order) { throw new UnsupportedOperationException(); }
     }
 
-    private static class FixedMap<K, V> extends AbstractMap<K, V> {
+    static class FixedMap<K, V> extends AbstractMap<K, V> {
         final Map<? extends K, ? extends V> all;
 
         FixedMap(Map<? extends K, ? extends V> all) {
@@ -92,18 +92,41 @@ public class Collections {
     public static <T> Collection<T> unmodifiableCollection(Collection<? extends T> all) { return new Fixed<T>(all); }
     public static <T> List<T> unmodifiableList(List<? extends T> all) { return new FixedList<T>(all); }
     public static <T> Set<T> unmodifiableSet(Set<? extends T> all) { return new FixedSet<T>(all); }
-    public static <T> SortedSet<T> unmodifiableSortedSet(SortedSet<T> all) { return new TreeSet<T>(all); }
+    public static <T> SortedSet<T> unmodifiableSortedSet(SortedSet<T> all) { return new Sealed.Sorted<>(all); }
     public static <K, V> Map<K, V> unmodifiableMap(Map<? extends K, ? extends V> all) { return new FixedMap<K, V>(all); }
-    public static <K, V> SortedMap<K, V> unmodifiableSortedMap(SortedMap<K, ? extends V> all) { return new TreeMap<K, V>(all); }
+    public static <K, V> SortedMap<K, V> unmodifiableSortedMap(SortedMap<K, ? extends V> all) { return new Sealed.SortedOf<K, V>(all); }
 
-    // Threads only take turns between instructions, and a lock for each call would change little.
-    public static <T> Collection<T> synchronizedCollection(Collection<T> all) { return all; }
-    public static <T> List<T> synchronizedList(List<T> all) { return all; }
-    public static <T> Set<T> synchronizedSet(Set<T> all) { return all; }
-    public static <K, V> Map<K, V> synchronizedMap(Map<K, V> all) { return all; }
-    public static <K, V> SortedMap<K, V> synchronizedSortedMap(SortedMap<K, V> all) { return all; }
-    public static <T> SortedSet<T> synchronizedSortedSet(SortedSet<T> all) { return all; }
+    public static <T> NavigableSet<T> unmodifiableNavigableSet(NavigableSet<T> all) { return new Sealed.Navigable<>(all); }
+    public static <K, V> NavigableMap<K, V> unmodifiableNavigableMap(NavigableMap<K, ? extends V> all) { return new Sealed.NavigableOf<K, V>(all); }
+    public static <T> SortedSet<T> emptySortedSet() { return new Sealed.Navigable<>(new TreeSet<T>()); }
+    public static <T> NavigableSet<T> emptyNavigableSet() { return new Sealed.Navigable<>(new TreeSet<T>()); }
+    public static <K, V> SortedMap<K, V> emptySortedMap() { return new Sealed.NavigableOf<K, V>(new TreeMap<K, V>()); }
+    public static <K, V> NavigableMap<K, V> emptyNavigableMap() { return new Sealed.NavigableOf<K, V>(new TreeMap<K, V>()); }
+    public static <T> Collection<T> synchronizedCollection(Collection<T> all) { return new Guarded.Plain<>(all, null); }
+    public static <T> List<T> synchronizedList(List<T> all) { return all instanceof RandomAccess ? new Guarded.Quick<>(all, null) : new Guarded.OfList<>(all, null); }
+    public static <T> Set<T> synchronizedSet(Set<T> all) { return new Guarded.OfSet<>(all, null); }
+    public static <K, V> Map<K, V> synchronizedMap(Map<K, V> all) { return new Guarded.OfMap<>(all, null); }
+    public static <K, V> SortedMap<K, V> synchronizedSortedMap(SortedMap<K, V> all) { return new Guarded.SortedOf<>(all, null); }
+    public static <K, V> NavigableMap<K, V> synchronizedNavigableMap(NavigableMap<K, V> all) { return new Guarded.NavigableOf<>(all, null); }
+    public static <T> SortedSet<T> synchronizedSortedSet(SortedSet<T> all) { return new Guarded.Sorted<>(all, null); }
+    public static <T> NavigableSet<T> synchronizedNavigableSet(NavigableSet<T> all) { return new Guarded.Navigable<>(all, null); }
     public static <T> Collection<T> checkedCollection(Collection<T> all, Class<T> type) { return all; }
+    public static <T> List<T> checkedList(List<T> all, Class<T> type) { return all; }
+    public static <T> Set<T> checkedSet(Set<T> all, Class<T> type) { return all; }
+    public static <T> SortedSet<T> checkedSortedSet(SortedSet<T> all, Class<T> type) { return all; }
+    public static <T> Queue<T> checkedQueue(Queue<T> all, Class<T> type) { return all; }
+    public static <K, V> Map<K, V> checkedMap(Map<K, V> all, Class<K> key, Class<V> value) { return all; }
+    public static <K, V> SortedMap<K, V> checkedSortedMap(SortedMap<K, V> all, Class<K> key, Class<V> value) { return all; }
+
+    public static int indexOfSubList(List<?> all, List<?> part) {
+        for (int i = 0; i + part.size() <= all.size(); i++) if (all.subList(i, i + part.size()).equals(part)) return i;
+        return -1;
+    }
+
+    public static int lastIndexOfSubList(List<?> all, List<?> part) {
+        for (int i = all.size() - part.size(); i >= 0; i--) if (all.subList(i, i + part.size()).equals(part)) return i;
+        return -1;
+    }
 
     public static <T> List<T> singletonList(T item) { return unmodifiableList(Arrays.asList(item)); }
 
@@ -267,5 +290,13 @@ public class Collections {
             }
         }
         return changed;
+    }
+
+    @SuppressWarnings("unchecked") static <K, V> Map<K, V> petrelMap(Object... pairs) {
+        LinkedHashMap<K, V> map = new LinkedHashMap<>();
+        for (int i = 0; i < pairs.length; i += 2) {
+            if (map.put((K) Objects.requireNonNull(pairs[i]), (V) Objects.requireNonNull(pairs[i + 1])) != null) throw new IllegalArgumentException("duplicate key: " + pairs[i]);
+        }
+        return Collections.unmodifiableMap(map);
     }
 }

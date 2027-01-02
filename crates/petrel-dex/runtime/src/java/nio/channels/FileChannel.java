@@ -5,7 +5,7 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.MappedByteBuffer;
 
-public abstract class FileChannel extends java.nio.channels.spi.AbstractInterruptibleChannel implements SeekableByteChannel {
+public abstract class FileChannel extends java.nio.channels.spi.AbstractInterruptibleChannel implements SeekableByteChannel, GatheringByteChannel, ScatteringByteChannel {
     public static class MapMode {
         public static final MapMode READ_ONLY = new MapMode();
         public static final MapMode READ_WRITE = new MapMode();
@@ -26,8 +26,33 @@ public abstract class FileChannel extends java.nio.channels.spi.AbstractInterrup
     public abstract FileChannel truncate(long size) throws IOException;
     public abstract void force(boolean all) throws IOException;
     public abstract MappedByteBuffer map(MapMode mode, long start, long size) throws IOException;
-    public abstract FileLock lock() throws IOException;
-    public abstract FileLock tryLock() throws IOException;
+    public abstract FileLock lock(long start, long size, boolean shared) throws IOException;
+    public abstract FileLock tryLock(long start, long size, boolean shared) throws IOException;
+    public final FileLock lock() throws IOException { return lock(0, Long.MAX_VALUE, false); }
+    public final FileLock tryLock() throws IOException { return tryLock(0, Long.MAX_VALUE, false); }
+
+    public static FileChannel open(java.nio.file.Path path, java.util.Set<? extends java.nio.file.OpenOption> options, java.nio.file.attribute.FileAttribute<?>... attributes) throws IOException { return open(path, options.toArray(new java.nio.file.OpenOption[0])); }
+    public static FileChannel open(java.nio.file.Path path, java.nio.file.OpenOption... options) throws IOException { return java.nio.file.Files.petrelOpen(path, options); }
+    public final long read(ByteBuffer[] out) throws IOException { return read(out, 0, out.length); }
+    public final long write(ByteBuffer[] in) throws IOException { return write(in, 0, in.length); }
+
+    public long read(ByteBuffer[] out, int from, int count) throws IOException {
+        long all = 0;
+        for (int i = from; i < from + count; i++) {
+            if (!out[i].hasRemaining()) continue;
+            int done = read(out[i]);
+            if (done < 0) return all == 0 ? -1 : all;
+            all += done;
+            if (out[i].hasRemaining()) break;
+        }
+        return all;
+    }
+
+    public long write(ByteBuffer[] in, int from, int count) throws IOException {
+        long all = 0;
+        for (int i = from; i < from + count; i++) all += write(in[i]);
+        return all;
+    }
 
     public long transferTo(long from, long count, WritableByteChannel out) throws IOException {
         long done = 0;

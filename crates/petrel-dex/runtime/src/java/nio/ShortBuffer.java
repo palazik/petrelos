@@ -91,4 +91,89 @@ public class ShortBuffer extends Buffer implements Comparable<ShortBuffer> {
         }
         return remaining() - other.remaining();
     }
+    public ShortBuffer position(int place) {
+        super.position(place);
+        return this;
+    }
+
+    public ShortBuffer limit(int place) {
+        super.limit(place);
+        return this;
+    }
+
+    public ShortBuffer mark() {
+        super.mark();
+        return this;
+    }
+
+    public ShortBuffer reset() {
+        super.reset();
+        return this;
+    }
+
+    public ShortBuffer clear() {
+        super.clear();
+        return this;
+    }
+
+    public ShortBuffer flip() {
+        super.flip();
+        return this;
+    }
+
+    public ShortBuffer rewind() {
+        super.rewind();
+        return this;
+    }
+
+    public ShortBuffer slice(int from, int length) {
+        java.util.Objects.checkFromIndexSize(from, length, limit);
+        return new ShortBuffer(items, bytes, start + from * (bytes == null ? 1 : 2), length);
+    }
+
+    public ShortBuffer get(int index, short[] out) { return get(index, out, 0, out.length); }
+    public ShortBuffer put(int index, short[] in) { return put(index, in, 0, in.length); }
+
+    public ShortBuffer get(int index, short[] out, int from, int length) {
+        java.util.Objects.checkFromIndexSize(index, length, limit);
+        duplicate().limit(limit).position(index).get(out, from, length);
+        return this;
+    }
+
+    public ShortBuffer put(int index, short[] in, int from, int length) {
+        java.util.Objects.checkFromIndexSize(index, length, limit);
+        duplicate().limit(limit).position(index).put(in, from, length);
+        return this;
+    }
+
+    public ShortBuffer put(int index, ShortBuffer in, int from, int length) {
+        java.util.Objects.checkFromIndexSize(index, length, limit);
+        duplicate().limit(limit).position(index).put(in.slice(from, length));
+        return this;
+    }
+
+    public int mismatch(ShortBuffer other) {
+        int count = Math.min(remaining(), other.remaining());
+        for (int i = 0; i < count; i++) if (Short.compare(get(position + i), other.get(other.position + i)) != 0) return i;
+        return remaining() == other.remaining() ? -1 : count;
+    }
+
+    public boolean equals(Object other) { return other instanceof ShortBuffer && remaining() == ((ShortBuffer) other).remaining() && compareTo((ShortBuffer) other) == 0; }
+
+    public int hashCode() {
+        int hash = 1;
+        for (int i = limit - 1; i >= position; i--) hash = 31 * hash + (int) get(i);
+        return hash;
+    }
+
+    public String toString() { return (bytes == null ? "java.nio.HeapShortBuffer" : "java.nio.ByteBufferAsShortBuffer" + (bytes.order() == ByteOrder.LITTLE_ENDIAN ? "L" : "B")) + "[pos=" + position + " lim=" + limit + " cap=" + capacity + "]"; }
+
+    public ByteOrder order() { return bytes == null ? ByteOrder.nativeOrder() : bytes.order(); }
+
+    public ShortBuffer compact() {
+        int count = remaining();
+        for (int i = 0; i < count; i++) write(i, read(position + i));
+        clear();
+        return position(count);
+    }
 }

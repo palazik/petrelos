@@ -109,18 +109,30 @@ public interface Map<K, V> {
         return both;
     }
 
-    static <K, V> Map<K, V> of() {
-        return Collections.emptyMap();
+    static <K, V> Map<K, V> of() { return Collections.emptyMap(); }
+
+    static <K, V> Map<K, V> of(K k1, V v1) { return Collections.petrelMap(k1, v1); }
+    static <K, V> Map<K, V> of(K k1, V v1, K k2, V v2) { return Collections.petrelMap(k1, v1, k2, v2); }
+    static <K, V> Map<K, V> of(K k1, V v1, K k2, V v2, K k3, V v3) { return Collections.petrelMap(k1, v1, k2, v2, k3, v3); }
+    static <K, V> Map<K, V> of(K k1, V v1, K k2, V v2, K k3, V v3, K k4, V v4) { return Collections.petrelMap(k1, v1, k2, v2, k3, v3, k4, v4); }
+    static <K, V> Map<K, V> of(K k1, V v1, K k2, V v2, K k3, V v3, K k4, V v4, K k5, V v5) { return Collections.petrelMap(k1, v1, k2, v2, k3, v3, k4, v4, k5, v5); }
+    static <K, V> Map<K, V> of(K k1, V v1, K k2, V v2, K k3, V v3, K k4, V v4, K k5, V v5, K k6, V v6) { return Collections.petrelMap(k1, v1, k2, v2, k3, v3, k4, v4, k5, v5, k6, v6); }
+    static <K, V> Map<K, V> of(K k1, V v1, K k2, V v2, K k3, V v3, K k4, V v4, K k5, V v5, K k6, V v6, K k7, V v7) { return Collections.petrelMap(k1, v1, k2, v2, k3, v3, k4, v4, k5, v5, k6, v6, k7, v7); }
+    static <K, V> Map<K, V> of(K k1, V v1, K k2, V v2, K k3, V v3, K k4, V v4, K k5, V v5, K k6, V v6, K k7, V v7, K k8, V v8) { return Collections.petrelMap(k1, v1, k2, v2, k3, v3, k4, v4, k5, v5, k6, v6, k7, v7, k8, v8); }
+    static <K, V> Map<K, V> of(K k1, V v1, K k2, V v2, K k3, V v3, K k4, V v4, K k5, V v5, K k6, V v6, K k7, V v7, K k8, V v8, K k9, V v9) { return Collections.petrelMap(k1, v1, k2, v2, k3, v3, k4, v4, k5, v5, k6, v6, k7, v7, k8, v8, k9, v9); }
+    static <K, V> Map<K, V> of(K k1, V v1, K k2, V v2, K k3, V v3, K k4, V v4, K k5, V v5, K k6, V v6, K k7, V v7, K k8, V v8, K k9, V v9, K k10, V v10) { return Collections.petrelMap(k1, v1, k2, v2, k3, v3, k4, v4, k5, v5, k6, v6, k7, v7, k8, v8, k9, v9, k10, v10); }
+
+    static <K, V> Entry<K, V> entry(K key, V value) { return new AbstractMap.SimpleImmutableEntry<>(Objects.requireNonNull(key), Objects.requireNonNull(value)); }
+
+    static <K, V> Map<K, V> ofEntries(Entry<? extends K, ? extends V>... entries) {
+        Object[] pairs = new Object[entries.length * 2];
+        for (int i = 0; i < entries.length; i++) {
+            pairs[i * 2] = entries[i].getKey();
+            pairs[i * 2 + 1] = entries[i].getValue();
+        }
+        return Collections.petrelMap(pairs);
     }
 
-    static <K, V> Map<K, V> of(K key, V value) {
-        return Collections.singletonMap(key, value);
-    }
+    static <K, V> Map<K, V> copyOf(Map<? extends K, ? extends V> map) { return (Map<K, V>) Map.ofEntries(map.entrySet().toArray(new Entry[0])); }
 
-    static <K, V> Map<K, V> of(K k1, V v1, K k2, V v2) {
-        HashMap<K, V> map = new HashMap<>();
-        map.put(k1, v1);
-        map.put(k2, v2);
-        return Collections.unmodifiableMap(map);
-    }
 }

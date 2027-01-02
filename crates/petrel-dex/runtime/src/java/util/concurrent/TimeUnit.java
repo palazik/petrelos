@@ -33,4 +33,26 @@ public enum TimeUnit {
 
     /** When a time from now is over, for a wait in a loop. Long waits are a year. */
     long petrelEnd(long time) { return System.nanoTime() / 1000000 + Math.min(Math.max(0, toMillis(time)), 31536000000L); }
+    public long convert(java.time.Duration time) {
+        long seconds = time.getSeconds(), nanos = time.getNano();
+        java.math.BigInteger all = java.math.BigInteger.valueOf(seconds).multiply(java.math.BigInteger.valueOf(1000000000)).add(java.math.BigInteger.valueOf(nanos)).divide(java.math.BigInteger.valueOf(toNanos(1)));
+        return all.bitLength() < 64 ? all.longValue() : all.signum() < 0 ? Long.MIN_VALUE : Long.MAX_VALUE;
+    }
+
+    public java.time.temporal.ChronoUnit toChronoUnit() {
+        switch (this) {
+            case NANOSECONDS: return java.time.temporal.ChronoUnit.NANOS;
+            case MICROSECONDS: return java.time.temporal.ChronoUnit.MICROS;
+            case MILLISECONDS: return java.time.temporal.ChronoUnit.MILLIS;
+            case SECONDS: return java.time.temporal.ChronoUnit.SECONDS;
+            case MINUTES: return java.time.temporal.ChronoUnit.MINUTES;
+            case HOURS: return java.time.temporal.ChronoUnit.HOURS;
+            default: return java.time.temporal.ChronoUnit.DAYS;
+        }
+    }
+
+    public static TimeUnit of(java.time.temporal.ChronoUnit unit) {
+        for (TimeUnit one : values()) if (one.toChronoUnit() == java.util.Objects.requireNonNull(unit, "chronoUnit")) return one;
+        throw new IllegalArgumentException("No TimeUnit equivalent for " + unit);
+    }
 }

@@ -51,4 +51,5 @@ public class DataInputStream extends FilterInputStream implements DataInput {
         readFully(bytes);
         return petrel.Files.fromJavaBytes(bytes);
     }
+    public static final String readUTF(DataInput in) throws IOException { return in.readUTF(); }
 }

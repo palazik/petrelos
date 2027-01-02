@@ -5,7 +5,7 @@ public class ByteBuffer extends Buffer implements Comparable<ByteBuffer> {
     private final byte[] bytes;
     private final int start;
     private final boolean fixed;
-    private boolean little;
+    private boolean little, direct;
 
     ByteBuffer(byte[] bytes, int start, int capacity, boolean fixed) {
         super(capacity);
@@ -19,7 +19,14 @@ public class ByteBuffer extends Buffer implements Comparable<ByteBuffer> {
         return new ByteBuffer(new byte[capacity], 0, capacity, false);
     }
 
-    public static ByteBuffer allocateDirect(int capacity) { return allocate(capacity); }
+    
+    public static ByteBuffer allocateDirect(int capacity) {
+        ByteBuffer out = allocate(capacity);
+        out.direct = true;
+        return out;
+    }
+
+    public boolean isDirect() { return direct; }
     public static ByteBuffer wrap(byte[] bytes) { return new ByteBuffer(bytes, 0, bytes.length, false); }
 
     public static ByteBuffer wrap(byte[] bytes, int start, int count) {
@@ -148,6 +155,7 @@ public class ByteBuffer extends Buffer implements Comparable<ByteBuffer> {
         out.limit = limit;
         out.position = position;
         out.mark = mark;
+        out.direct = direct;
         return out;
     }
 
@@ -191,6 +199,72 @@ public class ByteBuffer extends Buffer implements Comparable<ByteBuffer> {
     }
 
     public String toString() {
-        return "java.nio.ByteBuffer[pos=" + position + " lim=" + limit + " cap=" + capacity + "]";
+        return (direct ? "java.nio.DirectByteBuffer" : "java.nio.HeapByteBuffer") + (fixed ? "R" : "") + "[pos=" + position + " lim=" + limit + " cap=" + capacity + "]";
+    }
+    public ByteBuffer position(int place) {
+        super.position(place);
+        return this;
+    }
+
+    public ByteBuffer limit(int place) {
+        super.limit(place);
+        return this;
+    }
+
+    public ByteBuffer mark() {
+        super.mark();
+        return this;
+    }
+
+    public ByteBuffer reset() {
+        super.reset();
+        return this;
+    }
+
+    public ByteBuffer clear() {
+        super.clear();
+        return this;
+    }
+
+    public ByteBuffer flip() {
+        super.flip();
+        return this;
+    }
+
+    public ByteBuffer rewind() {
+        super.rewind();
+        return this;
+    }
+
+    public ByteBuffer slice(int from, int length) {
+        java.util.Objects.checkFromIndexSize(from, length, limit);
+        return new ByteBuffer(bytes, start + from, length, fixed);
+    }
+
+    public ByteBuffer get(int index, byte[] out) { return get(index, out, 0, out.length); }
+    public ByteBuffer put(int index, byte[] in) { return put(index, in, 0, in.length); }
+
+    public ByteBuffer get(int index, byte[] out, int from, int length) {
+        java.util.Objects.checkFromIndexSize(index, length, limit);
+        duplicate().limit(limit).position(index).get(out, from, length);
+        return this;
+    }
+
+    public ByteBuffer put(int index, byte[] in, int from, int length) {
+        java.util.Objects.checkFromIndexSize(index, length, limit);
+        duplicate().limit(limit).position(index).put(in, from, length);
+        return this;
+    }
+
+    public ByteBuffer put(int index, ByteBuffer in, int from, int length) {
+        java.util.Objects.checkFromIndexSize(index, length, limit);
+        duplicate().limit(limit).position(index).put(in.slice(from, length));
+        return this;
+    }
+
+    public int mismatch(ByteBuffer other) {
+        int count = Math.min(remaining(), other.remaining());
+        for (int i = 0; i < count; i++) if (Byte.compare(get(position + i), other.get(other.position + i)) != 0) return i;
+        return remaining() == other.remaining() ? -1 : count;
     }
 }

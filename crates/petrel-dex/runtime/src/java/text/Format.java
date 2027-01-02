@@ -2,7 +2,11 @@
 package java.text;
 
 public abstract class Format implements java.io.Serializable, Cloneable {
+    public static class Field extends AttributedCharacterIterator.Attribute { protected Field(String name) { super(name); } }
+
     protected Format() {}
+
+    public AttributedCharacterIterator formatToCharacterIterator(Object value) { return new AttributedString(format(value)).getIterator(); }
 
     public abstract StringBuffer format(Object value, StringBuffer out, FieldPosition place);
     public abstract Object parseObject(String text, ParsePosition place);

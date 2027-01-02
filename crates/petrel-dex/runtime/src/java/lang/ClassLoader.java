@@ -56,4 +56,22 @@ public abstract class ClassLoader {
         byte[] data = petrel.Host.packed(name);
         return data == null ? null : new java.io.ByteArrayInputStream(data);
     }
+    protected ClassLoader(String name, ClassLoader parent) { this(parent); }
+    public String getName() { return null; }
+    protected Object getClassLoadingLock(String name) { return this; }
+    protected final Class<?> defineClass(String name, byte[] data, int from, int length) { throw new UnsupportedOperationException("can't load this type of class file"); }
+    @Deprecated protected final Class<?> defineClass(byte[] data, int from, int length) { return defineClass(null, data, from, length); }
+    protected final void resolveClass(Class<?> type) {}
+    protected final Class<?> findSystemClass(String name) throws ClassNotFoundException { return Class.forName(name, false, null); }
+    protected java.net.URL findResource(String name) { return null; }
+    protected java.util.Enumeration<java.net.URL> findResources(String name) throws java.io.IOException { return java.util.Collections.emptyEnumeration(); }
+    protected static boolean registerAsParallelCapable() { return true; }
+    public static java.net.URL getSystemResource(String name) { return getSystemClassLoader().getResource(name); }
+    public static java.util.Enumeration<java.net.URL> getSystemResources(String name) throws java.io.IOException { return getSystemClassLoader().getResources(name); }
+    public static java.io.InputStream getSystemResourceAsStream(String name) { return getSystemClassLoader().getResourceAsStream(name); }
+    protected String findLibrary(String name) { return null; }
+    public void setDefaultAssertionStatus(boolean on) {}
+    public void setPackageAssertionStatus(String name, boolean on) {}
+    public void setClassAssertionStatus(String name, boolean on) {}
+    public void clearAssertionStatus() {}
 }

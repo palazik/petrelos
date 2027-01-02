@@ -1,0 +1,10 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package java.nio.file.attribute;
+
+import java.io.IOException;
+
+public interface FileOwnerAttributeView extends FileAttributeView {
+    String name();
+    UserPrincipal getOwner() throws IOException;
+    void setOwner(UserPrincipal owner) throws IOException;
+}

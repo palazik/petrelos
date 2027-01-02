@@ -56,4 +56,20 @@ public class AtomicIntegerFieldUpdater<T> {
     public int getAndDecrement(T object) { return getAndAdd(object, -1); }
     public int incrementAndGet(T object) { return addAndGet(object, 1); }
     public int decrementAndGet(T object) { return addAndGet(object, -1); }
+    public boolean weakCompareAndSet(T object, int expected, int next) { return compareAndSet(object, expected, next); }
+
+    public final int getAndUpdate(T object, java.util.function.IntUnaryOperator change) {
+        int old;
+        do { old = get(object); } while (!compareAndSet(object, old, change.applyAsInt(old)));
+        return old;
+    }
+
+    public final int updateAndGet(T object, java.util.function.IntUnaryOperator change) {
+        int old, next;
+        do { next = change.applyAsInt(old = get(object)); } while (!compareAndSet(object, old, next));
+        return next;
+    }
+
+    public final int getAndAccumulate(T object, int by, java.util.function.IntBinaryOperator join) { return getAndUpdate(object, old -> join.applyAsInt(old, by)); }
+    public final int accumulateAndGet(T object, int by, java.util.function.IntBinaryOperator join) { return updateAndGet(object, old -> join.applyAsInt(old, by)); }
 }

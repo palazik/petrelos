@@ -10,4 +10,6 @@ public interface BlockingDeque<E> extends BlockingQueue<E>, Deque<E> {
     E takeLast() throws InterruptedException;
     E pollFirst(long time, TimeUnit unit) throws InterruptedException;
     E pollLast(long time, TimeUnit unit) throws InterruptedException;
+    boolean offerFirst(E item, long time, TimeUnit unit) throws InterruptedException;
+    boolean offerLast(E item, long time, TimeUnit unit) throws InterruptedException;
 }

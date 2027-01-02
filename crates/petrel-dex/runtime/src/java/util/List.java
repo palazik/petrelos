@@ -41,6 +41,11 @@ public interface List<E> extends Collection<E> {
     static <E> List<E> of(E a, E b, E c) { return List.<E>of((E[]) new Object[] {a, b, c}); }
     static <E> List<E> of(E a, E b, E c, E d) { return List.<E>of((E[]) new Object[] {a, b, c, d}); }
     static <E> List<E> of(E a, E b, E c, E d, E e) { return List.<E>of((E[]) new Object[] {a, b, c, d, e}); }
+    static <E> List<E> of(E a, E b, E c, E d, E e, E f) { return List.<E>of((E[]) new Object[] {a, b, c, d, e, f}); }
+    static <E> List<E> of(E a, E b, E c, E d, E e, E f, E g) { return List.<E>of((E[]) new Object[] {a, b, c, d, e, f, g}); }
+    static <E> List<E> of(E a, E b, E c, E d, E e, E f, E g, E h) { return List.<E>of((E[]) new Object[] {a, b, c, d, e, f, g, h}); }
+    static <E> List<E> of(E a, E b, E c, E d, E e, E f, E g, E h, E i) { return List.<E>of((E[]) new Object[] {a, b, c, d, e, f, g, h, i}); }
+    static <E> List<E> of(E a, E b, E c, E d, E e, E f, E g, E h, E i, E j) { return List.<E>of((E[]) new Object[] {a, b, c, d, e, f, g, h, i, j}); }
 
     static <E> List<E> copyOf(Collection<? extends E> items) {
         return Collections.unmodifiableList(new ArrayList<E>(items));

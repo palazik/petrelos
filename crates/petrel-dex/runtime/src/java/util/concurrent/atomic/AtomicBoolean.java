@@ -30,4 +30,23 @@ public class AtomicBoolean {
     }
 
     public String toString() { return String.valueOf(value); }
+    public final boolean weakCompareAndSetPlain(boolean expected, boolean next) { return compareAndSet(expected, next); }
+    public final boolean weakCompareAndSetVolatile(boolean expected, boolean next) { return compareAndSet(expected, next); }
+    public final boolean weakCompareAndSetAcquire(boolean expected, boolean next) { return compareAndSet(expected, next); }
+    public final boolean weakCompareAndSetRelease(boolean expected, boolean next) { return compareAndSet(expected, next); }
+    public final boolean getPlain() { return get(); }
+    public final boolean getOpaque() { return get(); }
+    public final boolean getAcquire() { return get(); }
+    public final void setPlain(boolean next) { set(next); }
+    public final void setOpaque(boolean next) { set(next); }
+    public final void setRelease(boolean next) { set(next); }
+
+    public final synchronized boolean compareAndExchange(boolean expected, boolean next) {
+        boolean old = get();
+        if (old == expected) set(next);
+        return old;
+    }
+
+    public final boolean compareAndExchangeAcquire(boolean expected, boolean next) { return compareAndExchange(expected, next); }
+    public final boolean compareAndExchangeRelease(boolean expected, boolean next) { return compareAndExchange(expected, next); }
 }

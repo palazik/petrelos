@@ -52,4 +52,23 @@ public class AtomicInteger extends Number {
     public float floatValue() { return value; }
     public double doubleValue() { return value; }
     public String toString() { return String.valueOf(value); }
+    public final boolean weakCompareAndSetPlain(int expected, int next) { return compareAndSet(expected, next); }
+    public final boolean weakCompareAndSetVolatile(int expected, int next) { return compareAndSet(expected, next); }
+    public final boolean weakCompareAndSetAcquire(int expected, int next) { return compareAndSet(expected, next); }
+    public final boolean weakCompareAndSetRelease(int expected, int next) { return compareAndSet(expected, next); }
+    public final int getPlain() { return get(); }
+    public final int getOpaque() { return get(); }
+    public final int getAcquire() { return get(); }
+    public final void setPlain(int next) { set(next); }
+    public final void setOpaque(int next) { set(next); }
+    public final void setRelease(int next) { set(next); }
+
+    public final synchronized int compareAndExchange(int expected, int next) {
+        int old = get();
+        if (old == expected) set(next);
+        return old;
+    }
+
+    public final int compareAndExchangeAcquire(int expected, int next) { return compareAndExchange(expected, next); }
+    public final int compareAndExchangeRelease(int expected, int next) { return compareAndExchange(expected, next); }
 }

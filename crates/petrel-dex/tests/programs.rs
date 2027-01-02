@@ -21,41 +21,44 @@ fn run(apk: &[u8]) -> Result<App, Error> {
     App::start(apk, screen, Store::default(), Box::new(Letters))
 }
 
-#[test]
-fn java_says_what_a_real_jdk_says() {
-    for (apk, text) in [
-        (
-            &include_bytes!("apps/Check.apk")[..],
-            include_str!("apps/Check.txt"),
-        ),
-        (
-            include_bytes!("apps/Library.apk"),
-            include_str!("apps/Library.txt"),
-        ),
-        (include_bytes!("apps/Web.apk"), include_str!("apps/Web.txt")),
-        (
-            include_bytes!("apps/Scripts.apk"),
-            include_str!("apps/Scripts.txt"),
-        ),
-        (
-            include_bytes!("apps/Codes.apk"),
-            include_str!("apps/Codes.txt"),
-        ),
-        (
-            include_bytes!("apps/Times.apk"),
-            include_str!("apps/Times.txt"),
-        ),
-        (
-            include_bytes!("apps/Mirrors.apk"),
-            include_str!("apps/Mirrors.txt"),
-        ),
-    ] {
-        let said = run(apk).unwrap().problems().join("\n");
-        for (ours, real) in said.lines().zip(text.lines()) {
-            assert_eq!(ours, real);
-        }
-        assert_eq!(said, text);
+/// What a program says, and some of them wait for their threads first.
+fn said(apk: &[u8]) -> String {
+    let mut app = run(apk).unwrap();
+    let start = std::time::Instant::now();
+    while app.problems().is_empty() && start.elapsed().as_secs() < 60 {
+        std::thread::sleep(std::time::Duration::from_millis(1));
+        app.tick(start.elapsed().as_millis() as u64);
     }
+    app.problems().join("\n")
+}
+
+macro_rules! programs {
+    ($($test:ident $name:literal)*) => {
+        $(#[test]
+        fn $test() {
+            let said = said(include_bytes!(concat!("apps/", $name, ".apk")));
+            let text = include_str!(concat!("apps/", $name, ".txt"));
+            for (ours, real) in said.lines().zip(text.lines()) {
+                assert_eq!(ours, real);
+            }
+            assert_eq!(said, text);
+        })*
+    };
+}
+
+// Each of them says what it says on a real JDK.
+programs! {
+    check_is_as_in_java "Check"
+    library_is_as_in_java "Library"
+    web_is_as_in_java "Web"
+    scripts_is_as_in_java "Scripts"
+    codes_is_as_in_java "Codes"
+    times_is_as_in_java "Times"
+    mirrors_is_as_in_java "Mirrors"
+    gather_is_as_in_java "Gather"
+    together_is_as_in_java "Together"
+    words_is_as_in_java "Words"
+    bytes_is_as_in_java "Bytes"
 }
 
 #[test]

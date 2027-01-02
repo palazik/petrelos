@@ -277,6 +277,67 @@ fn swap(vm: &mut Vm, a: &[i64]) -> Out {
     vm.units(out)
 }
 
+/// The older charsets, in the order of `java.nio.charset.Charset`, from its seventh on.
+const OLD: [&encoding_rs::Encoding; 30] = {
+    use encoding_rs::*;
+    [
+        WINDOWS_1250,
+        WINDOWS_1251,
+        WINDOWS_1252,
+        WINDOWS_1253,
+        WINDOWS_1254,
+        WINDOWS_1255,
+        WINDOWS_1256,
+        WINDOWS_1257,
+        WINDOWS_1258,
+        ISO_8859_2,
+        ISO_8859_3,
+        ISO_8859_4,
+        ISO_8859_5,
+        ISO_8859_6,
+        ISO_8859_7,
+        ISO_8859_8,
+        ISO_8859_13,
+        ISO_8859_15,
+        KOI8_R,
+        KOI8_U,
+        IBM866,
+        MACINTOSH,
+        WINDOWS_874,
+        GBK,
+        GBK,
+        GB18030,
+        BIG5,
+        EUC_JP,
+        EUC_KR,
+        SHIFT_JIS,
+    ]
+};
+
+fn old(kind: i64) -> Out<&'static encoding_rs::Encoding> {
+    match usize::try_from(kind - 6).ok().and_then(|i| OLD.get(i)) {
+        Some(charset) => Ok(charset),
+        None => raise("java/nio/charset/UnsupportedCharsetException", ""),
+    }
+}
+
+/// What the charset does not have becomes `?`.
+fn old_bytes(text: &str, charset: &'static encoding_rs::Encoding) -> Vec<u8> {
+    let mut encoder = charset.new_encoder();
+    let (mut out, mut at) = (Vec::with_capacity(text.len() * 2 + 16), 0);
+    loop {
+        out.reserve((text.len() - at) * 2 + 16);
+        let (result, read) =
+            encoder.encode_from_utf8_to_vec_without_replacement(&text[at..], &mut out, true);
+        at += read;
+        match result {
+            encoding_rs::EncoderResult::InputEmpty => return out,
+            encoding_rs::EncoderResult::OutputFull => {}
+            encoding_rs::EncoderResult::Unmappable(_) => out.push(b'?'),
+        }
+    }
+}
+
 /// The text that bytes stand for: in UTF-8, one letter for each byte, or UTF-16 in both orders.
 fn decode(vm: &mut Vm, a: &[i64]) -> Out {
     let bytes = vm.bytes(a[1])?;
@@ -289,6 +350,11 @@ fn decode(vm: &mut Vm, a: &[i64]) -> Out {
             .iter()
             .map(|&b| if b < 128 { u16::from(b) } else { 0xfffd })
             .collect(),
+        kind if kind > 5 => {
+            let charset = old(kind)?;
+            let (text, _) = charset.decode_without_bom_handling(&bytes);
+            text.encode_utf16().collect()
+        }
         kind => {
             let (bytes, low) = match bytes[..] {
                 [0xfe, 0xff, ..] if kind == 5 => (&bytes[2..], false),
@@ -322,6 +388,10 @@ fn encode(vm: &mut Vm, a: &[i64]) -> Out {
             units.iter().map(one).collect()
         }
         4 => units.iter().flat_map(|u| u.to_le_bytes()).collect(),
+        kind if kind > 5 => {
+            let charset = old(kind)?;
+            old_bytes(&String::from_utf16_lossy(units), charset)
+        }
         kind => {
             let mark: &[u8] = if kind == 5 { &[0xfe, 0xff] } else { &[] };
             let units = units.iter().flat_map(|u| u.to_be_bytes());

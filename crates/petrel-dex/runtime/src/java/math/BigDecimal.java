@@ -249,4 +249,33 @@ public class BigDecimal extends Number implements Comparable<BigDecimal> {
         String rest = digits.length() > 1 ? "." + digits.substring(1) : "";
         return (signum() < 0 ? "-" : "") + digits.charAt(0) + rest + "E" + (power >= 0 ? "+" : "") + power;
     }
+    public BigDecimal(char[] text, int start, int count) { this(new String(text, start, count)); }
+    public BigDecimal(char[] text, int start, int count, MathContext how) { this(new String(text, start, count), how); }
+    public BigDecimal(char[] text, MathContext how) { this(new String(text), how); }
+    public BigDecimal abs(MathContext how) { return abs().round(how); }
+    public BigDecimal plus(MathContext how) { return round(how); }
+    public BigDecimal remainder(BigDecimal by, MathContext how) { return divideAndRemainder(by, how)[1]; }
+
+    public BigDecimal divideToIntegralValue(BigDecimal by, MathContext how) {
+        BigDecimal out = divideToIntegralValue(by);
+        if (how.getPrecision() == 0 || out.precision() <= how.getPrecision()) return out;
+        BigDecimal less = out.stripTrailingZeros();
+        if (less.precision() > how.getPrecision()) throw new ArithmeticException("Division impossible");
+        return less;
+    }
+
+    public BigDecimal[] divideAndRemainder(BigDecimal by, MathContext how) {
+        BigDecimal whole = divideToIntegralValue(by, how);
+        return new BigDecimal[] {whole, subtract(whole.multiply(by))};
+    }
+
+    private long small(int bits) {
+        long value = longValueExact();
+        if (value >> bits - 1 != value >> 63) throw new ArithmeticException("Overflow");
+        return value;
+    }
+
+    public short shortValueExact() { return (short) small(16); }
+    public byte byteValueExact() { return (byte) small(8); }
+    public BigDecimal ulp() { return valueOf(1, scale()); }
 }

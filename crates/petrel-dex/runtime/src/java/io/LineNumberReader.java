@@ -15,4 +15,5 @@ public class LineNumberReader extends BufferedReader {
         if (text != null) line++;
         return text;
     }
+    public void setLineNumber(int line) { this.line = line; }
 }

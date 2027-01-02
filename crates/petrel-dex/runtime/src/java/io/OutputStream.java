@@ -15,4 +15,5 @@ public abstract class OutputStream implements Closeable, Flushable {
 
     public void flush() throws IOException {}
     public void close() throws IOException {}
+    public static OutputStream nullOutputStream() { return new OutputStream() { public void write(int b) {} public void write(byte[] data, int at, int length) {} }; }
 }

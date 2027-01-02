@@ -23,20 +23,22 @@ import java.util.function.DoubleToLongFunction;
 
 /** A stream of numbers. They are boxed on the way. */
 public interface DoubleStream extends BaseStream<Double, DoubleStream> {
-    static DoubleStream petrelOf(Iterator<Double> all) {
+    static DoubleStream petrelOf(Iterator<Double> all) { return petrelOn(null, all); }
+
+    static DoubleStream petrelOn(BaseStream<?, ?> from, Iterator<Double> all) {
         PrimitiveIterator.OfDouble walk = new PrimitiveIterator.OfDouble() {
             public boolean hasNext() { return all.hasNext(); }
             public double nextDouble() { return all.next(); }
             public Double next() { return all.next(); }
         };
-        return () -> walk;
+        return new Pipe.Doubles(from, walk);
     }
 
     PrimitiveIterator.OfDouble iterator();
     default Spliterator.OfDouble spliterator() { return Spliterators.spliteratorUnknownSize(iterator(), 0); }
     default DoubleStream sequential() { return this; }
     default DoubleStream parallel() { return this; }
-    default DoubleStream flatMap(DoubleFunction<? extends DoubleStream> change) { return petrelOf(Steps.<Double, Double>flat(iterator(), item -> change.apply(item).iterator())); }
+    default DoubleStream flatMap(DoubleFunction<? extends DoubleStream> change) { return petrelOn(this, Steps.<Double, Double>flat(iterator(), item -> change.apply(item))); }
 
     default <R> R collect(Supplier<R> make, ObjDoubleConsumer<R> add, BiConsumer<R, R> join) {
         R out = make.get();
@@ -66,20 +68,23 @@ public interface DoubleStream extends BaseStream<Double, DoubleStream> {
     static DoubleStream generate(DoubleSupplier make) { return petrelOf(Stream.<Double>generate(() -> make.getAsDouble()).iterator()); }
     static DoubleStream iterate(double first, DoubleUnaryOperator change) { return petrelOf(Stream.<Double>iterate(first, item -> change.applyAsDouble(item)).iterator()); }
 
-    default DoubleStream filter(DoublePredicate test) { return petrelOf(Steps.filter(iterator(), item -> test.test(item))); }
-    default DoubleStream map(DoubleUnaryOperator change) { return petrelOf(Steps.<Double, Double>map(iterator(), item -> change.applyAsDouble(item))); }
-    default <U> Stream<U> mapToObj(DoubleFunction<? extends U> change) { return Stream.petrelOf(Steps.<Double, U>map(iterator(), item -> change.apply(item))); }
-    default IntStream mapToInt(DoubleToIntFunction change) { return IntStream.petrelOf(Steps.<Double, Integer>map(iterator(), item -> change.applyAsInt(item))); }
-    default LongStream mapToLong(DoubleToLongFunction change) { return LongStream.petrelOf(Steps.<Double, Long>map(iterator(), item -> change.applyAsLong(item))); }
-    default DoubleStream limit(long count) { return petrelOf(Steps.limit(iterator(), count)); }
-    default DoubleStream skip(long count) { return petrelOf(Steps.skip(iterator(), count)); }
-    default Stream<Double> boxed() { return Stream.petrelOf(iterator()); }
-    default DoubleStream distinct() { return petrelOf(boxed().distinct().iterator()); }
+    default DoubleStream filter(DoublePredicate test) { return petrelOn(this, Steps.filter(iterator(), item -> test.test(item))); }
+    default DoubleStream map(DoubleUnaryOperator change) { return petrelOn(this, Steps.<Double, Double>map(iterator(), item -> change.applyAsDouble(item))); }
+    default <U> Stream<U> mapToObj(DoubleFunction<? extends U> change) { return Stream.petrelOn(this, Steps.<Double, U>map(iterator(), item -> change.apply(item))); }
+    default IntStream mapToInt(DoubleToIntFunction change) { return IntStream.petrelOn(this, Steps.<Double, Integer>map(iterator(), item -> change.applyAsInt(item))); }
+    default LongStream mapToLong(DoubleToLongFunction change) { return LongStream.petrelOn(this, Steps.<Double, Long>map(iterator(), item -> change.applyAsLong(item))); }
+    default DoubleStream limit(long count) { return petrelOn(this, Steps.limit(iterator(), count)); }
+    default DoubleStream skip(long count) { return petrelOn(this, Steps.skip(iterator(), count)); }
+    default Stream<Double> boxed() { return Stream.petrelOn(this, iterator()); }
+    default DoubleStream distinct() { return petrelOn(this, boxed().distinct().iterator()); }
 
     default DoubleStream sorted() {
-        double[] all = toArray();
-        Arrays.sort(all);
-        return of(all);
+        Iterator<Double> from = iterator();
+        return petrelOn(this, Steps.later(() -> {
+            double[] all = petrelOf(from).toArray();
+            Arrays.sort(all);
+            return of(all).iterator();
+        }));
     }
 
     default DoubleStream peek(DoubleConsumer action) {
@@ -115,16 +120,14 @@ public interface DoubleStream extends BaseStream<Double, DoubleStream> {
         return OptionalDouble.of(value);
     }
 
-    default double sum() { return reduce(0, (a, b) -> a + b); }
+    default double sum() { return summaryStatistics().getSum(); }
     default OptionalDouble min() { return reduce((a, b) -> Math.min(a, b)); }
     default OptionalDouble max() { return reduce((a, b) -> Math.max(a, b)); }
     default long count() { return boxed().count(); }
 
     default OptionalDouble average() {
-        double sum = 0;
-        long count = 0;
-        for (Iterator<Double> all = iterator(); all.hasNext(); count++) sum += all.next();
-        return count == 0 ? OptionalDouble.empty() : OptionalDouble.of(sum / count);
+        java.util.DoubleSummaryStatistics all = summaryStatistics();
+        return all.getCount() == 0 ? OptionalDouble.empty() : OptionalDouble.of(all.getAverage());
     }
 
     default boolean anyMatch(DoublePredicate test) { return filter(test).iterator().hasNext(); }
@@ -135,5 +138,36 @@ public interface DoubleStream extends BaseStream<Double, DoubleStream> {
     default OptionalDouble findFirst() {
         Iterator<Double> all = iterator();
         return all.hasNext() ? OptionalDouble.of(all.next()) : OptionalDouble.empty();
+    }
+    interface Builder extends java.util.function.DoubleConsumer {
+        void accept(double item);
+        DoubleStream build();
+
+        default Builder add(double item) {
+            accept(item);
+            return this;
+        }
+    }
+
+    @FunctionalInterface interface DoubleMapMultiConsumer { void accept(double item, java.util.function.DoubleConsumer to); }
+
+    static Builder builder() {
+        Stream.Builder<Double> all = Stream.builder();
+        return new Builder() {
+            public void accept(double item) { all.accept(item); }
+            public DoubleStream build() { return petrelOf(all.build().iterator()); }
+        };
+    }
+
+    static DoubleStream iterate(double first, java.util.function.DoublePredicate goes, java.util.function.DoubleUnaryOperator change) { return petrelOf(Stream.<Double>iterate(first, item -> goes.test(item), item -> change.applyAsDouble(item)).iterator()); }
+    default DoubleStream takeWhile(java.util.function.DoublePredicate test) { return petrelOn(this, boxed().takeWhile(item -> test.test(item)).iterator()); }
+    default DoubleStream dropWhile(java.util.function.DoublePredicate test) { return petrelOn(this, boxed().dropWhile(item -> test.test(item)).iterator()); }
+
+    default DoubleStream mapMulti(DoubleMapMultiConsumer change) {
+        return flatMap(item -> {
+            Builder all = builder();
+            change.accept(item, all);
+            return all.build();
+        });
     }
 }

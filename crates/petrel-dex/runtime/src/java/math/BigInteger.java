@@ -439,4 +439,31 @@ public class BigInteger extends Number implements Comparable<BigInteger> {
         }
         return out.append(sign < 0 ? "-" : "").reverse().toString();
     }
+    public BigInteger(byte[] bytes, int start, int count) { this(java.util.Arrays.copyOfRange(bytes, start, start + count)); }
+    public BigInteger(int sign, byte[] bytes, int start, int count) { this(sign, java.util.Arrays.copyOfRange(bytes, start, start + count)); }
+    public BigInteger(int bits, int sure, java.util.Random random) { this(1, probablePrime(bits, random).toByteArray()); }
+
+    public static BigInteger probablePrime(int bits, java.util.Random random) {
+        if (bits < 2) throw new ArithmeticException("bitLength < 2");
+        for (;;) {
+            BigInteger one = new BigInteger(bits, random).setBit(bits - 1);
+            if (bits > 2) one = one.setBit(0);
+            if (one.isProbablePrime(100)) return one;
+        }
+    }
+
+    public BigInteger parallelMultiply(BigInteger by) { return multiply(by); }
+
+    public BigInteger[] sqrtAndRemainder() {
+        BigInteger root = sqrt();
+        return new BigInteger[] {root, subtract(root.multiply(root))};
+    }
+
+    private int small(int bits, String name) {
+        if (bitLength() >= bits) throw new ArithmeticException("BigInteger out of " + name + " range");
+        return intValue();
+    }
+
+    public short shortValueExact() { return (short) small(16, "short"); }
+    public byte byteValueExact() { return (byte) small(8, "byte"); }
 }

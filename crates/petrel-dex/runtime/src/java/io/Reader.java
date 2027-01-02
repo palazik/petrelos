@@ -46,4 +46,5 @@ public abstract class Reader implements Readable, Closeable {
         for (int n; (n = read(part)) >= 0; sum += n) out.write(part, 0, n);
         return sum;
     }
+    public static Reader nullReader() { return new StringReader(""); }
 }

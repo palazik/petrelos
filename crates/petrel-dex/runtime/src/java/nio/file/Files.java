@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package java.nio.file;
 
+import java.nio.file.attribute.FileOwnerAttributeView;
+import java.nio.file.attribute.GroupPrincipal;
+import java.nio.file.attribute.PosixFileAttributeView;
+import java.nio.file.attribute.PosixFileAttributes;
+import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.UserPrincipal;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.File;
@@ -190,8 +196,11 @@ public final class Files {
 
     public static <A extends BasicFileAttributes> A readAttributes(Path path, Class<A> type, LinkOption... options) throws IOException {
         File file = there(path);
-        if (type != BasicFileAttributes.class) throw new UnsupportedOperationException();
-        return (A) new BasicFileAttributes() {
+        if (type != BasicFileAttributes.class && type != PosixFileAttributes.class) throw new UnsupportedOperationException();
+        return (A) new PosixFileAttributes() {
+            public UserPrincipal owner() { return APP; }
+            public GroupPrincipal group() { return APP; }
+            public Set<PosixFilePermission> permissions() { return petrelAllowed(file); }
             public FileTime lastModifiedTime() { return FileTime.fromMillis(file.lastModified()); }
             public FileTime lastAccessTime() { return lastModifiedTime(); }
             public FileTime creationTime() { return lastModifiedTime(); }
@@ -205,10 +214,14 @@ public final class Files {
     }
 
     public static <V extends FileAttributeView> V getFileAttributeView(Path path, Class<V> type, LinkOption... options) {
-        if (type != BasicFileAttributeView.class) return null;
-        return (V) new BasicFileAttributeView() {
-            public String name() { return "basic"; }
-            public BasicFileAttributes readAttributes() throws IOException { return Files.readAttributes(path, BasicFileAttributes.class); }
+        if (type != BasicFileAttributeView.class && type != PosixFileAttributeView.class && type != FileOwnerAttributeView.class) return null;
+        return (V) new PosixFileAttributeView() {
+            public String name() { return type == BasicFileAttributeView.class ? "basic" : type == PosixFileAttributeView.class ? "posix" : "owner"; }
+            public PosixFileAttributes readAttributes() throws IOException { return Files.readAttributes(path, PosixFileAttributes.class); }
+            public void setPermissions(Set<PosixFilePermission> all) throws IOException { setPosixFilePermissions(path, all); }
+            public void setGroup(GroupPrincipal group) {}
+            public UserPrincipal getOwner() { return APP; }
+            public void setOwner(UserPrincipal owner) {}
             public void setTimes(FileTime changed, FileTime read, FileTime made) throws IOException { if (changed != null) setLastModifiedTime(path, changed); }
         };
     }
@@ -236,20 +249,43 @@ public final class Files {
         return stream(out);
     }
 
-    /** Names like `*.{txt,md}`. */
-    public static DirectoryStream<Path> newDirectoryStream(Path folder, String glob) throws IOException {
+    /** Names like `*.{txt,md}` as a regular expression. */
+    static String petrelGlob(String glob) {
         StringBuilder out = new StringBuilder();
         boolean choice = false;
-        for (char c : glob.toCharArray()) {
-            if (c == '*') out.append("[^/]*");
-            else if (c == '?') out.append("[^/]");
-            else if (c == '{' || c == '}') { out.append(c == '{' ? "(?:" : ")"); choice = c == '{'; }
-            else if (c == ',' && choice) out.append('|');
-            else if (c == '[' || c == ']' || Character.isLetterOrDigit(c)) out.append(c);
-            else out.append('\\').append(c);
+        for (int i = 0; i < glob.length(); i++) {
+            char c = glob.charAt(i);
+            if (c == '*') {
+                boolean deep = i + 1 < glob.length() && glob.charAt(i + 1) == '*';
+                if (deep) i++;
+                out.append(deep ? ".*" : "[^/]*");
+            } else if (c == '?') {
+                out.append("[^/]");
+            } else if (c == '{' || c == '}') {
+                out.append(c == '{' ? "(?:" : ")");
+                choice = c == '{';
+            } else if (c == ',' && choice) {
+                out.append('|');
+            } else if (c == '[') {
+                int end = glob.indexOf(']', i + 2);
+                if (end < 0) throw new java.util.regex.PatternSyntaxException("Missing ']'", glob, i);
+                String inside = glob.substring(i + 1, end);
+                out.append('[').append(inside.startsWith("!") ? "^" + inside.substring(1).replace("\\", "\\\\") : inside.replace("\\", "\\\\")).append(']');
+                i = end;
+            } else if (Character.isLetterOrDigit(c)) {
+                out.append(c);
+            } else {
+                if (c == '\\' && i + 1 < glob.length()) c = glob.charAt(++i);
+                out.append(Character.isLetterOrDigit(c) ? "" : "\\").append(c);
+            }
         }
-        String pattern = out.toString();
-        return newDirectoryStream(folder, one -> one.getFileName().toString().matches(pattern));
+        return out.toString();
+    }
+
+    public static DirectoryStream<Path> newDirectoryStream(Path folder, String glob) throws IOException {
+        if (glob.equals("*")) return newDirectoryStream(folder);
+        java.util.regex.Pattern pattern = java.util.regex.Pattern.compile(petrelGlob(glob));
+        return newDirectoryStream(folder, path -> pattern.matcher(path.getFileName().toString()).matches());
     }
 
     public static Stream<Path> list(Path folder) throws IOException { return inside(folder).stream(); }
@@ -293,4 +329,140 @@ public final class Files {
     }
 
     public static String probeContentType(Path path) { return java.net.URLConnection.guessContentTypeFromName(path.toString()); }
+
+    /** Everything belongs to the app. */
+    private static final class App implements GroupPrincipal {
+        public String getName() { return "app"; }
+        public String toString() { return "app"; }
+    }
+
+    private static final App APP = new App();
+
+    private static Set<PosixFilePermission> petrelAllowed(File file) {
+        Set<PosixFilePermission> out = java.util.EnumSet.noneOf(PosixFilePermission.class);
+        if (file.canRead()) out.add(PosixFilePermission.OWNER_READ);
+        if (file.canWrite()) out.add(PosixFilePermission.OWNER_WRITE);
+        if (file.isDirectory() || file.canExecute()) out.add(PosixFilePermission.OWNER_EXECUTE);
+        return out;
+    }
+
+    public static Set<PosixFilePermission> getPosixFilePermissions(Path path, LinkOption... options) throws IOException { return petrelAllowed(there(path)); }
+
+    public static Path setPosixFilePermissions(Path path, Set<PosixFilePermission> all) throws IOException {
+        there(path).setWritable(all.contains(PosixFilePermission.OWNER_WRITE));
+        return path;
+    }
+
+    public static UserPrincipal getOwner(Path path, LinkOption... options) throws IOException { there(path); return APP; }
+    public static Path setOwner(Path path, UserPrincipal owner) throws IOException { there(path); return path; }
+
+    private static java.util.Map<String, Object> petrelAttributes(Path path) throws IOException {
+        PosixFileAttributes all = readAttributes(path, PosixFileAttributes.class);
+        java.util.Map<String, Object> out = new java.util.LinkedHashMap<>();
+        out.put("lastAccessTime", all.lastAccessTime());
+        out.put("lastModifiedTime", all.lastModifiedTime());
+        out.put("size", all.size());
+        out.put("creationTime", all.creationTime());
+        out.put("isSymbolicLink", false);
+        out.put("isRegularFile", all.isRegularFile());
+        out.put("fileKey", null);
+        out.put("isOther", false);
+        out.put("isDirectory", all.isDirectory());
+        return out;
+    }
+
+    public static java.util.Map<String, Object> readAttributes(Path path, String names, LinkOption... options) throws IOException {
+        int colon = names.indexOf(':');
+        String view = colon < 0 ? "basic" : names.substring(0, colon);
+        java.util.Map<String, Object> all = petrelAttributes(path);
+        if (view.equals("posix") || view.equals("unix")) {
+            all.put("permissions", getPosixFilePermissions(path));
+            all.put("owner", APP);
+            all.put("group", APP);
+        } else if (view.equals("owner")) {
+            all.clear();
+            all.put("owner", APP);
+        } else if (!view.equals("basic")) {
+            throw new UnsupportedOperationException("View '" + view + "' not available");
+        }
+        java.util.Map<String, Object> out = new java.util.HashMap<>();
+        for (String name : names.substring(colon + 1).split(",")) {
+            if (name.equals("*")) return all;
+            if (!all.containsKey(name)) throw new IllegalArgumentException("'" + name + "' not recognized");
+            out.put(name, all.get(name));
+        }
+        return out;
+    }
+
+    public static Object getAttribute(Path path, String name, LinkOption... options) throws IOException {
+        if (name.indexOf('*') >= 0 || name.indexOf(',') >= 0) throw new IllegalArgumentException(name);
+        return readAttributes(path, name, options).get(name.substring(name.indexOf(':') + 1));
+    }
+
+    @SuppressWarnings("unchecked") public static Path setAttribute(Path path, String name, Object value, LinkOption... options) throws IOException {
+        String plain = name.substring(name.indexOf(':') + 1);
+        if (plain.equals("lastModifiedTime")) setLastModifiedTime(path, (FileTime) value);
+        else if (plain.equals("permissions")) setPosixFilePermissions(path, (Set<PosixFilePermission>) value);
+        else if (!plain.equals("lastAccessTime") && !plain.equals("creationTime") && !plain.equals("owner") && !plain.equals("group")) throw new IllegalArgumentException("'" + plain + "' not recognized");
+        return path;
+    }
+
+    public static FileStore getFileStore(Path path) throws IOException {
+        File file = there(path);
+        return new FileStore() {
+            public String name() { return "petrel"; }
+            public String type() { return "petrel"; }
+            public boolean isReadOnly() { return false; }
+            public long getTotalSpace() { return file.getTotalSpace(); }
+            public long getUsableSpace() { return file.getUsableSpace(); }
+            public long getUnallocatedSpace() { return file.getFreeSpace(); }
+            public boolean supportsFileAttributeView(Class<? extends FileAttributeView> type) { return type == BasicFileAttributeView.class || type == PosixFileAttributeView.class; }
+            public boolean supportsFileAttributeView(String name) { return name.equals("basic") || name.equals("posix"); }
+
+            public Object getAttribute(String name) {
+                if (name.equals("totalSpace")) return getTotalSpace();
+                if (name.equals("usableSpace")) return getUsableSpace();
+                if (name.equals("unallocatedSpace")) return getUnallocatedSpace();
+                throw new UnsupportedOperationException("'" + name + "' not recognized");
+            }
+        };
+    }
+
+    public static long mismatch(Path a, Path b) throws IOException {
+        byte[] one = readAllBytes(a), two = readAllBytes(b);
+        for (int i = 0; i < one.length && i < two.length; i++) if (one[i] != two[i]) return i;
+        return one.length == two.length ? -1 : Math.min(one.length, two.length);
+    }
+
+    public static Stream<Path> find(Path start, int deep, java.util.function.BiPredicate<Path, BasicFileAttributes> test, FileVisitOption... options) throws IOException {
+        return walk(start, deep, options).filter(path -> {
+            try {
+                return test.test(path, readAttributes(path, BasicFileAttributes.class));
+            } catch (IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        });
+    }
+
+    public static java.nio.channels.FileChannel petrelOpen(Path path, OpenOption... options) throws IOException {
+        List<OpenOption> all = Arrays.asList(options);
+        boolean after = all.contains(StandardOpenOption.APPEND), writes = after || all.contains(StandardOpenOption.WRITE), reads = all.contains(StandardOpenOption.READ) || !writes;
+        if (reads && after) throw new IllegalArgumentException("READ + APPEND not allowed");
+        if (after && all.contains(StandardOpenOption.TRUNCATE_EXISTING)) throw new IllegalArgumentException("APPEND + TRUNCATE_EXISTING not allowed");
+        File file = path.toFile();
+        boolean there = file.exists();
+        if (writes && all.contains(StandardOpenOption.CREATE_NEW)) {
+            createFile(path);
+        } else if (!there) {
+            if (!writes || !all.contains(StandardOpenOption.CREATE)) throw new NoSuchFileException(path.toString());
+            createFile(path);
+        } else if (writes && all.contains(StandardOpenOption.TRUNCATE_EXISTING)) {
+            petrel.Files.cut(file.getPath(), 0);
+        }
+        if (writes) petrel.Files.create(file.getPath(), true);
+        return petrel.Channel.of(file.getPath(), reads, writes, after, all.contains(StandardOpenOption.DELETE_ON_CLOSE));
+    }
+
+    public static java.nio.channels.SeekableByteChannel newByteChannel(Path path, OpenOption... options) throws IOException { return petrelOpen(path, options); }
+    public static java.nio.channels.SeekableByteChannel newByteChannel(Path path, Set<? extends OpenOption> options, FileAttribute<?>... attributes) throws IOException { return petrelOpen(path, options.toArray(new OpenOption[0])); }
 }

@@ -1462,6 +1462,9 @@ name = "petrel-dex"
 version = "0.0.1"
 dependencies = [
  "aes",
+ "encoding_rs",
+ "icu_normalizer",
+ "icu_properties",
  "image-webp",
  "miniz_oxide 0.8.9",
  "png",

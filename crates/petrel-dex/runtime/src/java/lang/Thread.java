@@ -192,4 +192,10 @@ public class Thread implements Runnable {
     public String toString() {
         return "Thread[" + getName() + "," + getPriority() + ",main]";
     }
+    public static void sleep(java.time.Duration time) throws InterruptedException { if (!time.isNegative()) sleep(time.toMillis(), time.getNano() % 1000000); }
+    public static void onSpinWait() { yield(); }
+    public final void join(long millis, int nanos) throws InterruptedException { join(nanos > 0 ? millis + 1 : millis); }
+    public static java.util.Map<Thread, StackTraceElement[]> getAllStackTraces() { java.util.Map<Thread, StackTraceElement[]> out = new java.util.HashMap<>(); out.put(currentThread(), currentThread().getStackTrace()); return out; }
+    public static int enumerate(Thread[] out) { if (out.length == 0) return 0; out[0] = currentThread(); return 1; }
+    public final long threadId() { return getId(); }
 }

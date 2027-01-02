@@ -58,4 +58,11 @@ public final class Optional<T> {
     public <U> Optional<U> flatMap(Function<? super T, ? extends Optional<? extends U>> change) {
         return value == null ? Optional.<U>empty() : (Optional<U>) change.apply(value);
     }
+    public void ifPresentOrElse(Consumer<? super T> action, Runnable other) {
+        if (value != null) action.accept(value);
+        else other.run();
+    }
+
+    @SuppressWarnings("unchecked") public Optional<T> or(Supplier<? extends Optional<? extends T>> other) { return value != null ? this : Objects.requireNonNull((Optional<T>) other.get()); }
+    public java.util.stream.Stream<T> stream() { return value == null ? java.util.stream.Stream.<T>empty() : java.util.stream.Stream.of(value); }
 }

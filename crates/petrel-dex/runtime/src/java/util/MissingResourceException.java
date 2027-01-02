@@ -2,7 +2,14 @@
 package java.util;
 
 public class MissingResourceException extends RuntimeException {
-    public MissingResourceException(String message, String owner, String key) {
+    private final String type, key;
+
+    public MissingResourceException(String message, String type, String key) {
         super(message);
+        this.type = type;
+        this.key = key;
     }
+
+    public String getClassName() { return type; }
+    public String getKey() { return key; }
 }
