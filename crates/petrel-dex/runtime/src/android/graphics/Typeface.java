@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package android.graphics;
 
+import android.graphics.fonts.FontFamily;
+import android.graphics.fonts.FontStyle;
+
 /** There is one family of letters, in two weights. */
 public class Typeface {
     public static final int NORMAL = 0, BOLD = 1, ITALIC = 2, BOLD_ITALIC = 3;
@@ -24,6 +27,26 @@ public class Typeface {
         public Builder setTtcIndex(int index) { return this; }
         public Builder setFallback(String name) { return this; }
         public Typeface build() { return bold ? DEFAULT_BOLD : DEFAULT; }
+    }
+
+    /** Looks for the letters of an app. What it finds looks like the one family that there is. */
+    public static final class CustomFallbackBuilder {
+        private static final int MOST = 64;
+        private int count = 1;
+        private FontStyle style;
+
+        public CustomFallbackBuilder(FontFamily family) { if (family == null) throw new NullPointerException(); }
+        public static int getMaxCustomFallbackCount() { return MOST; }
+        public CustomFallbackBuilder setSystemFallback(String name) { if (name == null) throw new NullPointerException(); return this; }
+        public CustomFallbackBuilder setStyle(FontStyle style) { this.style = style; return this; }
+
+        public CustomFallbackBuilder addCustomFallback(FontFamily family) {
+            if (family == null) throw new NullPointerException();
+            if (++count > MOST) throw new IllegalArgumentException("Custom fallback limit exceeded(" + MOST + ")");
+            return this;
+        }
+
+        public Typeface build() { return style == null ? DEFAULT : create(DEFAULT, style.getWeight(), style.getSlant() == FontStyle.FONT_SLANT_ITALIC); }
     }
 
     private final int style;
