@@ -654,6 +654,16 @@ impl Reader {
             return;
         };
         self.flush();
+        // Pages that load their pictures with scripts often have each one again for those without.
+        if self.open.iter().any(|open| open.name == "noscript")
+            && let Some(Block {
+                kind: BlockKind::Picture(last),
+                ..
+            }) = self.page.blocks.last()
+            && last.url == url.as_str()
+        {
+            return;
+        }
         let picture = Picture {
             url: url.into(),
             words,
@@ -791,10 +801,23 @@ fn tidy(text: &str, most: usize) -> String {
 
 /// From a list of sizes, the smallest picture that is large enough for this screen.
 fn smallest_enough(set: &str) -> Option<&str> {
-    let all = set.split(", ").take(32).filter_map(|one| {
-        let mut words = one.split_whitespace();
-        let url = words.next()?.trim_end_matches(',');
-        let size = words.next().unwrap_or("1x");
+    let mut rest = set;
+    let each = std::iter::from_fn(|| {
+        rest = rest.trim_start_matches(|c: char| c == ',' || c.is_ascii_whitespace());
+        let end = rest.find(|c: char| c.is_ascii_whitespace());
+        let (word, after) = rest.split_at(end.unwrap_or(rest.len()));
+        // An address can have commas in it, but not at its end: there one means that no size follows.
+        let url = word.trim_end_matches(',');
+        let size;
+        (size, rest) = if url.len() < word.len() {
+            ("", after)
+        } else {
+            after.split_once(',').unwrap_or((after, ""))
+        };
+        let size = size.split_ascii_whitespace().next().unwrap_or("1x");
+        (!url.is_empty()).then_some((url, size))
+    });
+    let all = each.take(32).filter_map(|(url, size)| {
         let wide = match size.strip_suffix('x') {
             Some(times) => times.parse::<f32>().ok()? * 400.0,
             None => size.strip_suffix('w')?.parse().ok()?,

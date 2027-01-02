@@ -149,6 +149,48 @@ fn pictures_that_can_be_shown() {
 }
 
 #[test]
+fn lists_of_pictures_are_written_in_many_ways() {
+    for (set, wanted) in [
+        ("a.jpg 320w, b.jpg 700w", "b.jpg"),
+        ("a.jpg 320w,b.jpg 700w", "b.jpg"),
+        ("\n  a.jpg 320w,\n  b.jpg 700w,\n", "b.jpg"),
+        ("a.jpg 1x,b.jpg 2x", "b.jpg"),
+        ("a.jpg, b.jpg 2x", "b.jpg"),
+        ("a.jpg 320w , b.jpg 700w", "b.jpg"),
+        // A comma inside an address belongs to it.
+        (
+            "w_320,h_200/a.jpg 320w,w_700,h_400/a.jpg 700w",
+            "w_700,h_400/a.jpg",
+        ),
+        ("data:image/gif;base64,R0lGOD 1x,b.jpg 2x", "b.jpg"),
+        ("a.jpg 700w 400h, b.jpg 2000w", "a.jpg"),
+        ("a.jpg wide, b.jpg 700w", "b.jpg"),
+        ("a.jpg", "a.jpg"),
+    ] {
+        assert_eq!(smallest_enough(set), Some(wanted), "{set:?}");
+    }
+    for set in ["", " ", ",", " , ,", "a.jpg wide", "a.jpg NaNw"] {
+        assert_eq!(smallest_enough(set), None, "{set:?}");
+    }
+}
+
+#[test]
+fn a_picture_for_those_without_scripts_is_not_shown_twice() {
+    let one = "!https://example.com/a/a.jpg \"A\"";
+    let other = "!https://example.com/a/b.jpg \"B\"";
+    let lazy = "<img src=wait.gif data-src=a.jpg alt=A>";
+    let twice = format!("{lazy}<noscript><img src=a.jpg alt=A></noscript>");
+    assert_eq!(show(&twice), [one]);
+    // Another one is shown, and so is the only one.
+    let both = format!("{lazy}<noscript><img src=b.jpg alt=B></noscript>");
+    assert_eq!(show(&both), [one, other]);
+    let only = "<img src=wait.gif alt=A><noscript><img src=a.jpg alt=A></noscript>";
+    assert_eq!(show(only), [one]);
+    // Whoever writes it twice outside of that means it.
+    assert_eq!(show(&format!("{lazy}{lazy}")), [one, one]);
+}
+
+#[test]
 fn what_it_is_about_comes_first() {
     let long = "word ".repeat(60);
     let html = format!(
