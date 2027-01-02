@@ -14,6 +14,7 @@ mod canvas;
 mod class;
 mod heap;
 mod host;
+mod jni;
 mod letters;
 mod math;
 mod native;
@@ -130,6 +131,7 @@ pub struct Vm {
     /// Whether it is time for what was to be done later.
     ticking: bool,
     host: Host,
+    jni: jni::Jni,
     /// Methods that were looked up by the class of an object: class, method, and what it has instead.
     chosen: Vec<(Id, u32, u32)>,
     /// The method whose native was called last.
@@ -204,6 +206,7 @@ impl Vm {
             now: 0,
             ticking: false,
             host,
+            jni: jni::Jni::default(),
             chosen: vec![(0, 0, 0); 1024],
             called: 0,
             known: Known::default(),

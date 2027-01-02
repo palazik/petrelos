@@ -710,6 +710,10 @@ impl Vm {
                 self.methods[method as usize].native = Some(native);
                 return Ok(());
             }
+            if owner.dex != 0 && self.jni.bridge.is_some() {
+                self.methods[method as usize].native = Some(jni::foreign);
+                return Ok(());
+            }
             let text = if owner.dex == 0 {
                 format!("{class}.{}{} is not supported", m.name, m.shape)
             } else {

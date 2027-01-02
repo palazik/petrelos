@@ -57,6 +57,20 @@ const MIME_TYPE: u32 = 0x0101_0026;
 const SCHEME: u32 = 0x0101_0027;
 
 impl Apk {
+    /// The libraries that the app brings for a kind of processor, by the name of their folder.
+    pub fn libraries(&self, processor: &str) -> Result<Vec<(String, Vec<u8>)>> {
+        let folder = format!("lib/{processor}/");
+        let names = self.files.names().filter_map(|name| {
+            let name = name.strip_prefix(&folder)?;
+            (name.ends_with(".so") && !name.contains('/')).then(|| name.to_owned())
+        });
+        let read = |name: String| {
+            let bytes = self.files.file(&format!("{folder}{name}"))?;
+            Ok((name, bytes))
+        };
+        names.take(MOST).map(read).collect()
+    }
+
     pub fn info(&self) -> Info {
         self.info.clone()
     }

@@ -183,6 +183,21 @@ impl App {
         online: bool,
         opens: Option<Opened>,
     ) -> Result<Self, Error> {
+        Self::start_with(apk, screen, store, measure, clock, online, opens, None)
+    }
+
+    /// The same, with somebody who can run the app's own libraries.
+    #[expect(clippy::too_many_arguments)]
+    pub fn start_with(
+        apk: Apk,
+        screen: Screen,
+        store: Store,
+        measure: Box<dyn Measure + Send>,
+        clock: Clock,
+        online: bool,
+        opens: Option<Opened>,
+        bridge: Option<Box<dyn crate::Bridge>>,
+    ) -> Result<Self, Error> {
         let sizes = [screen.width, screen.height, screen.density];
         if !sizes
             .iter()
@@ -197,6 +212,7 @@ impl App {
         host.online = online;
         host.opens = opens.map(|opened| host.opened(opened)).unwrap_or_default();
         let mut vm = Vm::new(apk, host)?;
+        vm.jni.bridge = bridge;
         vm.begin().map_err(|stop| vm.describe(stop))?;
         vm.pump(false)?;
         if let (true, Some(why)) = (vm.host.finished, vm.apk.problems.last()) {

@@ -193,6 +193,7 @@ fn place(vm: &mut Vm, a: &[i64]) -> Out {
 fn thread(name: &str) -> Option<Native> {
     Some(match name {
         "currentThread" => |vm, _| Ok(vm.threads[vm.current].as_ref().ok_or(BAD)?.object),
+        "self" => |vm, _| Ok(vm.current as i64),
         "begin" => |vm, a| {
             // An app's own class may have a method of this name too, and it is not the one.
             let class = vm.class("Ljava/lang/Thread;")?;

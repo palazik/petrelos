@@ -6,12 +6,44 @@ public class ByteBuffer extends Buffer implements Comparable<ByteBuffer> {
     private final int start;
     private final boolean fixed;
     private boolean little, direct;
+    /** Where it is, if it is memory of a library and not ours. Then there are no `bytes`. */
+    private long address;
 
     ByteBuffer(byte[] bytes, int start, int capacity, boolean fixed) {
         super(capacity);
         this.bytes = bytes;
         this.start = start;
         this.fixed = fixed;
+    }
+
+    /** A buffer over the same memory, which begins this far behind the start of this one. */
+    private ByteBuffer part(int from, int capacity, boolean fixed) {
+        ByteBuffer out = new ByteBuffer(bytes, start + from, capacity, fixed);
+        out.direct = direct;
+        if (address != 0) out.address = address + from;
+        return out;
+    }
+
+    private byte see(int at) {
+        if (address == 0) return bytes[start + at];
+        byte[] one = new byte[1];
+        petrel.Jni.peek(address + at, one, 0, 1);
+        return one[0];
+    }
+
+    private void set(int at, byte value) {
+        if (address == 0) bytes[start + at] = value;
+        else petrel.Jni.poke(address + at, new byte[] {value}, 0, 1);
+    }
+
+    private void read(int at, byte[] out, int from, int count) {
+        if (address == 0) System.arraycopy(bytes, start + at, out, from, count);
+        else petrel.Jni.peek(address + at, out, from, count);
+    }
+
+    private void write(int at, byte[] in, int from, int count) {
+        if (address == 0) System.arraycopy(in, from, bytes, start + at, count);
+        else petrel.Jni.poke(address + at, in, from, count);
     }
 
     public static ByteBuffer allocate(int capacity) {
@@ -46,12 +78,24 @@ public class ByteBuffer extends Buffer implements Comparable<ByteBuffer> {
 
     private long number(int at, int size) {
         long value = 0;
+        if (address != 0) {
+            byte[] all = new byte[size];
+            read(at, all, 0, size);
+            for (int i = 0; i < size; i++) value = value << 8 | all[little ? size - 1 - i : i] & 255;
+            return value;
+        }
         for (int i = 0; i < size; i++) value = value << 8 | bytes[start + at + (little ? size - 1 - i : i)] & 255;
         return value;
     }
 
     private ByteBuffer number(int at, int size, long value) {
         check();
+        if (address != 0) {
+            byte[] all = new byte[size];
+            for (int i = 0; i < size; i++, value >>= 8) all[little ? i : size - 1 - i] = (byte) value;
+            write(at, all, 0, size);
+            return this;
+        }
         for (int i = 0; i < size; i++, value >>= 8) bytes[start + at + (little ? i : size - 1 - i)] = (byte) value;
         return this;
     }
@@ -60,25 +104,25 @@ public class ByteBuffer extends Buffer implements Comparable<ByteBuffer> {
         if (fixed) throw new ReadOnlyBufferException();
     }
 
-    public byte get() { return bytes[start + take(1)]; }
-    public byte get(int index) { return bytes[start + at(index, 1)]; }
+    public byte get() { return see(take(1)); }
+    public byte get(int index) { return see(at(index, 1)); }
     public ByteBuffer get(byte[] out) { return get(out, 0, out.length); }
 
     public ByteBuffer get(byte[] out, int from, int count) {
         petrel.Files.check(out.length, from, count);
-        System.arraycopy(bytes, start + take(count), out, from, count);
+        read(take(count), out, from, count);
         return this;
     }
 
     public ByteBuffer put(byte value) {
         check();
-        bytes[start + give(1)] = value;
+        set(give(1), value);
         return this;
     }
 
     public ByteBuffer put(int index, byte value) {
         check();
-        bytes[start + at(index, 1)] = value;
+        set(at(index, 1), value);
         return this;
     }
 
@@ -87,13 +131,19 @@ public class ByteBuffer extends Buffer implements Comparable<ByteBuffer> {
     public ByteBuffer put(byte[] in, int from, int count) {
         check();
         petrel.Files.check(in.length, from, count);
-        System.arraycopy(in, from, bytes, start + give(count), count);
+        write(give(count), in, from, count);
         return this;
     }
 
     public ByteBuffer put(ByteBuffer in) {
         int count = in.remaining();
-        put(in.bytes, in.start + in.position, count);
+        if (in.address == 0) {
+            put(in.bytes, in.start + in.position, count);
+        } else {
+            byte[] all = new byte[count];
+            in.read(in.position, all, 0, count);
+            put(all, 0, count);
+        }
         in.position += count;
         return this;
     }
@@ -142,7 +192,7 @@ public class ByteBuffer extends Buffer implements Comparable<ByteBuffer> {
 
     /** All of it, in the same order of bytes, for a view. */
     private ByteBuffer whole() {
-        ByteBuffer out = new ByteBuffer(bytes, start, capacity, fixed);
+        ByteBuffer out = part(0, capacity, fixed);
         out.little = little;
         return out;
     }
@@ -151,31 +201,37 @@ public class ByteBuffer extends Buffer implements Comparable<ByteBuffer> {
     public ByteBuffer asReadOnlyBuffer() { return copy(true); }
 
     private ByteBuffer copy(boolean fixed) {
-        ByteBuffer out = new ByteBuffer(bytes, start, capacity, fixed);
+        ByteBuffer out = part(0, capacity, fixed);
         out.limit = limit;
         out.position = position;
         out.mark = mark;
-        out.direct = direct;
         return out;
     }
 
-    public ByteBuffer slice() { return new ByteBuffer(bytes, start + position, remaining(), fixed); }
+    public ByteBuffer slice() { return part(position, remaining(), fixed); }
 
     public ByteBuffer compact() {
         check();
         int rest = remaining();
-        System.arraycopy(bytes, start + position, bytes, start, rest);
+        if (address == 0) {
+            System.arraycopy(bytes, start + position, bytes, start, rest);
+        } else {
+            byte[] all = new byte[rest];
+            read(position, all, 0, rest);
+            write(0, all, 0, rest);
+        }
         clear();
         position = rest;
         return this;
     }
 
     public boolean isReadOnly() { return fixed; }
-    public final boolean hasArray() { return !fixed; }
+    public final boolean hasArray() { return !fixed && address == 0; }
     public final int arrayOffset() { return start; }
 
     public final byte[] array() {
         check();
+        if (address != 0) throw new UnsupportedOperationException();
         return bytes;
     }
 
@@ -238,7 +294,7 @@ public class ByteBuffer extends Buffer implements Comparable<ByteBuffer> {
 
     public ByteBuffer slice(int from, int length) {
         java.util.Objects.checkFromIndexSize(from, length, limit);
-        return new ByteBuffer(bytes, start + from, length, fixed);
+        return part(from, length, fixed);
     }
 
     public ByteBuffer get(int index, byte[] out) { return get(index, out, 0, out.length); }

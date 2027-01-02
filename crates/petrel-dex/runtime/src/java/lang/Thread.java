@@ -65,6 +65,7 @@ public class Thread implements Runnable {
     public static native Thread currentThread();
     public static native boolean holdsLock(Object object);
     private static native int begin(Thread thread);
+    private static native int self();
     private static native void rest(long millis);
     private static native boolean asked(int number, boolean forget);
     private static native void wake(int number);
@@ -78,6 +79,18 @@ public class Thread implements Runnable {
         } catch (Throwable error) {
             getUncaughtExceptionHandler().uncaughtException(this, error);
         }
+        petrelOver();
+    }
+
+    /** Not for apps: this stands for a thread that a library has made, and runs already. */
+    public void petrelGuest(String name) {
+        this.name = name;
+        priority = NORM_PRIORITY;
+        started = true;
+        number = self();
+    }
+
+    public void petrelOver() {
         synchronized (this) {
             over = true;
             notifyAll();

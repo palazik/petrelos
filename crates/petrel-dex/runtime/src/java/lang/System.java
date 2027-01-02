@@ -55,12 +55,12 @@ public final class System {
     public static String setProperty(String name, String value) { return (String) getProperties().setProperty(name, value); }
 
     public static void loadLibrary(String name) {
-        throw new UnsatisfiedLinkError("Native code (" + name + ") is not supported");
+        if (name.indexOf('/') >= 0) throw new UnsatisfiedLinkError("Directory separator should not appear in library name: " + name);
+        petrel.Jni.load(mapLibraryName(name));
     }
 
-    public static void load(String name) {
-        loadLibrary(name);
-    }
+    /** All libraries are in the package, wherever an app believes that they are. */
+    public static void load(String path) { petrel.Jni.load(path.substring(path.lastIndexOf('/') + 1)); }
     public static void setIn(InputStream stream) { in = stream; }
     public static java.io.Console console() { return null; }
     public static void setProperties(Properties now) { properties = now; }

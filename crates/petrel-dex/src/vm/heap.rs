@@ -251,6 +251,7 @@ impl Vm {
             }
             used += EACH + o.body.size();
         }
+        self.jni.sweep(marked);
         self.locks
             .retain(|&id, _| marked.get(id as usize) == Some(&true));
         // Low numbers first, so that memory stays together.
@@ -285,6 +286,7 @@ impl Vm {
             out.extend(&thread.stack[..thread.top.min(thread.stack.len())]);
             out.extend(thread.state.waits_for());
         }
+        self.jni.roots(&mut out);
         out
     }
 }

@@ -3,6 +3,7 @@
 //! world is what the host gives it through [`App`].
 #![forbid(unsafe_code)]
 mod archive;
+mod bridge;
 mod dex;
 mod film;
 mod image;
@@ -14,6 +15,7 @@ mod system;
 mod vm;
 mod wish;
 
+pub use bridge::{Answer, Ask, Bridge, Handle, Reply, Start, kinds};
 pub use image::Picture;
 pub use manifest::{Apk, Info};
 pub use net::{NET_WINDOW, NetAsk, NetFailure, NetNews};

@@ -26,6 +26,8 @@ pub(super) enum State {
     Regain(u32, u32),
     /// Waits until an object is free.
     Free(u32),
+    /// Waits for its partner in a library.
+    Native,
 }
 
 impl State {
@@ -99,6 +101,7 @@ impl Vm {
             State::Park(at) if now >= at && (i > 0 || self.ticking) => State::Ready,
             State::Wait(id, at, count) if now >= at => State::Regain(id, count),
             State::Free(id) if free(id) => State::Ready,
+            State::Native if self.jni.ready(i) => State::Ready,
             state => state,
         };
         let state = match state {
@@ -117,6 +120,7 @@ impl Vm {
     /// Lets all threads run until they rest. True if some have more to do.
     pub(super) fn pump(&mut self, ticking: bool) -> Result<bool, Error> {
         self.ticking = ticking;
+        self.welcome().map_err(|stop| self.describe(stop))?;
         self.spent = 0;
         let mut behind = 0;
         let mut next = 0;
@@ -126,6 +130,10 @@ impl Vm {
                 .map(|k| (next + k) % count)
                 .find(|&i| self.wakes(i))
             else {
+                // Others may have come meanwhile.
+                if self.welcome().map_err(|stop| self.describe(stop))? {
+                    continue;
+                }
                 return Ok(false);
             };
             next = i + 1;
@@ -192,6 +200,7 @@ impl Vm {
 
     fn end(&mut self, i: usize) {
         self.threads[i] = None;
+        self.jni.end(i);
         self.locks.retain(|_, lock| lock.0 as usize != i);
     }
 
@@ -205,15 +214,20 @@ impl Vm {
                 State::Ready => true,
                 State::Until(at) | State::Park(at) | State::Wait(_, at, _) => at <= self.now,
                 State::Regain(id, _) | State::Free(id) => !self.locks.contains_key(&id),
+                State::Native => false,
             })
     }
 
     /// When something wants to run again, if ever.
     pub(super) fn next_time(&self) -> Option<i64> {
-        let times = self.threads.iter().flatten().filter_map(|t| match t.state {
+        let all = self.threads.iter().enumerate();
+        let all = all.filter_map(|(i, t)| Some((i, t.as_ref()?)));
+        let times = all.filter_map(|(i, t)| match t.state {
             State::Ready => Some(0),
             State::Until(at) | State::Park(at) | State::Wait(_, at, _) => Some(at),
             State::Regain(id, _) | State::Free(id) => (!self.locks.contains_key(&id)).then_some(0),
+            State::Native if self.jni.ready(i) => Some(0),
+            State::Native => (!self.jni.wakes()).then_some(self.now + 1),
         });
         times.min().filter(|&at| at < i64::MAX)
     }

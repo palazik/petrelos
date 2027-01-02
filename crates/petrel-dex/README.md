@@ -27,7 +27,7 @@ Tried with real apps from F-Droid, on a PC. Nothing of this was tried on the pho
 | Habits 1.2.0, Box Breathing 1.0.14 | Open. Box Breathing cannot speak |
 | Minos 1.0.4, Cat Hunt 1.7, Six Shooter 1.2, TodoTree 1.5, Micro Timer 1.9, uNote 1.9.2, E6B Flight Computer 2.0 | Open and show what they should. They were not used further |
 
-Apps with native code (`.so` files), Google services, accounts, video, a camera or web pages with scripts do not work, and neither do most large apps. An app that asks whether there is sound, a sensor, a place or a camera is told that there is none.
+Libraries for the processor (`.so` files) run through [petrel-native](../petrel-native/README.md), as far as it goes. Google services, accounts, video, a camera or web pages with scripts do not work, and neither do most large apps. An app that asks whether there is sound, a sensor, a place or a camera is told that there is none.
 
 ## What there is
 
