@@ -116,7 +116,10 @@ fn a_locked_process_can_do_nothing() {
         .output()
         .unwrap();
     let words = String::from_utf8_lossy(&output.stdout);
-    assert_eq!(words.trim(), "locked: nothing works");
+    assert_eq!(
+        words.trim(),
+        "locked: nothing works\nlocked with libraries: nothing works"
+    );
     // A folder with something in it is not empty.
     let output = Command::new(PROGRAM).arg(&place.0).output().unwrap();
     assert!(!output.status.success());

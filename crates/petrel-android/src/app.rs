@@ -4,15 +4,20 @@
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::io::{self, Read, Stdin, Stdout, stdin, stdout};
+use std::os::fd::OwnedFd;
+use std::sync::Arc;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use petrel_dex::{
-    Apk, App, Clock, Document, Draw, Measure, Opened, Outline, Picture, Screen, Store, Touch, Wish,
+    Apk, App, Bridge, Clock, Document, Draw, Measure, Opened, Outline, Picture, Screen, Store,
+    Touch, Wish,
 };
+use petrel_native::Native;
 use petrel_render::{Stamp, Text};
 use petrel_shell::android_face;
-use rustix::event::{PollFd, PollFlags, Timespec, poll};
+use rustix::event::{EventfdFlags, PollFd, PollFlags, Timespec, eventfd, poll};
 
+use crate::jail;
 use crate::net::{read_news, write_ask};
 use crate::wire::{MOST_IN, Message, Parts, draw, from, receive, to};
 
@@ -92,11 +97,29 @@ fn talk(input: &mut Input, line: &mut Stdout) -> io::Result<()> {
     }
     message.send(line)?;
 
-    let parts = match receive(input, MOST_IN)? {
-        Some((to::START, parts)) => parts,
-        Some((to::LOOK, _)) => return icon(apk).send(line),
+    let (looks, parts) = match receive(input, MOST_IN)? {
+        Some((to::START, parts)) => (false, parts),
+        Some((to::LOOK, _)) => (true, vec![]),
         _ => return Ok(()),
     };
+    // Nothing of the app has run until here. Its libraries are laid out, and then the lock closes.
+    let files = if looks {
+        vec![]
+    } else {
+        match apk.libraries(petrel_native::FOLDER) {
+            Ok(files) => files,
+            Err(why) => return over(line, Some(&why)),
+        }
+    };
+    let native = (!files.is_empty()).then(|| petrel_native::load(files));
+    let news = native.as_ref().map(wake).transpose()?;
+    if let Err(why) = jail::seal(native.is_some()) {
+        let why = format!("it could not be locked in ({why}), so it was not started");
+        return over(line, Some(&why));
+    }
+    if looks {
+        return icon(apk).send(line);
+    }
     let mut parts = Parts(&parts);
     let broken = || io::Error::from(io::ErrorKind::InvalidData);
     let [width, height, density] = parts.numbers().ok_or_else(broken)?;
@@ -124,7 +147,8 @@ fn talk(input: &mut Input, line: &mut Stdout) -> io::Result<()> {
     text.set_bold(bold);
     let letters = Box::new(Letters(RefCell::new(text)));
     let began = Instant::now();
-    let mut app = match App::start_at(
+    let bridge = native.map(|native| Box::new(native) as Box<dyn Bridge>);
+    let mut app = match App::start_with(
         apk,
         screen,
         store.unwrap_or_default(),
@@ -132,6 +156,7 @@ fn talk(input: &mut Input, line: &mut Stdout) -> io::Result<()> {
         clock,
         online,
         opens,
+        bridge,
     ) {
         Ok(app) => app,
         Err(why) => return over(line, Some(&why)),
@@ -147,6 +172,7 @@ fn talk(input: &mut Input, line: &mut Stdout) -> io::Result<()> {
         seen: true,
         moved: 0,
         waits: false,
+        news,
         last: Vec::new(),
         kept: HashSet::new(),
         kept_bytes: 0,
@@ -186,6 +212,16 @@ fn talk(input: &mut Input, line: &mut Stdout) -> io::Result<()> {
             return Ok(());
         }
     }
+}
+
+/// Something to wait for, which the threads of libraries make ready.
+fn wake(native: &Native) -> io::Result<Arc<OwnedFd>> {
+    let news = Arc::new(eventfd(0, EventfdFlags::NONBLOCK)?);
+    let other = news.clone();
+    native.wake_with(Box::new(move || {
+        let _ = rustix::io::write(&*other, &1_u64.to_ne_bytes());
+    }));
+    Ok(news)
 }
 
 fn icon(apk: Apk) -> Message {
@@ -301,6 +337,8 @@ struct Running {
     moved: u64,
     /// A frame is on its way to the screen. Until it is there, no other one is made.
     waits: bool,
+    /// Here a library says that something has happened.
+    news: Option<Arc<OwnedFd>>,
     /// The last frame, as it was sent.
     last: Vec<u8>,
     /// The pictures that the other side has.
@@ -348,9 +386,21 @@ impl Running {
             tv_sec: (left / 1000) as i64,
             tv_nsec: (left % 1000 * 1_000_000) as _,
         });
-        let mut sources = [PollFd::new(&input.0, PollFlags::IN)];
+        let mut sources = vec![PollFd::new(&input.0, PollFlags::IN)];
+        sources.extend(
+            self.news
+                .iter()
+                .map(|news| PollFd::new(&**news, PollFlags::IN)),
+        );
         match poll(&mut sources, left.as_ref()) {
-            Ok(count) => Ok(count > 0),
+            Ok(_) => {
+                if let Some(news) = &self.news
+                    && !sources[1].revents().is_empty()
+                {
+                    rustix::io::read(news, &mut [0; 8])?;
+                }
+                Ok(!sources[0].revents().is_empty())
+            }
             Err(rustix::io::Errno::INTR) => Ok(false),
             Err(error) => Err(error.into()),
         }

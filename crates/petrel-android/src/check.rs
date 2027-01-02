@@ -4,36 +4,59 @@
 //! runs that one before, and says what is on its screen and how long it took.
 
 use std::path::{Path, PathBuf};
-use std::process::exit;
+use std::process::{Command, exit};
 use std::time::{Duration, Instant};
 
 use petrel_android::Android;
 use petrel_shell::{AndroidCommand, AndroidDraw, AndroidLooks, AndroidNews};
 
+/// How this program asks itself to lock itself in, for an app with libraries or for one without.
+const WAYS: [&str; 2] = ["--plain", "--libraries"];
+
 fn main() {
     petrel_android::run_if_asked();
-    let mut words = std::env::args_os().skip(1).map(PathBuf::from);
-    let Some(empty) = words.next() else {
+    let words: Vec<PathBuf> = std::env::args_os().skip(1).map(PathBuf::from).collect();
+    let way = WAYS
+        .iter()
+        .position(|way| words.first().is_some_and(|word| word == Path::new(way)));
+    if let (Some(way), Some(empty)) = (way, words.get(1)) {
+        exit(escape(empty, way == 1));
+    }
+    let Some(empty) = words.first() else {
         eprintln!("petrel-android-check EMPTY_FOLDER [APK]");
         exit(2);
     };
-    let _ = std::fs::create_dir(&empty);
-    // First the app: once this process is locked, it cannot start another one.
-    if let Some(apk) = words.next()
-        && let Err(why) = run(empty.clone(), &apk)
+    let _ = std::fs::create_dir(empty);
+    if let Some(apk) = words.get(1)
+        && let Err(why) = run(empty.clone(), apk)
     {
         println!("the app does not run: {why}");
         exit(1);
     }
-    match petrel_android::try_to_escape(&empty) {
-        Ok(escapes) if escapes.is_empty() => println!("locked: nothing works"),
-        Ok(escapes) => {
-            println!("NOT LOCKED: it {}", escapes.join(", "));
+    // Once a process is locked, it cannot do anything else, so each way has one of its own.
+    let program = std::env::current_exe().unwrap_or_default();
+    for way in WAYS {
+        let status = Command::new(&program).arg(way).arg(empty).status();
+        if !status.is_ok_and(|status| status.success()) {
             exit(1);
         }
+    }
+}
+
+fn escape(empty: &Path, libraries: bool) -> i32 {
+    let with = if libraries { " with libraries" } else { "" };
+    match petrel_android::try_to_escape(empty, libraries) {
+        Ok(escapes) if escapes.is_empty() => {
+            println!("locked{with}: nothing works");
+            0
+        }
+        Ok(escapes) => {
+            println!("NOT LOCKED{with}: it {}", escapes.join(", "));
+            1
+        }
         Err(why) => {
-            println!("it cannot be locked: {why}");
-            exit(1);
+            println!("it cannot be locked{with}: {why}");
+            1
         }
     }
 }

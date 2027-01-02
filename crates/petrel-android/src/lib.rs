@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Runs Android apps for the shell. Their code is interpreted by `petrel-dex`, and as it comes from
-//! anywhere, each app gets a process of its own that can do nothing but compute: it has no files, no
+//! Runs Android apps for the shell. Their code is interpreted by `petrel-dex`, and their own
+//! libraries are run by `petrel-native`. As both come from anywhere, each app gets a process of its own that can do nothing but compute: it has no files, no
 //! network, no devices and no rights, and the kernel refuses it every call that it does not need. All
 //! it can do is to read messages from the shell's side and to write some back. Those are checked here
 //! before anything is done with them. If an app may use the internet, somebody outside of its process
@@ -15,9 +15,14 @@ mod wire;
 pub use host::Android;
 pub use net::{Connect, Lines, NET_WINDOW, NetAsk, NetFailure, NetNews, Tell};
 
-/// Locks this process in for good, tries to get out, and returns what worked. That should be nothing.
-pub fn try_to_escape(empty: &std::path::Path) -> Result<Vec<&'static str>, String> {
+/// Locks this process in for good, as for an app with libraries or without, tries to get out, and
+/// returns what worked. That should be nothing.
+pub fn try_to_escape(
+    empty: &std::path::Path,
+    libraries: bool,
+) -> Result<Vec<&'static str>, String> {
     jail::lock(empty)?;
+    jail::seal(libraries)?;
     Ok(jail::escapes())
 }
 

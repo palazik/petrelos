@@ -2,6 +2,17 @@
 
 Newest first. Each entry says what was decided, why, and what it rests on.
 
+## 2027-01-02: Libraries of Android apps run natively, in the same lock
+
+An app's own libraries are ARM64 code for Android. `petrel-native` loads them itself instead of using Android's loader and C library, which would mean shipping a part of Android. What they call goes to the C library that we link anyway, where it is the same, and to functions of ours where it is not.
+
+Two choices are about safety:
+
+- The machine in `petrel-dex` stays without unsafe code. It talks to a library over a narrow interface (`Bridge`) and never runs it on its own stack. Each Java thread has a real thread as its partner there.
+- The lock of an app's process has two steps now. In the first one it may still turn memory into code, but nothing of the app has run. Its libraries are laid out then. The second step takes that away for good. Apps with libraries may have threads, pipes and timers besides; apps without them get exactly what they had before.
+
+Tested on a PC and on an ARM64 server, not on the phone.
+
 ## 2027-01-02: Android apps run on the second machine, and the first one is gone
 
 `petrel-dex` runs all apps now. `petrel-apk` is removed, and its test apps are tests of the new machine. All 21 apps from F-Droid that we try open, among them some with AppCompat and one with Jetpack Compose; the old machine ran three.
