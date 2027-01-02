@@ -86,8 +86,8 @@ pub(super) struct Class {
     pub def: usize,
     /// Its `java.lang.Class`, 0 before somebody asks for it.
     pub mirror: u32,
-    /// Its first field does not keep an object alive.
-    pub weak: bool,
+    /// The field that does not keep an object alive, if it is a weak reference.
+    pub weak: Option<u32>,
 }
 
 /// How many registers the arguments of a method take.
@@ -187,6 +187,13 @@ impl Vm {
             "Ljava/lang/Class;" | "Lpetrel/Peer;" => Shape::Nothing,
             _ => Shape::Fields,
         };
+        // Fields come sorted by name, so the place alone says nothing.
+        let weak = above.weak.or_else(|| {
+            let referent = above.fields.iter().find(|field| &*field.name == "referent");
+            referent
+                .filter(|_| &*name == "Ljava/lang/ref/WeakReference;")
+                .map(|field| field.slot)
+        });
         let class = Class {
             sup,
             all,
@@ -205,7 +212,7 @@ impl Vm {
             dex,
             def: at,
             mirror: 0,
-            weak: above.weak || &*name == "Ljava/lang/ref/WeakReference;",
+            weak,
             name: name.clone(),
         };
         self.charge(4 * class.table.len())?;
@@ -545,7 +552,7 @@ impl Class {
             dex: 0,
             def: 0,
             mirror: 0,
-            weak: false,
+            weak: None,
         }
     }
 }

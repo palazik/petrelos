@@ -204,8 +204,7 @@ impl Vm {
             match &o.body {
                 Body::Fields(fields) => {
                     let class = &self.classes[o.class as usize];
-                    let skip = usize::from(class.weak);
-                    for &slot in class.refs.iter().skip(skip) {
+                    for &slot in class.refs.iter().filter(|&&slot| Some(slot) != class.weak) {
                         add(fields.get(slot as usize).copied().unwrap_or(0), &mut todo);
                     }
                 }
@@ -237,11 +236,11 @@ impl Vm {
                 continue;
             }
             let class = &self.classes[self.heap.objects[i].class as usize];
-            let weak = class.weak.then(|| class.refs[0] as usize);
+            let weak = class.weak;
             let o = &mut self.heap.objects[i];
             if let Some(slot) = weak
                 && let Body::Fields(fields) = &mut o.body
-                && let Some(word) = fields.get_mut(slot)
+                && let Some(word) = fields.get_mut(slot as usize)
                 && marked.get(*word as usize) != Some(&true)
             {
                 *word = 0;
